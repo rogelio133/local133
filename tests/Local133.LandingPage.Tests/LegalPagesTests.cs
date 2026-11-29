@@ -123,6 +123,20 @@ public partial class LegalPagesTests
     }
 
     [Fact]
+    public async Task Los_terminos_explican_cuando_se_puede_comprar_y_la_conversion_1_a_1()
+    {
+        // 2026-11-28: la ventana de compra (PurchaseWindow usa las mismas constantes que los avisos) y Básico → Pro 1 a 1.
+        var text = await TextAsync("/terminos");
+
+        Assert.Contains($"{Count(DomainAssembly::Local133.Domain.Subscriptions.SubscriptionReminders.UpcomingDays)} días antes", text);
+        Assert.Contains($"{Count(DomainAssembly::Local133.Domain.Subscriptions.SubscriptionReminders.AnnualNoticeDays)} días antes", text);
+        Assert.Contains("cada día de Básico que te quedaba se vuelve un día de Pro", text);
+        Assert.Contains("Conservas los días de Pro", text);
+        Assert.DoesNotContain("proporción", text);
+        Assert.DoesNotContain("99 ÷ 199", text);
+    }
+
+    [Fact]
     public async Task El_aviso_de_privacidad_ya_no_habla_del_gratuito()
     {
         var text = await TextAsync("/aviso-de-privacidad");

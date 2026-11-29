@@ -167,26 +167,20 @@ public class Subscription : Entity
     }
 
     /// <summary>
-    /// Sube de Básico a Pro (§3 del diseño): el tiempo de Básico que le queda desde <paramref name="now"/> se vuelve
-    /// tiempo de Pro en proporción <paramref name="ratio"/> (<see cref="SubscriptionPricing.ConversionRatio"/>), y lo
-    /// que sigue se recorre hacia atrás para no dejar hueco. Recorre la cadena en orden:
+    /// Sube de Básico a Pro (§3 del diseño; 1 a 1 desde el 2026-11-28): el tiempo de Básico que le queda desde
+    /// <paramref name="now"/> se vuelve el mismo tiempo de Pro. Recorre la cadena en orden:
     /// <list type="bullet">
-    /// <item>un Básico en curso se corta en <paramref name="now"/> (lo usado sigue siendo Básico) y lo que le quedaba,
-    /// encogido, pasa a un periodo <see cref="SubscriptionPeriodKind.Conversion"/> de Pro nuevo;</item>
-    /// <item>un Básico que no ha empezado se vuelve <c>Conversion</c> de Pro en su lugar, encogido, y conserva su cargo
-    /// o su referido;</item>
+    /// <item>un Básico en curso se corta en <paramref name="now"/> (lo usado sigue siendo Básico) y lo que le quedaba
+    /// pasa a un periodo <see cref="SubscriptionPeriodKind.Conversion"/> de Pro nuevo;</item>
+    /// <item>un Básico que no ha empezado se vuelve <c>Conversion</c> de Pro en su lugar y conserva su cargo o su
+    /// referido;</item>
     /// <item>lo demás conserva su duración.</item>
     /// </list>
-    /// Las duraciones encogidas se redondean hacia abajo al segundo. Lo pagado de Pro se encadena después, con
-    /// <see cref="AddPaidPeriod"/>. Sin Básico por delante (también en la gracia de Básico) no cambia nada.
+    /// Lo pagado de Pro se encadena después, con <see cref="AddPaidPeriod"/>. Sin Básico por delante (también en la
+    /// gracia de Básico) no cambia nada.
     /// </summary>
-    public BasicToProConversion ConvertBasicToPro(DateTimeOffset now, decimal ratio)
+    public BasicToProConversion ConvertBasicToPro(DateTimeOffset now)
     {
-        if (ratio <= 0 || ratio > 1)
-        {
-            throw new ArgumentOutOfRangeException(nameof(ratio), ratio, "La proporción va de 0 (excluido) a 1.");
-        }
-
         var ahead = Periods
             .Where(p => p.EndsAt > now)
             .OrderBy(p => p.StartsAt)
@@ -214,14 +208,13 @@ public class Subscription : Entity
             var length = period.EndsAt - from;
             if (period.Plan == SubscriptionPlan.Basic)
             {
-                var scaled = Scale(length, ratio);
                 basicTime += length;
-                proTime += scaled;
+                proTime += length;
                 if (period.StartsAt < now)
                 {
                     period.EndsAt = now;
                     var conversion = SubscriptionPeriod.Create(
-                        MerchantId, SubscriptionPeriodKind.Conversion, SubscriptionPlan.Pro, now, now + scaled, now);
+                        MerchantId, SubscriptionPeriodKind.Conversion, SubscriptionPlan.Pro, now, now + length, now);
                     Periods.Add(conversion);
                     cursor = conversion.EndsAt;
                     continue;
@@ -229,7 +222,6 @@ public class Subscription : Entity
 
                 period.Kind = SubscriptionPeriodKind.Conversion;
                 period.Plan = SubscriptionPlan.Pro;
-                length = scaled;
             }
 
             period.StartsAt = start;
@@ -251,7 +243,7 @@ public class Subscription : Entity
     /// Dónde empezaría lo pagado de <paramref name="plan"/> si se abonara en <paramref name="now"/>, sin cambiar nada:
     /// en Pro, después de convertir el Básico que tiene por delante (<see cref="ConvertBasicToPro"/>).
     /// </summary>
-    public DateTimeOffset NextPeriodStartFor(SubscriptionPlan plan, DateTimeOffset now, int graceDays, decimal ratio)
+    public DateTimeOffset NextPeriodStartFor(SubscriptionPlan plan, DateTimeOffset now, int graceDays)
     {
         if (plan == SubscriptionPlan.Basic || BasicTimeAhead(now) == TimeSpan.Zero)
         {
@@ -265,7 +257,7 @@ public class Subscription : Entity
             LastPeriodKind = LastPeriodKind,
             Periods = Periods.Select(p => p.Copy()).ToList(),
         };
-        copy.ConvertBasicToPro(now, ratio);
+        copy.ConvertBasicToPro(now);
         return PlanStatus.NextPeriodStart(copy.Periods, now, graceDays);
     }
 
@@ -343,12 +335,5 @@ public class Subscription : Entity
             .Last();
         ProUntil = last.EndsAt;
         LastPeriodKind = last.Kind;
-    }
-
-    /// <summary>Encoge una duración por <paramref name="ratio"/>, hacia abajo al segundo (al menos un segundo).</summary>
-    private static TimeSpan Scale(TimeSpan length, decimal ratio)
-    {
-        var seconds = decimal.Floor(length.Ticks / (decimal)TimeSpan.TicksPerSecond * ratio);
-        return TimeSpan.FromTicks((long)Math.Max(1m, seconds) * TimeSpan.TicksPerSecond);
     }
 }

@@ -41,6 +41,7 @@ public class ReferralTests(Local133WebFactory factory) : SubscriptionPaymentTest
 
         await PostWebhookAsync(LinkWebhookBody(first, "paid", (NewTransactionId(), first.Amount)));
 
+        await ShiftIntoPurchaseWindowAsync(Email);
         var second = await CreateChargeAsync(client);
         Assert.NotEqual(first.Id, second.Id);
         Assert.Equal(0m, second.DiscountAmount);
@@ -133,6 +134,7 @@ public class ReferralTests(Local133WebFactory factory) : SubscriptionPaymentTest
         Assert.Contains("María pagó su plan con tu código", WebUtility.HtmlDecode(email.Html));
 
         // Un segundo pago del referido ya no premia.
+        await ShiftIntoPurchaseWindowAsync(Email);
         var second = await CreateChargeAsync(client);
         await PostWebhookAsync(LinkWebhookBody(second, "paid", (NewTransactionId(), second.Amount)));
         Assert.Single((await LoadSubscriptionAsync(OtherEmail)).Periods, p => p.Kind == SubscriptionPeriodKind.ReferralReward);

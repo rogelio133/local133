@@ -97,8 +97,7 @@ public static class SystemSettingsRules
         NotAbove(errors, nameof(SystemSettings.ProFounderAnnualPrice), settings.ProFounderAnnualPrice, settings.ProAnnualPrice,
             "El precio de fundador no puede ser mayor que el normal.");
 
-        // Básico < Pro, también entre los precios de fundador: si no, subir de plan no tendría sentido (la conversión
-        // de los días de Básico a Pro usa la proporción de los mensuales).
+        // Básico < Pro, también entre los precios de fundador: si no, subir de plan no tendría sentido.
         Below(errors, nameof(SystemSettings.BasicMonthlyPrice), settings.BasicMonthlyPrice, settings.ProMonthlyPrice);
         Below(errors, nameof(SystemSettings.BasicAnnualPrice), settings.BasicAnnualPrice, settings.ProAnnualPrice);
         Below(errors, nameof(SystemSettings.BasicFounderMonthlyPrice), settings.BasicFounderMonthlyPrice, settings.ProFounderMonthlyPrice);

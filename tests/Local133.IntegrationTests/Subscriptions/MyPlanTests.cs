@@ -399,9 +399,9 @@ public class MyPlanTests(Local133WebFactory factory) : SubscriptionPaymentTestBa
         Assert.Contains("Pro · 1 mes", html);
         Assert.Contains("CoDi", html);
         Assert.Contains($"href=\"/app/plan/pedidos/{charge.Id}/comprobante\" data-plan-order-link>Comprobante", html);
-        // Prueba con Pro pagado después: todavía no toca renovar; el botón lleva a la sección de Pro.
-        Assert.Contains($"href=\"{PlanUrls.CheckoutFor(SubscriptionPlan.Pro)}\" data-plan-action=\"extend\"", html);
-        Assert.Contains("Adquirir más días de Pro", html);
+        // Prueba con Pro pagado después: todavía no toca renovar (ventana de compra, 2026-11-28).
+        Assert.DoesNotContain("data-plan-action=", html);
+        Assert.Contains("Podrás renovar tu plan a partir del", html);
         Assert.DoesNotContain("Renovar igual que la última vez", html);
         Assert.DoesNotContain("data-plan-action=\"choose\"", html);
         Assert.Contains("data-plan-tier=\"Pro\"", html); // ya pagó: Pro, aunque lo pagado empiece al terminar la prueba

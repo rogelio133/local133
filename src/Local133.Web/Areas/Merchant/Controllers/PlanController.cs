@@ -87,7 +87,10 @@ public class PlanController(
             .SingleOrDefaultAsync(cancellationToken);
         var canPay = subscription is not null && merchant.Status != MerchantStatus.Disabled;
 
-        // Aviso de que toca renovar (5.7), con el nombre del plan que vence. Sin botón ni link: abajo va «Renovar mi plan …».
+        // Ventana de compra (2026-11-28): la misma regla que aplica el checkout en el servidor.
+        var availability = canPay ? (await checkout.GetOffersAsync(merchant.Id, cancellationToken: cancellationToken)).Availability : null;
+
+        // Aviso de que toca renovar (5.7), con el nombre del plan que vence. Sin botón ni link: abajo va «Renovar plan».
         var actionPlan = MyPlanViewModel.ActionPlanFor(plan);
         var renewal = canPay
             ? RenewalNoticeViewModel.From(
@@ -97,9 +100,8 @@ public class PlanController(
                 today)
             : null;
 
-        // Los botones van a la sección de su plan en el checkout; «Renovar» cuando ya toca (aviso o vencido).
-        var isRenewal = renewal is not null || plan.Tier == PlanTier.Expired;
-        var actions = canPay ? MyPlanViewModel.ActionsFor(plan, isRenewal) : [];
+        // Un solo botón a la lista de planes, y solo con la ventana abierta; si no, desde cuándo podrá renovar.
+        var opensOn = availability is { IsOpen: false, OpensOn: { } day } ? day : (DateOnly?)null;
 
         return View(new MyPlanViewModel(
             PlanSummaryViewModel.From(plan.Status, now),
@@ -107,9 +109,11 @@ public class PlanController(
             MyPlanViewModel.FeaturesFor(),
             canPay,
             merchant.Status == MerchantStatus.Disabled,
-            actions,
+            MyPlanViewModel.ActionFor(availability),
             orders.Select(c => OrderRow.From(c, today)).ToList(),
-            renewal));
+            renewal,
+            opensOn is { } d ? PurchaseWindowMessages.RenewOpensOn(d, today) : null,
+            opensOn is not null && availability!.CanUpgradeToPro));
     }
 
     /// <summary>Paso 1: Básico y Pro, cada uno con 1 mes y Anual (secciones <c>#basico</c> y <c>#pro</c>).</summary>
@@ -132,7 +136,11 @@ public class PlanController(
             offers.Offers.Where(o => o.Plan == p)
                 .Select(o => PlanOfferViewModel.From(o, today, plan.LastPlan, plan.LastPackage))
                 .ToList(),
-            offers.CanPay ? CheckoutPlanSectionViewModel.NoteFor(plan.Status, p) : null)).ToList();
+            offers.Allows(p) ? CheckoutPlanSectionViewModel.NoteFor(plan.Status, p) : null,
+            // Fuera de la ventana de compra (2026-11-28): la sección se queda como información, sin tarjetas.
+            offers.CanPay && !offers.Allows(p) && offers.Availability?.OpensOn is { } opensOn
+                ? PurchaseWindowMessages.PlanOpensOn(p, opensOn, today)
+                : null)).ToList();
 
         return View(new ChoosePlanViewModel(
             new CheckoutStepsViewModel(CheckoutStepsViewModel.PlanStep),

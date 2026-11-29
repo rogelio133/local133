@@ -73,10 +73,11 @@ public class SubscriptionWebhookTests(Local133WebFactory factory) : Subscription
             Assert.DoesNotContain("Prueba: te quedan", html);
         }
 
-        // Su Pro sigue sin interrupción: todavía no toca renovar.
+        // Su Pro sigue sin interrupción: todavía no toca renovar (ventana de compra, 2026-11-28).
         var plan = System.Net.WebUtility.HtmlDecode(await GetHtmlAsync(client, "/app/plan"));
-        Assert.Contains("data-plan-action=\"extend\"", plan);
-        Assert.Contains("Adquirir más días de Pro", plan);
+        Assert.DoesNotContain("data-plan-action", plan);
+        Assert.Contains("data-plan-renew-opens", plan);
+        Assert.Contains("Podrás renovar tu plan a partir del", plan);
     }
 
     [Fact]
@@ -207,6 +208,7 @@ public class SubscriptionWebhookTests(Local133WebFactory factory) : Subscription
         var annual = await CreateChargeAsync(client, SubscriptionPackage.Annual);
         await PostWebhookAsync(LinkWebhookBody(annual, "paid", (NewTransactionId(), annual.Amount)));
 
+        await ShiftIntoPurchaseWindowAsync(Email, daysLeft: 10); // el anual se renueva desde 15 días antes
         await WithSettingsAsync(s => s.ProFounderAnnualPrice = 1690m, async () =>
         {
             var renewal = await CreateChargeAsync(client, SubscriptionPackage.Annual);
@@ -293,12 +295,10 @@ public class SubscriptionWebhookTests(Local133WebFactory factory) : Subscription
         var conversion = Assert.Single(subscription.Periods, p => p.Kind == SubscriptionPeriodKind.Conversion);
         var annual = Assert.Single(subscription.Periods, p => p.Kind == SubscriptionPeriodKind.Paid && p.Plan == SubscriptionPlan.Pro);
 
-        // Lo usado de Básico se queda; lo que quedaba (≈ 25 días) se vuelve Pro a 69/149 (fundador).
+        // Lo usado de Básico se queda; lo que quedaba (≈ 25 días) se vuelve Pro 1 a 1 (2026-11-28), aunque sea fundador.
         Assert.Equal(conversion.StartsAt, basic.EndsAt);
         Assert.Equal(SubscriptionPlan.Pro, conversion.Plan);
-        var remaining = basicEnd - conversion.StartsAt;
-        var expected = TimeSpan.FromTicks((long)(remaining.Ticks * (69m / 149m)));
-        Assert.InRange((conversion.EndsAt - conversion.StartsAt - expected).Duration(), TimeSpan.Zero, TimeSpan.FromSeconds(2));
+        Assert.Equal(basicEnd, conversion.EndsAt);
         Assert.Equal(conversion.EndsAt, annual.StartsAt);
         Assert.Equal(MexicoTime.AddMonths(annual.StartsAt, 12), annual.EndsAt);
         Assert.Equal(charge.Id, annual.SubscriptionChargeId);
@@ -309,7 +309,10 @@ public class SubscriptionWebhookTests(Local133WebFactory factory) : Subscription
 
         var email = Factory.Emails.Last(Email);
         Assert.Contains("Subiste a Pro", email.Html);
-        Assert.Contains("de Básico que quedaban se volvieron 11 días de Pro", email.Html); // 25 × 69/149 = 11.58
+        // 1 a 1: los mismos días de Básico que de Pro.
+        var days = System.Text.RegularExpressions.Regex.Match(email.Html, @"tus (\d+) días de Básico que quedaban se volvieron (\d+) días de Pro");
+        Assert.True(days.Success);
+        Assert.Equal(days.Groups[1].Value, days.Groups[2].Value);
     }
 
     [Fact]
@@ -319,7 +322,7 @@ public class SubscriptionWebhookTests(Local133WebFactory factory) : Subscription
         var now = DateTimeOffset.UtcNow;
         await SeedPlanAsync(Email,
             (SubscriptionPeriodKind.Trial, SubscriptionPlan.Pro, now.AddDays(-40), now.AddDays(-25)),
-            (SubscriptionPeriodKind.Paid, SubscriptionPlan.Pro, now.AddDays(-20), now.AddDays(10)));
+            (SubscriptionPeriodKind.Paid, SubscriptionPlan.Pro, now.AddDays(-28), now.AddDays(2))); // dentro de la ventana
         var proEnd = (await LoadSubscriptionAsync(Email)).ProUntil;
         var charge = await CreateChargeAsync(client, SubscriptionPackage.OneMonth, SubscriptionPlan.Basic);
 

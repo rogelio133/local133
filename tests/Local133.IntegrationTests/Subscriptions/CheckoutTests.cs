@@ -146,13 +146,14 @@ public class CheckoutTests(Local133WebFactory factory) : SubscriptionPaymentTest
         var summary = WebUtility.HtmlDecode(await GetHtmlAsync(client, SummaryUrl(SubscriptionPlan.Pro, SubscriptionPackage.OneMonth)));
         var plan = WebUtility.HtmlDecode(await GetHtmlAsync(client, PlanUrl));
 
-        // 24.99 días × 69/149 (fundador) = 11.57: «unos 11 días».
-        Assert.Contains("de Básico se vuelven unos 11 días de Pro desde hoy", summary);
-        // Básico a media vigencia: «Adquirir más días de Básico» y «Cambiar a Pro», cada uno a la sección de su plan.
-        Assert.Contains($"href=\"{PlanUrls.CheckoutFor(SubscriptionPlan.Basic)}\" data-plan-action=\"extend\"", plan);
-        Assert.Contains("Adquirir más días de Básico", plan);
-        Assert.Contains($"href=\"{PlanUrls.CheckoutFor(SubscriptionPlan.Pro)}\" data-plan-action=\"upgrade\"", plan);
-        Assert.DoesNotContain("data-plan-action=\"choose\"", plan);
+        // 24.99 días de Básico, 1 a 1 (2026-11-28), aunque sea fundador.
+        Assert.Contains("Tus 24 días de Básico se vuelven 24 días de Pro desde hoy", summary);
+        Assert.Contains("data-checkout-form", summary);
+        // Básico mensual a media vigencia: sin botón (fuera de la ventana), pero puede cambiar a Pro cuando quiera.
+        Assert.DoesNotContain("data-plan-action=", plan);
+        Assert.Contains("data-plan-renew-opens", plan);
+        Assert.Contains("data-plan-upgrade-anytime", plan);
+        Assert.Contains($"href=\"{PlanUrls.CheckoutFor(SubscriptionPlan.Pro)}\" data-plan-upgrade-link", plan);
     }
 
     [Theory]

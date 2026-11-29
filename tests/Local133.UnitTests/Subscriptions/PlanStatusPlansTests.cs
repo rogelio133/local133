@@ -151,10 +151,11 @@ public class PlanStatusPlansTests
     {
         var subscription = Trial();
         subscription.AddDaysPeriod(SubscriptionPeriodKind.AdminGrant, SubscriptionPlan.Basic, 10, Mx(2026, 11, 10, 10), GraceDays);
-        subscription.ConvertBasicToPro(Mx(2026, 11, 20, 10), 0.5m);
+        subscription.ConvertBasicToPro(Mx(2026, 11, 20, 10));
 
-        Assert.Equal(PlanTier.Pro, subscription.StatusAt(Mx(2026, 11, 21, 10), GraceDays).Tier);
-        var expired = subscription.StatusAt(Mx(2026, 11, 23, 10), GraceDays);
+        // 1 a 1: los 6 días de Básico que quedaban (hasta el 26/11) son de Pro.
+        Assert.Equal(PlanTier.Pro, subscription.StatusAt(Mx(2026, 11, 25, 10), GraceDays).Tier);
+        var expired = subscription.StatusAt(Mx(2026, 11, 26, 10), GraceDays);
         Assert.Equal(PlanTier.Expired, expired.Tier);
         Assert.Null(expired.GraceEndsAt);
         Assert.Equal(SubscriptionPeriodKind.Conversion, subscription.LastPeriodKind);

@@ -1,13 +1,14 @@
 @using Local133.Web.Areas.Merchant.Controllers
 @using Local133.Web.Areas.Merchant.Models
 @using Local133.Domain.Subscriptions
+@using Local133.Application.Subscriptions
 @model MyPlanViewModel
 @{
     ViewData["Title"] = "Mi plan";
     var notice = TempData[PlanController.NoticeKey] as string;
 }
-@* «Mi plan» (5.15): la página de la cuenta, no del pago. Los botones llevan a la sección de su plan en el checkout; el link de Pey solo nace al
-   pulsar «Pagar» en el resumen del pedido. *@
+@* «Mi plan» (5.15): la página de la cuenta, no del pago. Un solo botón («Adquirir plan» o «Renovar plan», 2026-11-28) lleva a la lista de
+   planes, y solo con la ventana de compra abierta; el link de Pey solo nace al pulsar «Pagar» en el resumen del pedido. *@
 <div class="row justify-content-center">
     <div class="col-md-10 col-lg-8" data-my-plan>
         <a class="d-inline-block mb-3" href="~/app/mas"><i class="bi bi-chevron-left" aria-hidden="true"></i> Más</a>
@@ -38,7 +39,7 @@
 
         @if (Model.RenewalNotice is { } renewal)
         {
-            @* Sin botón propio: «Renovar mi plan …» va justo abajo, al mismo lugar (2026-11-27). *@
+            @* Sin botón propio: «Renovar plan» va justo abajo (2026-11-28). *@
             <div class="alert @(renewal.IsUrgent ? "alert-warning" : "alert-info") d-flex align-items-center gap-2" role="status" data-renewal-notice>
                 <i class="bi @(renewal.IsUrgent ? "bi-hourglass-split" : "bi-calendar-event") fs-4 d-none d-sm-inline" aria-hidden="true"></i>
                 <span class="flex-grow-1">
@@ -48,21 +49,24 @@
             </div>
         }
 
-        @if (Model.Actions.Count > 0)
+        @if (Model.Action is { } action)
         {
-            <div class="d-grid gap-2 d-sm-flex flex-sm-wrap mb-3" data-plan-actions>
-                @foreach (var action in Model.Actions)
-                {
-                    <a class="btn @(action.IsPrimary ? "btn-primary" : "btn-outline-primary") d-flex flex-column justify-content-center"
-                       href="@Url.Content("~" + action.Url)" data-plan-action="@action.Key">
-                        <span>@action.Text</span>
-                        @if (action.Detail is not null)
-                        {
-                            <span class="small fw-normal opacity-75">@action.Detail</span>
-                        }
-                    </a>
-                }
+            <div class="d-grid d-sm-flex mb-3" data-plan-actions>
+                <a class="btn btn-primary" href="@Url.Content("~" + action.Url)" data-plan-action="@action.Key">@action.Text</a>
             </div>
+        }
+        else if (Model.RenewOpensText is not null)
+        {
+            <p class="small text-body-secondary mb-3" data-plan-renew-opens>
+                <i class="bi bi-calendar-check me-1" aria-hidden="true"></i>@Model.RenewOpensText
+                @if (Model.CanUpgradeToPro)
+                {
+                    <span class="d-block mt-1" data-plan-upgrade-anytime>
+                        @PurchaseWindowMessages.UpgradeAnytime
+                        <a href="@Url.Content("~" + MyPlanViewModel.UpgradeUrl)" data-plan-upgrade-link>Conoce Pro</a>
+                    </span>
+                }
+            </p>
         }
         else if (Model.IsDisabled)
         {

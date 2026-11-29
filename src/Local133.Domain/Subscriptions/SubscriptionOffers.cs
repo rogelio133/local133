@@ -47,8 +47,7 @@ public static class SubscriptionOffers
         ArgumentNullException.ThrowIfNull(subscription);
         ArgumentNullException.ThrowIfNull(settings);
         var status = subscription.StatusAt(now, settings.GraceDays);
-        var start = subscription.NextPeriodStartFor(
-            plan, now, settings.GraceDays, SubscriptionPricing.ConversionRatio(settings, subscription.IsFounder || founderSlotAvailable));
+        var start = subscription.NextPeriodStartFor(plan, now, settings.GraceDays);
         var quotes = SubscriptionPackages.Offered
             .Select(p => subscription.QuoteFor(plan, p, settings, status, founderSlotAvailable, welcomeDiscount))
             .ToList();
