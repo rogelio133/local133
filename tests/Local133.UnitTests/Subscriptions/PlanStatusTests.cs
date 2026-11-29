@@ -39,6 +39,29 @@ public class PlanStatusTests
     }
 
     [Fact]
+    public void Los_dias_de_prueba_no_cuentan_lo_que_se_encadena_despues()
+    {
+        // Caso real: prueba de 30 días y 15 de Básico de transición al terminarla.
+        var subscription = Subscription.StartTrial(1, Activated, trialDays: 30);
+        subscription.AddDaysPeriod(SubscriptionPeriodKind.Transition, SubscriptionPlan.Basic, 15, Mx(2026, 11, 26, 9), GraceDays);
+        var now = Mx(2026, 11, 26, 9);
+
+        var status = subscription.StatusAt(now, GraceDays);
+
+        Assert.Equal(PlanTier.Trial, status.Tier);
+        Assert.Equal(23, status.TrialDaysLeft(now));
+        Assert.Equal(38, status.DaysLeft(now));
+
+        var lastTrialDay = Mx(2026, 12, 19, 14, 59);
+        Assert.Equal(0, subscription.StatusAt(lastTrialDay, GraceDays).TrialDaysLeft(lastTrialDay));
+
+        var afterTrial = Mx(2026, 12, 19, 15);
+        var basic = subscription.StatusAt(afterTrial, GraceDays);
+        Assert.Equal(PlanTier.Basic, basic.Tier);
+        Assert.Null(basic.TrialDaysLeft(afterTrial));
+    }
+
+    [Fact]
     public void El_ultimo_dia_de_la_prueba_quedan_cero_dias_y_al_terminar_baja_al_gratuito_sin_gracia()
     {
         var subscription = Subscription.StartTrial(1, Activated, trialDays: 30);
