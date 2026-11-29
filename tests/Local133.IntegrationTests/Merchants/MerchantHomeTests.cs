@@ -120,6 +120,24 @@ public class MerchantHomeTests(Local133WebFactory factory) : WebTestBase(factory
     }
 
     [Fact]
+    public async Task En_la_prueba_con_Basico_encadenado_solo_cuenta_los_dias_de_la_prueba()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var trialEnds = MexicoTime.AddDays(now, 23);
+        await CreateMerchantAsync(Email);
+        await UpdateMerchantAsync(Email, m => m.Status = MerchantStatus.Active);
+        await SeedPlanAsync(Email,
+            (SubscriptionPeriodKind.Trial, SubscriptionPlan.Pro, now.AddDays(-7), trialEnds),
+            (SubscriptionPeriodKind.Transition, SubscriptionPlan.Basic, trialEnds, MexicoTime.AddDays(trialEnds, 15)));
+
+        var html = await GetHomeAsync(Email);
+
+        Assert.Contains("data-plan-tier=\"Trial\"", html);
+        Assert.Contains("Prueba: te quedan 23 días", html);
+        Assert.Contains("Tu plan Básico empieza el", html);
+    }
+
+    [Fact]
     public async Task Con_un_periodo_pagado_vigente_muestra_Pro()
     {
         var now = DateTimeOffset.UtcNow;

@@ -38,7 +38,8 @@ public sealed record PlanSummaryViewModel(PlanTier Tier, string Title, string De
         return status.Tier switch
         {
             PlanTier.Onboarding => null,
-            PlanTier.Trial => new(status.Tier, TrialTitle(status.DaysLeft(now)!.Value),
+            // Solo los días de la prueba: lo que se encadena después (transición, Básico pagado) va en el detalle.
+            PlanTier.Trial => new(status.Tier, TrialTitle(status.TrialDaysLeft(now)!.Value),
                 status.NextPlan is { } next && status.NextPlanStartDay is { } nextStart
                     ? $"Tienes todo Pro hasta el {Date(lastPlanDay)}. Tu plan {next.Label()} empieza el {Date(nextStart)}."
                     : $"Tienes todo Pro hasta el {Date(lastPlanDay)}.", "bi-stars"),

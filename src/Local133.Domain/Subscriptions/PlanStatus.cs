@@ -144,6 +144,14 @@ public sealed record PlanStatus(PlanTier Tier, DateTimeOffset? ProUntil, DateTim
         LastActiveDay is { } last ? Math.Max(0, last.DayNumber - MexicoTime.Today(now).DayNumber) : null;
 
     /// <summary>
+    /// Días que le quedan a la prueba en curso, por calendario de México: 0 si termina hoy. No cuenta lo que se encadena
+    /// después (la transición, un Básico pagado, premios o regalos), que sí cuenta <see cref="DaysLeft"/>. <c>null</c>
+    /// si la prueba no cubre el instante.
+    /// </summary>
+    public int? TrialDaysLeft(DateTimeOffset now) =>
+        LastTrialDay is { } last ? Math.Max(0, last.DayNumber - MexicoTime.Today(now).DayNumber) : null;
+
+    /// <summary>
     /// El tramo seguido del plan actual y el del plan que sigue: junta los periodos encadenados del mismo plan, desde
     /// el que cubre el instante.
     /// </summary>
