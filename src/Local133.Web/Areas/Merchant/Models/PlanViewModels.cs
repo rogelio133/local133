@@ -77,29 +77,37 @@ public sealed record PlanExpiredViewModel(string? LastActiveDayText, string? Det
     }
 }
 
-/// <summary>Un botón de «Mi plan» (2026-11-27): «Renovar mi plan Pro», «Adquirir más días de Básico» o «Cambiar a Pro».</summary>
-/// <param name="Key">Para <c>data-plan-action</c>: <c>renew</c>, <c>extend</c> o <c>upgrade</c>.</param>
-/// <param name="Detail">Texto chico bajo el botón («Pro · Anual»).</param>
-public sealed record PlanActionViewModel(string Key, string Text, string Url, bool IsPrimary, string? Detail = null);
+/// <summary>El botón de «Mi plan» (2026-11-28): «Adquirir plan» o «Renovar plan», a la lista de planes.</summary>
+/// <param name="Key">Para <c>data-plan-action</c>: <c>acquire</c> o <c>renew</c>.</param>
+public sealed record PlanActionViewModel(string Key, string Text, string Url);
 
 /// <summary>
 /// «Mi plan» (5.6, rediseñado en la 5.15): la página de la cuenta, no del pago. Estado y lo que sigue, botones al
 /// checkout según el caso, «Tus pedidos» y lo que incluye cada plan.
 /// </summary>
 /// <param name="Plan">Tarjeta del plan; <c>null</c> en el onboarding (la prueba empieza con el primer cobro).</param>
-/// <param name="Actions">Botones al checkout; vacío si todavía no puede pagar (onboarding) o está dado de baja.</param>
+/// <param name="Action">
+/// El único botón, a la lista de planes; <c>null</c> fuera de la ventana de compra, en el onboarding o dado de baja.
+/// </param>
 /// <param name="Orders">Pedidos pagados, en proceso o en revisión; nunca los que no pagó.</param>
 /// <param name="RenewalNotice">Aviso de que toca renovar (5.7): antes del vencimiento, ese día y en la gracia.</param>
+/// <param name="RenewOpensText">Fuera de la ventana: «Podrás renovar tu plan a partir del 12 de diciembre.».</param>
+/// <param name="CanUpgradeToPro">Fuera de la ventana con Básico que no es anual: puede cambiar a Pro cuando quiera.</param>
 public sealed record MyPlanViewModel(
     PlanSummaryViewModel? Plan,
     int TrialDays,
     IReadOnlyList<PlanFeatureRow> Features,
     bool CanPay,
     bool IsDisabled,
-    IReadOnlyList<PlanActionViewModel> Actions,
+    PlanActionViewModel? Action,
     IReadOnlyList<OrderRow> Orders,
-    RenewalNoticeViewModel? RenewalNotice = null)
+    RenewalNoticeViewModel? RenewalNotice = null,
+    string? RenewOpensText = null,
+    bool CanUpgradeToPro = false)
 {
+    /// <summary>Liga de «Conoce Pro» bajo el aviso de la ventana (Básico que no es anual).</summary>
+    public static string UpgradeUrl => PlanUrls.CheckoutFor(SubscriptionPlan.Pro);
+
     /// <summary>Aviso del descuento de bienvenida del referido (5.8): «Te invitaron: tienes $59.70 de descuento…».</summary>
     public static string? WelcomeDiscountNoticeFor(decimal? discount) =>
         discount is { } amount && amount > 0
@@ -107,8 +115,8 @@ public sealed record MyPlanViewModel(
             : null;
 
     /// <summary>
-    /// Plan del botón principal: el que tiene ahora (la prueba es de Pro y la gracia conserva el que pagó); si no tiene
-    /// (vencido), el de su último pago y, si nunca pagó, Pro.
+    /// Plan que vence, para el aviso de renovar: el que tiene ahora (la prueba es de Pro y la gracia conserva el que
+    /// pagó); si no tiene (vencido), el de su último pago y, si nunca pagó, Pro.
     /// </summary>
     public static SubscriptionPlan ActionPlanFor(MerchantPlan plan)
     {
@@ -117,30 +125,16 @@ public sealed record MyPlanViewModel(
     }
 
     /// <summary>
-    /// Botones (2026-11-27): uno principal a la sección de su plan en el checkout, «Renovar mi plan Básico» cuando ya
-    /// toca renovar (<paramref name="isRenewal"/>: hay aviso de renovar o el plan venció) o «Adquirir más días de
-    /// Básico» si no; y, si tiene Básico (ahora o después), «Cambiar a Pro» a la sección de Pro.
+    /// El botón (2026-11-28), solo con la ventana de compra abierta (<see cref="PurchaseWindow"/>: siempre en la prueba,
+    /// la gracia y vencido; 3 días antes de vencer, o 15 en el anual): «Adquirir plan» si nunca ha pagado y «Renovar
+    /// plan» si no. Lleva a la lista de planes.
     /// </summary>
-    public static IReadOnlyList<PlanActionViewModel> ActionsFor(MerchantPlan plan, bool isRenewal)
-    {
-        var target = ActionPlanFor(plan);
-        var url = PlanUrls.CheckoutFor(target);
-        var actions = new List<PlanActionViewModel>
-        {
-            isRenewal
-                ? new("renew", $"Renovar mi plan {target.Label()}", url, true)
-                : new("extend", $"Adquirir más días de {target.Label()}", url, true),
-        };
-
-        var hasBasic = plan.Plan == SubscriptionPlan.Basic || plan.Status.NextPlan == SubscriptionPlan.Basic;
-        if (hasBasic && target != SubscriptionPlan.Pro)
-        {
-            actions.Add(new("upgrade", "Cambiar a Pro", PlanUrls.CheckoutFor(SubscriptionPlan.Pro), false,
-                "Tus días de Básico se vuelven días de Pro"));
-        }
-
-        return actions;
-    }
+    public static PlanActionViewModel? ActionFor(PurchaseAvailability? availability) =>
+        availability is { IsOpen: true } open
+            ? open.IsFirstPurchase
+                ? new("acquire", "Adquirir plan", PlanUrls.Checkout)
+                : new("renew", "Renovar plan", PlanUrls.Checkout)
+            : null;
 
     /// <summary>
     /// Lo que incluye cada plan (§2 del diseño de planes Básico y Pro). <c>ComingSoon</c> = se anuncia, todavía no existe.
@@ -167,8 +161,8 @@ public sealed record PlanFeatureRow(string Feature, string Basic, string Pro, bo
 
 /// <summary>
 /// Aviso de «Mi plan» de que toca renovar (5.7), con la misma etapa que el recordatorio
-/// (<see cref="SubscriptionReminders.RenewalNoticeFor"/>). No trae botón: justo abajo está «Renovar mi plan …», que
-/// lleva a la sección de su plan en el checkout, y ahí nace el link de pago.
+/// (<see cref="SubscriptionReminders.RenewalNoticeFor"/>). No trae botón: justo abajo está «Renovar plan», que lleva a
+/// la lista de planes, y el link de pago nace en el resumen del pedido.
 /// </summary>
 /// <param name="IsUrgent">El día del vencimiento y en la gracia (alerta de advertencia).</param>
 public sealed record RenewalNoticeViewModel(string Title, string Message, bool IsUrgent)

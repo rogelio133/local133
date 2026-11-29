@@ -1,6 +1,7 @@
 using System.Globalization;
 using Local133.Application.Payments;
 using Local133.Application.Subscriptions;
+using Local133.Domain.Common;
 using Local133.Domain.Merchants;
 using Local133.Domain.Settings;
 using Local133.Domain.Subscriptions;
@@ -16,8 +17,10 @@ namespace Local133.Infrastructure.Subscriptions;
 /// total ya no es el que vio el vendedor, no crea nada. El cargo se inserta antes de llamar a Pey (su id va en
 /// <c>clientReferenceId</c> y en la metadata) y guarda la versión de los Términos que aceptó. Un link <c>pending</c> del
 /// mismo plan, paquete, monto y versión de los Términos creado en los últimos <c>GraceDays</c> días se reutiliza; uno
-/// más viejo se abandona (5.7). El job diario no crea links. Si Pey no responde, el cargo queda <c>Failed</c>: nadie
-/// conoce la URL del link, así que nadie lo puede pagar, y al reintentar se crea otro.
+/// más viejo se abandona (5.7). Con plan vigente solo se compra dentro de la ventana de compra
+/// (<see cref="PurchaseWindow"/>, 2026-11-28): fuera de ella no hay ofertas, resumen ni cargo. El job diario no crea
+/// links. Si Pey no responde, el cargo queda <c>Failed</c>: nadie conoce la URL del link, así que nadie lo puede pagar,
+/// y al reintentar se crea otro.
 /// </summary>
 internal sealed class SubscriptionCheckout(
     AppDbContext db,
@@ -48,14 +51,16 @@ internal sealed class SubscriptionCheckout(
         }
 
         var now = clock.GetUtcNow();
+        var availability = AvailabilityFor(context.Subscription, context.Settings, now);
         SubscriptionPlan[] plans = plan is { } one ? [one] : Enum.GetValues<SubscriptionPlan>();
         var offers = plans
+            .Where(availability.Allows) // fuera de la ventana de compra, el plan sale sin paquetes
             .SelectMany(p => SubscriptionOffers.For(
                 context.Subscription, p, context.Settings, now, context.FounderSlotAvailable, context.WelcomeDiscount))
             .ToList();
         var discount = offers.Select(o => o.Quote.DiscountAmount).Where(d => d > 0).DefaultIfEmpty().Max();
         return new SubscriptionOffersResult(true, offers, context.Subscription.IsFounder, context.FounderSlotsLeft,
-            discount > 0 ? discount : null);
+            discount > 0 ? discount : null, availability);
     }
 
     public async Task<CheckoutOrderResult> GetOrderAsync(
@@ -69,7 +74,13 @@ internal sealed class SubscriptionCheckout(
             return new CheckoutOrderResult(null, message, isFounder, context.FounderSlotsLeft);
         }
 
-        var order = SubscriptionOrder.For(context.Subscription!, plan, package, context.Settings, clock.GetUtcNow(),
+        var now = clock.GetUtcNow();
+        if (WindowClosed(context.Subscription!, context.Settings, plan, now) is { } opensOn)
+        {
+            return new CheckoutOrderResult(null, WindowClosedMessage(opensOn, now), isFounder, context.FounderSlotsLeft, opensOn);
+        }
+
+        var order = SubscriptionOrder.For(context.Subscription!, plan, package, context.Settings, now,
             context.FounderSlotAvailable, context.WelcomeDiscount);
         return new CheckoutOrderResult(order, null, isFounder, context.FounderSlotsLeft);
     }
@@ -89,6 +100,15 @@ internal sealed class SubscriptionCheckout(
 
         var subscription = context.Subscription!;
         var now = clock.GetUtcNow();
+
+        // Ventana de compra (2026-11-28): con plan vigente solo se compra cerca del vencimiento. Sin cargo ni Pey.
+        if (WindowClosed(subscription, context.Settings, command.Plan, now) is { } opensOn)
+        {
+            logger.LogInformation("Vendedor {MerchantId}: {Plan} fuera de la ventana de compra (abre el {OpensOn}); no se crea el link",
+                command.MerchantId, command.Plan, opensOn);
+            return new CheckoutResult.NotAllowed(WindowClosedMessage(opensOn, now));
+        }
+
         var status = subscription.StatusAt(now, context.Settings.GraceDays);
         var (quote, isFounderPrice) = subscription.QuoteFor(
             command.Plan, command.Package, context.Settings, status, context.FounderSlotAvailable, context.WelcomeDiscount);
@@ -208,6 +228,19 @@ internal sealed class SubscriptionCheckout(
             throw new ArgumentOutOfRangeException(nameof(package), package, "Paquete que ya no se ofrece.");
         }
     }
+
+    private static PurchaseAvailability AvailabilityFor(Subscription subscription, SystemSettings settings, DateTimeOffset now) =>
+        PurchaseWindow.For(subscription, subscription.StatusAt(now, settings.GraceDays), now);
+
+    /// <summary>El día en que abre la ventana si hoy no puede comprar <paramref name="plan"/>; <c>null</c> si puede.</summary>
+    private static DateOnly? WindowClosed(Subscription subscription, SystemSettings settings, SubscriptionPlan plan, DateTimeOffset now)
+    {
+        var availability = AvailabilityFor(subscription, settings, now);
+        return availability.Allows(plan) ? null : availability.OpensOn ?? MexicoTime.Today(now);
+    }
+
+    internal static string WindowClosedMessage(DateOnly opensOn, DateTimeOffset now) =>
+        PurchaseWindowMessages.RenewOpensOn(opensOn, MexicoTime.Today(now));
 
     /// <summary>Dado de baja o sin prueba todavía (solo paga quien ya tiene suscripción).</summary>
     private static string? NotAllowedMessageFor(CheckoutContext context) =>

@@ -83,18 +83,6 @@ public static class SubscriptionPricing
     }
 
     /// <summary>
-    /// Cuánto vale un día de Básico en días de Pro al subir de plan (§3): el precio mensual de Básico ÷ el de Pro que le
-    /// toca al vendedor, 99/199 o, de fundador, 69/149. Nunca más de 1.
-    /// </summary>
-    public static decimal ConversionRatio(SystemSettings settings, bool isFounder)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-        var pro = MonthlyPrice(SubscriptionPlan.Pro, settings, isFounder);
-        var basic = MonthlyPrice(SubscriptionPlan.Basic, settings, isFounder);
-        return pro <= 0 ? 0m : Math.Min(1m, basic / pro);
-    }
-
-    /// <summary>
     /// Desglose del IVA incluido en un precio: $199 con 16 % ⇒ $171.55 de servicio y $27.45 de IVA (servirá para el CFDI).
     /// </summary>
     public static (decimal Base, decimal Vat) VatBreakdown(decimal amount, decimal vatRate)

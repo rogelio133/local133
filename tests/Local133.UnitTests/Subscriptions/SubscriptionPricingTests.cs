@@ -133,15 +133,4 @@ public class SubscriptionPricingTests
         Assert.Equal(expectedBase, @base);
         Assert.Equal(expectedVat, vat);
     }
-
-    [Fact]
-    public void La_conversion_usa_el_precio_mensual_que_le_toca()
-    {
-        Assert.Equal(99m / 199m, SubscriptionPricing.ConversionRatio(Settings, isFounder: false));
-        Assert.Equal(69m / 149m, SubscriptionPricing.ConversionRatio(Settings, isFounder: true));
-    }
-
-    [Fact]
-    public void La_conversion_nunca_pasa_de_uno() =>
-        Assert.Equal(1m, SubscriptionPricing.ConversionRatio(new SystemSettings { BasicMonthlyPrice = 250m }, isFounder: false));
 }

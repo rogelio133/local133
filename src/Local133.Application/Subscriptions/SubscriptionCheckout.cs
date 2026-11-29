@@ -91,20 +91,28 @@ public sealed record StartCheckoutCommand(
     decimal ExpectedTotal);
 
 /// <param name="Order">El pedido; <c>null</c> si no puede pagar.</param>
-/// <param name="NotAllowedMessage">Por qué no puede pagar (onboarding o dado de baja).</param>
+/// <param name="NotAllowedMessage">Por qué no puede pagar (onboarding, dado de baja o fuera de la ventana de compra).</param>
+/// <param name="PurchaseOpensOn">Fuera de la ventana de compra (<see cref="PurchaseWindow"/>): el día en que abre.</param>
 public sealed record CheckoutOrderResult(
-    SubscriptionOrder? Order, string? NotAllowedMessage, bool IsFounder, int FounderSlotsLeft)
+    SubscriptionOrder? Order, string? NotAllowedMessage, bool IsFounder, int FounderSlotsLeft, DateOnly? PurchaseOpensOn = null)
 {
     public bool CanPay => Order is not null;
 }
 
 /// <param name="CanPay">Ya tiene suscripción (la prueba empezó) y no está dado de baja.</param>
+/// <param name="Offers">Paquetes de los planes que puede comprar hoy (los de un plan fuera de la ventana no salen).</param>
 /// <param name="FounderSlotsLeft">Lugares de fundador que quedan (0 si ya no hay o si ya es fundador).</param>
 /// <param name="WelcomeDiscount">
 /// Descuento de bienvenida del referido en su primer pago (5.8), ya incluido en los precios; <c>null</c> si no tiene.
 /// </param>
+/// <param name="Availability">Qué puede comprar hoy (<see cref="PurchaseWindow"/>); <c>null</c> si no puede pagar.</param>
 public sealed record SubscriptionOffersResult(
-    bool CanPay, IReadOnlyList<SubscriptionOffer> Offers, bool IsFounder, int FounderSlotsLeft, decimal? WelcomeDiscount = null);
+    bool CanPay, IReadOnlyList<SubscriptionOffer> Offers, bool IsFounder, int FounderSlotsLeft, decimal? WelcomeDiscount = null,
+    PurchaseAvailability? Availability = null)
+{
+    /// <summary>Puede comprar <paramref name="plan"/> hoy.</summary>
+    public bool Allows(SubscriptionPlan plan) => CanPay && Availability?.Allows(plan) == true;
+}
 
 public abstract record CheckoutResult
 {
@@ -115,7 +123,7 @@ public abstract record CheckoutResult
     /// <summary>Link listo: el navegador va a la página de Pey.</summary>
     public sealed record Redirect(int ChargeId, Uri Url, bool Reused) : CheckoutResult;
 
-    /// <summary>Todavía no puede pagar (sin prueba) o está dado de baja.</summary>
+    /// <summary>Todavía no puede pagar (sin prueba), está dado de baja o está fuera de la ventana de compra.</summary>
     public sealed record NotAllowed(string Message) : CheckoutResult;
 
     /// <summary>La base del sitio no es HTTPS: Pey rechazaría las URLs de regreso. No se llamó a Pey.</summary>

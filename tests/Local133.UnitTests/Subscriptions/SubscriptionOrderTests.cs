@@ -16,9 +16,6 @@ public class SubscriptionOrderTests
 
     private static readonly DateTimeOffset Now = Mx(2026, 11, 30, 10);
 
-    private static DateTimeOffset MxSeconds(int year, int month, int day, int hour, int minute, int second) =>
-        new DateTimeOffset(year, month, day, hour, minute, second, TimeSpan.FromHours(-6)).ToUniversalTime();
-
     /// <summary>Prueba vencida en octubre y Básico pagado del 20 de noviembre al 20 de diciembre (10:00).</summary>
     private static Subscription WithBasic()
     {
@@ -28,16 +25,16 @@ public class SubscriptionOrderTests
     }
 
     [Fact]
-    public void Subir_a_Pro_con_20_dias_de_Basico_dice_unos_9_dias_y_el_anual_despues()
+    public void Subir_a_Pro_con_20_dias_de_Basico_da_20_dias_de_Pro_y_el_anual_despues()
     {
         var order = SubscriptionOrder.For(WithBasic(), SubscriptionPlan.Pro, SubscriptionPackage.Annual, Settings, Now,
             founderSlotAvailable: false);
 
         Assert.Equal(SubscriptionOrderTimeline.ConvertsBasic, order.Timeline);
         Assert.Equal(20, order.BasicDays);
-        Assert.Equal(9, order.ProDays); // 20 × 99/199 = 9.95: «unos 9 días»
+        Assert.Equal(20, order.ProDays); // 1 a 1 (2026-11-28)
         Assert.True(order.ConvertsFromNow);
-        Assert.Equal(MxSeconds(2026, 12, 10, 8, 47, 38), order.Offer.Starts); // el mismo cálculo que el abono
+        Assert.Equal(Mx(2026, 12, 20, 10), order.Offer.Starts); // el mismo cálculo que el abono
         Assert.Equal(1990m, order.RegularPrice);
         Assert.Equal(0m, order.PriceAdjustment);
         Assert.Equal(1990m, order.Total);
@@ -55,7 +52,7 @@ public class SubscriptionOrderTests
         Assert.Equal(500m, order.PriceAdjustment);
         Assert.Equal(1490m, order.Total);
         Assert.Equal(205.52m, order.Vat); // «IVA incluido: $205.52» (§6)
-        Assert.Equal(9, order.ProDays); // 20 × 69/149 = 9.26
+        Assert.Equal(20, order.ProDays); // de fundador también es 1 a 1
     }
 
     [Fact]

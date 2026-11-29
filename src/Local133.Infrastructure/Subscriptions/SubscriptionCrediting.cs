@@ -64,14 +64,13 @@ internal sealed class SubscriptionCrediting(
             }
         }
 
-        // Subir de Básico a Pro (§3 del diseño de planes): el Básico que tiene por delante se vuelve Pro en proporción al
-        // precio que le toca (el de fundador si el pedido salió así, como en el resumen) y lo pagado se encadena después.
-        // Sin Básico por delante, o en la gracia de Básico, no cambia nada.
+        // Subir de Básico a Pro (§3 del diseño de planes; 1 a 1 desde el 2026-11-28): el Básico que tiene por delante se
+        // vuelve Pro día por día y lo pagado se encadena después. Sin Básico por delante, o en la gracia de Básico, no
+        // cambia nada. El abono no revisa la ventana de compra: un link pagado se abona siempre.
         BasicToProConversion? conversion = null;
         if (charge.Plan == SubscriptionPlan.Pro)
         {
-            var ratio = SubscriptionPricing.ConversionRatio(settings, subscription.IsFounder || charge.IsFounderPrice);
-            var converted = subscription.ConvertBasicToPro(paidAt, ratio);
+            var converted = subscription.ConvertBasicToPro(paidAt);
             conversion = converted.BasicTime > TimeSpan.Zero ? converted : null;
         }
 

@@ -3,9 +3,9 @@
 @{
     ViewData["Title"] = "Elige tu plan";
 }
-@* Paso 1 del checkout (2026-11-27): Básico y Pro, cada uno con 1 mes y Anual, en una sola página. Los botones de «Mi
-   plan» llegan a la sección de su plan (#basico, #pro). Cada tarjeta es una liga al resumen: ningún GET llama a Pey ni
-   crea cargos. *@
+@* Paso 1 del checkout (2026-11-27): Básico y Pro, cada uno con 1 mes y Anual, en una sola página. «Renovar plan» de
+   «Mi plan» llega aquí y «Conoce Pro» a #pro. Un plan fuera de la ventana de compra (2026-11-28) sale sin tarjetas, con
+   el día en que se puede adquirir. Cada tarjeta es una liga al resumen: ningún GET llama a Pey ni crea cargos. *@
 <div class="row justify-content-center">
     <div class="col-md-10 col-lg-8" data-checkout-plans>
         <a class="d-inline-block mb-3" href="@Url.Content("~" + PlanUrls.Plan)"><i class="bi bi-chevron-left" aria-hidden="true"></i> Mi plan</a>
@@ -58,6 +58,13 @@
                 @if (planSection.Note is not null)
                 {
                     <p class="small text-body-secondary mb-2" data-plan-offers-note>@planSection.Note</p>
+                }
+                @if (planSection.WindowClosedText is not null)
+                {
+                    <div class="alert alert-info py-2 small d-flex align-items-center gap-2 mb-0" role="status" data-plan-window-closed>
+                        <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                        <span>@planSection.WindowClosedText</span>
+                    </div>
                 }
 
                 @if (planSection.Offers.Count > 0)

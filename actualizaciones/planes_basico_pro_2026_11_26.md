@@ -102,6 +102,8 @@ Todo lo del plan gratuito (§2, §3 y §5 de aquel documento) queda reemplazado 
 Lo nuevo:
 - **Comprar Básico con la prueba o con Pro vigente**: Básico se encadena al final. Mientras tanto sigue en `Trial` o `Pro`, con la nota «Tu plan Básico empieza el 20 de diciembre».
 - **Regla del 2026-11-20** («la prueba con un pago ya abonado cuenta como Pro»): solo vale si lo pagado es Pro. Si pagó Básico, sigue en `Trial` hasta que termina la prueba.
+> **Cambio 2026-11-28** ([bitácora](../log_plan/ajustes-2026-11-28-ventana-de-renovacion.md)): la conversión es **1 a 1** (cada día de Básico es un día de Pro; ya no hay `ratio` ni «unos 9 días») y hay una **ventana de compra**: con plan vigente solo se compra desde 3 días antes de vencer (15 si el último pago fue anual); en la prueba, la gracia y vencido, siempre; con Básico que no es anual se sube a Pro cuando quiera. «Mi plan» tiene un solo botón, «Adquirir plan» o «Renovar plan». Lo de abajo describe el diseño original.
+
 - **Comprar Pro con Básico por delante (subir de plan)**: al abonarse, `Subscription.ConvertBasicToPro(now, ratio)`:
   1. recorre la cadena desde ahora;
   2. encoge cada tramo de Básico por `ratio` y lo vuelve un periodo `Conversion` de Pro;

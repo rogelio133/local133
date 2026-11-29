@@ -95,6 +95,9 @@ public sealed class CheckoutInput
 /// </summary>
 /// <param name="Offers">Vacío si todavía no puede pagar (onboarding o dado de baja).</param>
 /// <param name="Note">Desde cuándo cuenta lo que pague (<see cref="NoteFor"/>).</param>
+/// <param name="WindowClosedText">
+/// Fuera de la ventana de compra (2026-11-28): «Podrás adquirir Básico a partir del 12 de diciembre.», sin tarjetas.
+/// </param>
 public sealed record CheckoutPlanSectionViewModel(
     SubscriptionPlan Plan,
     string Tagline,
@@ -102,7 +105,8 @@ public sealed record CheckoutPlanSectionViewModel(
     bool IsCurrent,
     bool IsRecommended,
     IReadOnlyList<PlanOfferViewModel> Offers,
-    string? Note)
+    string? Note,
+    string? WindowClosedText = null)
 {
     public string Name => Plan.Label();
 
@@ -117,7 +121,7 @@ public sealed record CheckoutPlanSectionViewModel(
             && status.Tier != PlanTier.Grace;
         if (upgrades)
         {
-            return "Tus días de Básico se vuelven días de Pro y lo que pagues empieza después: no pierdes nada.";
+            return "Tus días de Básico se vuelven días de Pro, día por día, y lo que pagues empieza después: no pierdes nada.";
         }
 
         return status.Tier switch
@@ -248,7 +252,7 @@ public sealed record CheckoutSummaryViewModel(
     }
 
     /// <summary>
-    /// «Tus 20 días de Básico se vuelven unos 9 días de Pro desde hoy», «Tu Básico empieza el 9 de diciembre, cuando
+    /// «Tus 20 días de Básico se vuelven 20 días de Pro desde hoy» (1 a 1), «Tu Básico empieza el 9 de diciembre, cuando
     /// termina tu Pro», «Cuenta desde el 25 de noviembre, cuando venció tu plan» o «Empieza hoy…».
     /// </summary>
     public static string TimelineTextFor(SubscriptionOrder order, DateOnly today)
@@ -260,7 +264,7 @@ public sealed record CheckoutSummaryViewModel(
             SubscriptionOrderTimeline.ConvertsBasic when order.BasicDays == 0 =>
                 $"Lo que te queda de Básico se vuelve Pro{(order.ConvertsFromNow ? " desde hoy" : string.Empty)}, y lo que pagues empieza después.",
             SubscriptionOrderTimeline.ConvertsBasic =>
-                $"Tus {Days(order.BasicDays)} de Básico se vuelven unos {Days(order.ProDays)} de Pro{(order.ConvertsFromNow ? " desde hoy" : string.Empty)}, y lo que pagues empieza después.",
+                $"Tus {Days(order.BasicDays)} de Básico se vuelven {Days(order.ProDays)} de Pro{(order.ConvertsFromNow ? " desde hoy" : string.Empty)}, y lo que pagues empieza después.",
             SubscriptionOrderTimeline.AfterCurrent when order.PrecedingIsTrial =>
                 $"Tu {plan} empieza el {SaleFormats.Date(order.Offer.FirstDay, today)}, cuando termina tu prueba.",
             SubscriptionOrderTimeline.AfterCurrent when order.PrecedingPlan == order.Plan =>

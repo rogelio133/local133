@@ -344,3 +344,7 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 - Las dos apps comparten `LegalDocuments.cs` (enlazado): se publican desde el mismo commit.
 - El Aviso de privacidad también pasa a la `2026-11-27`. Los vendedores que se registren desde la publicación guardan las dos versiones nuevas; a los existentes no se les pide reaceptar (pendiente con el abogado, §13 del diseño).
 - Sin migración, recursos, App Settings, secretos, jobs ni webhooks nuevos. La portada sigue sin base: si en producción se cambia un precio o los días de prueba desde `/admin/parametros`, hay que cambiar a mano `_Pricing.cshtml` y los Términos, y publicar la portada.
+
+### Ajustes 2026-11-28 — Ventana de compra, un botón en «Mi plan» y conversión 1 a 1
+- Sin cambios para Azure: sin migración, recursos, App Settings, secretos, jobs ni webhooks nuevos.
+- Los Términos pasan a la versión `2026-11-28` (`LegalDocuments.CurrentTermsVersion`, compartido por las dos apps): publicar la **portada y Web desde el mismo commit**, la portada antes o junto con Web, como en la 5.18. Si Web sale primero, los pedidos guardarían la `2026-11-28` mientras la portada todavía muestra la `2026-11-27`.

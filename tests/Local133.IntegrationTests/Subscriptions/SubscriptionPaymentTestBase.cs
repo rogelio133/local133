@@ -65,6 +65,28 @@ public abstract class SubscriptionPaymentTestBase(Local133WebFactory factory) : 
             .SingleAsync(c => c.Url == url));
     }
 
+    /// <summary>
+    /// Ventana de compra (2026-11-28): con plan vigente solo se compra cerca del vencimiento. Recorre hacia atrás todos
+    /// los periodos del vendedor para que lo que tiene termine dentro de <paramref name="daysLeft"/> días y pueda volver
+    /// a pagar. (No se mueve el reloj: la cookie de la sesión vencería.)
+    /// </summary>
+    protected Task ShiftIntoPurchaseWindowAsync(string email, int daysLeft = 2) => WithDbAsync(async db =>
+    {
+        var merchant = await MerchantOfAsync(db, email);
+        var subscription = await db.Subscriptions.IgnoreQueryFilters().Include(s => s.Periods)
+            .SingleAsync(s => s.MerchantId == merchant.Id);
+        var shift = DateTimeOffset.UtcNow.AddDays(daysLeft) - subscription.ProUntil;
+        foreach (var period in subscription.Periods)
+        {
+            period.StartsAt += shift;
+            period.EndsAt += shift;
+        }
+
+        subscription.TrialStartedAt += shift;
+        subscription.ProUntil += shift;
+        await db.SaveChangesAsync();
+    });
+
     protected Task<SubscriptionCharge> LoadChargeAsync(int id) => WithDbAsync(db =>
         db.SubscriptionCharges.IgnoreQueryFilters().AsNoTracking().Include(c => c.Payments).SingleAsync(c => c.Id == id));
 
