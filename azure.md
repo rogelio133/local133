@@ -351,3 +351,7 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 
 ### Ajuste 2026-11-28 — Días de prueba en la tarjeta del plan
 - Sin cambios para Azure: solo cambia el título «Prueba: te quedan N días» (`PlanStatus.TrialDaysLeft`). Al publicar, los vendedores en prueba con días encadenados (la transición de Básico de `BasicAndProPlans` o un Básico pagado) ven los días de la prueba en vez del total de la cadena.
+
+### Ajuste 2026-11-28 — Sesión persistente con Google y Facebook
+- Sin migración, recursos, App Settings, secretos, jobs ni webhooks nuevos. La cookie `local133.auth` del login externo ahora sale con `expires` (14 días, renovables).
+- **Llaves de Data Protection**: el código no las configura (`AddDataProtection` no existe). En App Service con la pila integrada, ASP.NET Core las guarda solo en `/home/ASP.NET/DataProtection-Keys`, que se conserva entre reinicios y despliegues. Si se cambia a un contenedor propio sin `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true`, o a varias instancias con almacenamiento separado, **cada despliegue cerraría la sesión de todos**: guardar las llaves en la base o en Blob Storage (`PersistKeysToDbContext` / `PersistKeysToAzureBlobStorage`). Verificar después del próximo despliegue que un vendedor con sesión no tiene que volver a entrar.
