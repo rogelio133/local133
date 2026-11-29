@@ -79,8 +79,9 @@ public class ExternalLoginModel(
             return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
         }
 
-        // Si ya tiene la cuenta externa ligada, entra directo.
-        var result = await signInManager.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: true);
+        // Si ya tiene la cuenta externa ligada, entra directo. Siempre persistente (no hay «Recordarme»): con una
+        // cookie de sesión, Android la borra cuando cierra la PWA o la saca de memoria y pide entrar otra vez.
+        var result = await signInManager.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: true, bypassTwoFactor: true);
         if (result.Succeeded)
         {
             logger.LogInformation("Inicio de sesión con {LoginProvider}.", info.LoginProvider);
@@ -144,7 +145,7 @@ public class ExternalLoginModel(
 
                 if (emailConfirmed)
                 {
-                    await signInManager.SignInAsync(user, isPersistent: false, info.LoginProvider);
+                    await signInManager.SignInAsync(user, isPersistent: true, info.LoginProvider);
                     return await RedirectAfterLoginAsync(returnUrl, user);
                 }
 

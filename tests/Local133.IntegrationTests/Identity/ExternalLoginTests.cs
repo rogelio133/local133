@@ -120,6 +120,31 @@ public class ExternalLoginTests(Local133WebFactory factory) : WebTestBase(factor
     }
 
     [Fact]
+    public async Task Alta_con_proveedor_deja_la_sesion_persistente()
+    {
+        var client = CreateClient();
+        var callback = await StartExternalLoginAsync(client);
+
+        var confirm = await ConfirmExternalAsync(client, callback, ProviderEmail);
+
+        Assert.Equal("/app", Location(confirm));
+        AssertPersistentAuthCookie(confirm);
+    }
+
+    [Fact]
+    public async Task Cuenta_ligada_entra_con_sesion_persistente()
+    {
+        var first = CreateClient();
+        Assert.Equal("/app", Location(await ConfirmExternalAsync(first, await StartExternalLoginAsync(first), ProviderEmail)));
+
+        var client = CreateClient();
+        var login = await client.GetAsync(await StartExternalLoginAsync(client));
+
+        Assert.Equal("/app", Location(login));
+        AssertPersistentAuthCookie(login);
+    }
+
+    [Fact]
     public async Task Cancelar_en_el_proveedor_regresa_al_login_con_mensaje()
     {
         var client = CreateClient();
@@ -197,6 +222,17 @@ public class ExternalLoginTests(Local133WebFactory factory) : WebTestBase(factor
             ["Input.Email"] = email,
             ["Input.AcceptLegal"] = acceptLegal ? "true" : "false",
         }, "/Identity/Account/ExternalLogin?handler=Confirmation");
+
+    /// <summary>
+    /// La cookie de sesión debe traer <c>expires</c>: sin él es de sesión y Android la borra al cerrar la PWA
+    /// o sacarla de memoria. El login externo no tiene «Recordarme», así que siempre es persistente.
+    /// </summary>
+    private static void AssertPersistentAuthCookie(HttpResponseMessage response)
+    {
+        Assert.True(response.Headers.TryGetValues("Set-Cookie", out var cookies), "La respuesta no puso cookies.");
+        var auth = Assert.Single(cookies, c => c.StartsWith("local133.auth=", StringComparison.Ordinal));
+        Assert.Contains("expires=", auth, StringComparison.OrdinalIgnoreCase);
+    }
 
     internal static async Task<string> HtmlAsync(HttpClient client, string url)
     {

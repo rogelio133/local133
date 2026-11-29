@@ -12,6 +12,7 @@ Repositorio vacío (`c:\personalprojects\local133`): proyecto desde cero.
 - **Correo con Resend** (SDK oficial .NET, HTML armado en el código, llave de solo envío). Sin `Resend:ApiKey` los correos se guardan en disco. *(Cambio 2026-11-17, [bitácora](log_plan/mantenimiento-resend.md).)*
 - **Correo «Tu cuenta ya está activa»** al pasar el vendedor a activo (alta, webhook, sondeo o botón), uno por vendedor, y layout de marca para todos los correos. *(Cambio 2026-11-18, [bitácora](log_plan/mantenimiento-correo-cuenta-activa.md).)*
 - **Formularios de Identity a prueba de doble envío** (botón deshabilitado al enviar y, si el login llega dos veces con la sesión ya iniciada, redirección en vez del 400). *(Corrección 2026-11-26 por un error en producción, [bitácora](log_plan/mantenimiento-doble-envio-login.md).)*
+- **Sesión persistente con Google y Facebook** (la PWA en Android pedía entrar otra vez en menos de un día). *(Corrección 2026-11-28, [bitácora](log_plan/mantenimiento-sesion-persistente-login-externo.md).)*
 - **Ajustes 2026-11-26** (marca, navegación con sesión, concepto del cobro, «Mi información», recibo, Ventas, «Más», PWA, menú del admin y categorías), por bloques según el [documento de los ajustes](actualizaciones/ajustes_2026_11_26.md#implementación):
   - ✅ Bloque 1, marca y navegación (logo `01.png` en Web y en la portada, «Local133» junto al logo, la barra según el rol, `returnUrl` solo del área del rol, `/` con sesión redirige y home sin barra), 2026-11-26, [bitácora](log_plan/ajustes-2026-11-26-marca-y-navegacion.md);
   - ✅ Bloque 2, concepto y «Mi información» (el concepto a Pey ya no lleva el nombre del negocio, concepto por defecto que precarga Cobrar › Monto, nombre de la persona solo con letras), 2026-11-26, [bitácora](log_plan/ajustes-2026-11-26-concepto-y-mi-informacion.md);
@@ -350,6 +351,7 @@ Pendientes abiertos de las subfases terminadas (el detalle sigue en cada bitáco
   - el video del hero: reemplazar `_HeroPhone.cshtml`;
   - revisar en un celular real los carruseles, el menú y las fuentes.
 - [6.4](log_plan/fase-6.4-tablero-y-webhooks.md): la búsqueda dentro del payload de la bitácora no tiene índice (columnas propias para los ids de Pey si se vuelve lenta).
+- [Sesión persistente del login externo](log_plan/mantenimiento-sesion-persistente-login-externo.md): confirmar en un Android real (PWA instalada) que la sesión con Google sigue después de cerrar la app desde recientes y al día siguiente, y que sobrevive a un despliegue (llaves de Data Protection en `/home`, ver `azure.md`).
 - [Migración a .NET 10](log_plan/mantenimiento-net10.md): cambiar la pila del App Service a .NET 10 antes del próximo despliegue (ver `azure.md`) y confirmar que CI (GitHub Actions, Ubuntu) pasa con el SDK 10.0.401.
 
 ---
