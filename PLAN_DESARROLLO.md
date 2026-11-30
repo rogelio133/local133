@@ -279,6 +279,8 @@ La bitácora de cada subfase terminada (qué se hizo, pruebas, revisión en nave
 ### Fase 7 — Endurecimiento y salida (≈1 semana)
 Rate limiting en generación de cobros y de links de pago · pruebas de carga del webhook · respaldos · monitoreo y alertas (fallos de webhook, errores Pey) · despliegue a producción (HTTPS público para el webhook, registrar URL y secreto en portal.mipey.mx; declarar la IP o red del proxy en `ForwardedHeaders:KnownProxies`/`KnownNetworks`, o el sitio redirigirá con 307 lo que el proxy le entregue por HTTP) · prueba piloto con 3–5 vendedores.
 
+1. **Lista de espera y registro por invitación**: la portada y el portal llevan a `/lista-de-espera`; solo crea cuenta quien recibe una invitación del admin (`/admin/lista-de-espera`, liga de un solo uso de 7 días ligada al correo), también con Google/Facebook. `Registration:Mode` (portal, manda) y `Landing:SignUpMode` (portada, solo los botones). ✅ *(hecho 2026-11-29; aviso de privacidad `2026-11-29`; el job que borra las entradas de más de 12 meses queda pendiente)* — [bitácora](log_plan/fase-7.1-lista-de-espera.md) · [diseño](actualizaciones/lista_de_espera_2026_11_28.md)
+
 **Total estimado:** ≈14–15 semanas para una persona. *(2026-11-18: la Fase 5 pasó de ≈1.5 a ≈5–6 semanas con las suscripciones.)*
 
 ---
@@ -315,6 +317,7 @@ Pendientes abiertos de las subfases terminadas (el detalle sigue en cada bitáco
 - [2.2](log_plan/fase-2.2-cuenta-bancaria.md): formulario de cuenta bancaria (validación de CLABE en cliente) y «Verificar estatus», a 375, 768 y 1280 px con el MCP de Playwright.
 
 **Otros**:
+- [7.1](log_plan/fase-7.1-lista-de-espera.md): revisión en navegador de `/admin/lista-de-espera` (pestañas, modales, invitar a alguien nuevo) y del alta con la liga del correo (Register con el correo fijo y sesión iniciada) en 375, 768 y 1280 px: no se pudo entrar con el admin sembrado. El aviso de Login «necesitas una invitación» requiere Google/Facebook reales (ver 1.3). Job de Hangfire que borre a los 12 meses las entradas no invitadas o descartadas (lo promete el aviso de privacidad).
 - [Ajustes 2026-11-26, bloque 6 (categorías)](log_plan/ajustes-2026-11-26-categorias.md): ver en el navegador el catálogo agrupado en la página de la portada (`/tienda/{slug}`), con el portal y la portada levantados con la misma `PublicApi:Key`.
 - [Ajustes 2026-11-26, bloque 4 (PWA)](log_plan/ajustes-2026-11-26-pwa.md): en un dispositivo real, instalar en Android (Chrome) y en iOS (Safari) y probar el diálogo de «Instalar app», el login dentro de la app (en iOS no comparte cookies con Safari), Google y Facebook en modo standalone, un cobro y el regreso del link de pago de la suscripción.
 - [1.3](log_plan/fase-1.3-login-externo.md): prueba real con credenciales de Google/Facebook (crear clientes OAuth y registrar los callbacks `https://localhost:7180/signin-google` y `/signin-facebook`). Con la [4.0](log_plan/fase-4.0-nombre-en-registro.md): ver en el navegador qué nombre propone cada proveedor en el alta.

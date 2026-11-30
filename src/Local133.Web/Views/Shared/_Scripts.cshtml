@@ -1,6 +1,9 @@
 @* Scripts comunes al final del <body>; cada vista agrega los suyos con la sección "Scripts". *@
+@* Avisos tipo toast (TempData.NotifySuccess/NotifyError/…): aquí quedan en todos los layouts. *@
+<partial name="_Notifications" />
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 <script src="~/js/site.js"></script>
+<script src="~/js/notifications.js" asp-append-version="true"></script>
 @if (ViewData["Pwa"] is true)
 {
     @* Registra el service worker y la tarjeta «Instalar app» (ver _Head). *@

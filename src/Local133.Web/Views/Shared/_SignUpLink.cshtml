@@ -1,0 +1,13 @@
+@using Local133.Web.Hosting
+@using Microsoft.Extensions.Options
+@model Local133.Web.Models.SignUpLinkViewModel
+@inject IOptions<RegistrationOptions> Registration
+@* «Crear cuenta» o «Únete a la lista de espera», según Registration:Mode (7.1). *@
+@if (Registration.Value.IsOpen)
+{
+    <a class="@Model.CssClass" id="@Model.Id" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="@Model.ReturnUrl">@Model.OpenText</a>
+}
+else
+{
+    <a class="@Model.CssClass" id="@Model.Id" href="@Url.Content("~" + RegistrationOptions.WaitlistPath)">@(Model.ShortWaitlistText ? Local133.Web.Models.SignUpLinkViewModel.WaitlistShortText : Local133.Web.Models.SignUpLinkViewModel.WaitlistText)</a>
+}

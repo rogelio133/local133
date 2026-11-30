@@ -23,13 +23,17 @@ public partial class LegalPagesTests
 
     private static readonly CultureInfo Mx = CultureInfo.GetCultureInfo("es-MX");
 
-    private static async Task<string> HtmlAsync(string url)
+    private static async Task<string> HtmlAsync(string url, string? signUpMode = null)
     {
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Production");
             builder.UseSetting("Sass:Watch", "false");
             builder.UseSetting("Landing:AppUrl", AppUrl);
+            if (signUpMode is not null)
+            {
+                builder.UseSetting("Landing:SignUpMode", signUpMode);
+            }
         });
         return await factory.CreateClient().GetStringAsync(url);
     }
@@ -71,8 +75,11 @@ public partial class LegalPagesTests
     public async Task Registro_e_inicio_de_sesion_van_al_portal_y_las_ligas_legales_se_quedan_en_la_portada()
     {
         var html = await HtmlAsync("/terminos");
+        var open = WebUtility.HtmlDecode(await HtmlAsync("/terminos", "Open"));
 
-        Assert.Equal(2, Regex.Matches(html, $"href=\"{Regex.Escape(AppUrl)}\"[^>]*>Prueba {SystemSettings.DefaultTrialDays} días gratis</a>").Count);
+        // Lista de espera (7.1, por defecto) y registro abierto.
+        Assert.Equal(2, Regex.Matches(html, $"href=\"{Regex.Escape(AppUrl)}/lista-de-espera\"[^>]*>Unirme a la lista( de espera)?</a>").Count);
+        Assert.Equal(2, Regex.Matches(open, $"href=\"{Regex.Escape(AppUrl)}\"[^>]*>Prueba {SystemSettings.DefaultTrialDays} días gratis</a>").Count);
         Assert.Equal(2, Regex.Matches(html, $"href=\"{Regex.Escape(AppUrl)}/Identity/Account/Login\"").Count);
         Assert.Contains("href=\"/terminos\">Términos y condiciones</a>", html);
         Assert.Contains("href=\"/aviso-de-privacidad\">Aviso de privacidad</a>", html);

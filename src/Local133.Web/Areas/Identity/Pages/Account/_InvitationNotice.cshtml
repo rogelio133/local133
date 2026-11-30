@@ -1,0 +1,11 @@
+@using Local133.Domain.Common
+@model Local133.Web.Identity.UsableInvitation
+@{
+    var expires = MexicoTime.ToLocal(Model.ExpiresAt).ToString("d 'de' MMMM", System.Globalization.CultureInfo.GetCultureInfo("es-MX"));
+}
+@* Aviso del alta con invitación (7.1): el correo queda fijo porque la invitación solo sirve para él (D3). *@
+<div class="alert alert-success small" role="status">
+    <i class="bi bi-envelope-check-fill me-1" aria-hidden="true"></i>
+    Tienes una invitación para <strong>@Model.Email</strong>, vigente hasta el @expires.
+    <span id="invitation-email-help" class="d-block mt-1">La cuenta se crea con ese correo.</span>
+</div>

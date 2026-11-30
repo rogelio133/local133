@@ -41,6 +41,8 @@ public class Local133WebFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     private Respawner? _respawner;
 
+    private WebApplicationFactory<Program>? _inviteOnly;
+
     public InMemoryEmailSender Emails { get; } = new();
 
     /// <summary>Carpeta de <c>IFileStorage</c> (fotos de productos) de esta fábrica.</summary>
@@ -99,6 +101,11 @@ public class Local133WebFactory : WebApplicationFactory<Program>, IAsyncLifetime
             ["App:PublicBaseUrl"] = "",
             // Fotos de productos en una carpeta temporal propia (se vacía entre pruebas y se borra al final).
             ["Storage:LocalDirectory"] = StorageDirectory,
+            // Registro abierto (7.1): las pruebas de antes registran vendedores sin invitación. Las del candado usan
+            // InviteOnly.
+            [RegistrationOptions.SectionName + ":Mode"] = nameof(RegistrationMode.Open),
+            // Límite por IP alto: todas las pruebas comparten IP y el limitador vive mientras viva el sitio.
+            [WaitlistRateLimitOptions.SectionName + ":" + nameof(WaitlistRateLimitOptions.WaitlistPermitLimit)] = "100000",
         }));
 
         builder.ConfigureTestServices(services =>
@@ -144,6 +151,19 @@ public class Local133WebFactory : WebApplicationFactory<Program>, IAsyncLifetime
         });
     }
 
+    /// <summary>
+    /// El mismo sitio con <c>Registration:Mode=InviteOnly</c> (7.1), compartido por las pruebas del candado y de la lista
+    /// de espera (misma base, reloj, correos y proveedor externo falso).
+    /// </summary>
+    public WebApplicationFactory<Program> InviteOnly => _inviteOnly ??= WithSettings(new Dictionary<string, string?>
+    {
+        [RegistrationOptions.SectionName + ":Mode"] = nameof(RegistrationMode.InviteOnly),
+    });
+
+    /// <summary>Sitio derivado con configuración extra (gana sobre la de la fábrica). Lo desecha quien lo pide.</summary>
+    public WebApplicationFactory<Program> WithSettings(IDictionary<string, string?> settings) =>
+        WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(settings)));
+
     public async Task InitializeAsync()
     {
         using (var scope = Services.CreateScope())
@@ -182,6 +202,11 @@ public class Local133WebFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     async Task IAsyncLifetime.DisposeAsync()
     {
+        if (_inviteOnly is not null)
+        {
+            await _inviteOnly.DisposeAsync();
+        }
+
         await base.DisposeAsync();
         DeleteStorageDirectory();
     }

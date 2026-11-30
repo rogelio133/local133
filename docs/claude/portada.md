@@ -6,7 +6,10 @@ Notas de implementación que estaban en `CLAUDE.md` (movidas sin cambios el 2026
 - Arranca con `dotnet run --project src/Local133.LandingPage` → `http://localhost:5241`.
 - **Secciones**: parciales en `Views/Home/`, de `_Hero` a `_Closing`. El encabezado y el pie son `Views/Shared/_Header` y `_Footer` (modelo `SiteChromeViewModel`: `HomeUrl` `""` en la portada y `"/"` en las legales, que llevan las anclas a `/#precios` y el logo a `/`). La portada los recibe con `LandingViewModel.Chrome`.
 - **Ligas**:
-  - los botones de registro van a `LandingViewModel.AppUrl`: `Landing:AppUrl` (`https://app.local133.com.mx`; en Development `http://localhost:5231`), o `{AppUrl}/r/{código}` con `?codigo=` (`HomeController.SignUpUrl`). Van en la misma pestaña;
+  - los botones de registro van a `LandingViewModel.AppUrl` (`HomeController.SignUpUrl(appUrl, código, modo)`), según `Landing:SignUpMode` (7.1, `Waitlist` por defecto en `LandingOptions` y en `appsettings.json`; no es secreto):
+    - `Waitlist`: `{AppUrl}/lista-de-espera`, más `?codigo=` si el código tiene la forma válida. Los 7 botones dicen «Unirme a la lista de espera» (`HomeController.WaitlistButtonText`), salvo el de la barra de escritorio, «Unirme a la lista» (`SiteChromeViewModel.SignUpShortText`: el completo se partía en dos renglones entre 992 y ~1100 px). Hero, «Cómo funciona» (paso 1 «Anótate») y cierre cambian su texto con `LandingViewModel.IsWaitlist`;
+    - `Open`: `Landing:AppUrl` (`https://app.local133.com.mx`; en Development `http://localhost:5231`), o `{AppUrl}/r/{código}` con `?codigo=`, y los textos de antes;
+    - las páginas legales siguen el mismo modo (sin código). Quien decide si se puede crear cuenta es el portal (`Registration:Mode`), que redirige a la pantalla correcta si los dos quedan distintos. Van en la misma pestaña;
   - «Iniciar sesión» usa `HomeController.PortalUrl` y nunca lleva el código;
   - `/terminos` y `/aviso-de-privacidad` son de la portada (`LegalController`, ligas locales) y nunca llevan el código.
 - **Palabras**: `Home:RotatingWords` alimenta el hero, el cierre (caja de ancho fijo con `data-longest`) y «Hecho para» (`MadeForLabels.Plural`).

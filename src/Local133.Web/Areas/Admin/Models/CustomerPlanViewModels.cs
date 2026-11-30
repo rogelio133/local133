@@ -256,6 +256,10 @@ public static class PlanLabels
         AuditAction.PendingReferralRewardsGranted => "Premios pendientes",
         AuditAction.PlanTransition => "Transición a Básico",
         AuditAction.PlanChange => "Cambio de planes",
+        AuditAction.WaitlistInvited => "Invitación",
+        AuditAction.WaitlistInvitationResent => "Invitación reenviada",
+        AuditAction.WaitlistInvitationRevoked => "Invitación revocada",
+        AuditAction.WaitlistDiscarded => "Lista de espera: descartada",
         _ => action.ToString(),
     };
 }

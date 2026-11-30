@@ -355,3 +355,18 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 ### Ajuste 2026-11-28 — Sesión persistente con Google y Facebook
 - Sin migración, recursos, App Settings, secretos, jobs ni webhooks nuevos. La cookie `local133.auth` del login externo ahora sale con `expires` (14 días, renovables).
 - **Llaves de Data Protection**: el código no las configura (`AddDataProtection` no existe). En App Service con la pila integrada, ASP.NET Core las guarda solo en `/home/ASP.NET/DataProtection-Keys`, que se conserva entre reinicios y despliegues. Si se cambia a un contenedor propio sin `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true`, o a varias instancias con almacenamiento separado, **cada despliegue cerraría la sesión de todos**: guardar las llaves en la base o en Blob Storage (`PersistKeysToDbContext` / `PersistKeysToAzureBlobStorage`). Verificar después del próximo despliegue que un vendedor con sesión no tiene que volver a entrar.
+
+### Fase 7.1 — Lista de espera y registro por invitación
+- **Migración** `WaitlistAndInvitations` (tablas `WaitlistEntries` e `Invitations`): se aplica sola al arrancar (`DatabaseMigrationSetup`).
+- **App Settings** (no son secretos):
+  - portal: `Registration__Mode` = `InviteOnly` (el valor por defecto) u `Open`;
+  - portada: `Landing__SignUpMode` = `Waitlist` (por defecto) u `Open`;
+  - opcionales en el portal: `RateLimiting__WaitlistPermitLimit` (5) y `RateLimiting__WaitlistWindowSeconds` (600).
+- **Orden de publicación**: (1) publicar el portal con `Registration__Mode=Open` para revisar la lista y el admin en producción; (2) cambiar a `InviteOnly` (desde ahí nadie se registra sin invitación aunque la portada diga «Prueba 15 días gratis»: el portal redirige a la lista); (3) publicar la portada con `Landing__SignUpMode=Waitlist`. Para reabrir: `Registration__Mode=Open` en el portal y luego `Landing__SignUpMode=Open` en la portada; basta reiniciar los App Services.
+- **Textos legales**: el Aviso de privacidad pasa a `2026-11-29` (`LegalDocuments`, compartido): publicar la portada y el portal desde el mismo commit, la portada antes o junto con el portal.
+- **Límite por IP** del `POST /lista-de-espera`: en memoria de cada instancia (con varias instancias, el límite efectivo se multiplica). Usa `RemoteIpAddress`: declarar la red del front-end de App Service en `ForwardedHeaders__KnownNetworks__0` (o `KnownProxies`), o todas las peticiones compartirán la IP del proxy y el límite se agotará para todos.
+- **Liga del correo de invitación**: sale de `App__PublicBaseUrl` (o del host de la petición del admin): fijarla en `https://app.local133.com.mx`.
+- Sin jobs, webhooks ni secretos nuevos. El borrado a los 12 meses que promete el aviso todavía no tiene job.
+
+### Ajustes 2026-11-30 — Modal «Invitar a alguien» y avisos tipo toast
+- Sin cambios para Azure: sin migración, App Settings, secretos, jobs ni webhooks. Los avisos viajan en la cookie de TempData que ya existía.

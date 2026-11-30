@@ -28,6 +28,37 @@ document.addEventListener('submit', function (event) {
     });
 });
 
+// Modales con formulario: al abrir, el foco va al campo con [autofocus] (Bootstrap enfoca el modal). Al cerrar, si el
+// modal trae data-reset-on-close, se limpia el formulario y los errores de validación para que no reaparezcan.
+document.addEventListener('shown.bs.modal', function (event) {
+    var field = event.target.querySelector('[autofocus]');
+    if (field) {
+        field.focus();
+    }
+});
+document.addEventListener('hidden.bs.modal', function (event) {
+    var modal = event.target;
+    if (!modal.hasAttribute('data-reset-on-close')) {
+        return;
+    }
+    modal.querySelectorAll('form').forEach(function (form) {
+        form.reset();
+        var $ = window.jQuery;
+        if ($ && $.fn.validate && $(form).data('validator')) {
+            $(form).validate().resetForm();
+        }
+        form.querySelectorAll('.input-validation-error').forEach(function (field) {
+            field.classList.remove('input-validation-error');
+            field.removeAttribute('aria-invalid');
+        });
+        form.querySelectorAll('[data-valmsg-for]').forEach(function (message) {
+            message.textContent = '';
+            message.classList.remove('field-validation-error');
+            message.classList.add('field-validation-valid');
+        });
+    });
+});
+
 // Al volver con "atrás" (bfcache) el botón no debe quedarse deshabilitado.
 window.addEventListener('pageshow', function () {
     document.querySelectorAll('form[data-disable-on-submit] button[type="submit"][aria-busy]').forEach(function (button) {

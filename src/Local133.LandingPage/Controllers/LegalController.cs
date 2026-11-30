@@ -24,7 +24,9 @@ public class LegalController(IOptions<LandingOptions> landingOptions) : Controll
     /// <summary>Encabezado y pie sin código de invitación: las ligas legales nunca lo llevan.</summary>
     private SiteChromeViewModel Chrome()
     {
-        var appUrl = landingOptions.Value.AppUrl;
-        return SiteChromeViewModel.For(appUrl, appUrl, homeUrl: "/");
+        var options = landingOptions.Value;
+        return SiteChromeViewModel.For(
+            options.AppUrl, HomeController.SignUpUrl(options.AppUrl, referralCode: null, options.SignUpMode), homeUrl: "/",
+            options.SignUpMode);
     }
 }

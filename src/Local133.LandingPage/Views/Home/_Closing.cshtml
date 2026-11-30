@@ -9,8 +9,15 @@
                 <span class="closing-line">Tu <span class="closing-word" data-longest="@Model.LongestWord"><partial name="_RotatingWord" model='RotatingWordViewModel.For(Model, "closing-rotating-word")' /></span></span>
                 <span class="d-block">listo para cobrar con CoDi<sup class="trademark">®</sup></span>
             </h2>
-            <p class="closing-text">Regístrate, agrega tu CLABE y prueba todo Pro 15 días gratis desde tu primer cobro.</p>
-            <a class="btn btn-landing btn-landing-white btn-landing-xl" href="@Model.AppUrl">Crear mi cuenta gratis</a>
+            @if (Model.IsWaitlist)
+            {
+                <p class="closing-text">Estamos abriendo lugares poco a poco. Anótate en la lista de espera y, cuando tengas tu lugar, prueba todo Pro 15 días gratis desde tu primer cobro.</p>
+            }
+            else
+            {
+                <p class="closing-text">Regístrate, agrega tu CLABE y prueba todo Pro 15 días gratis desde tu primer cobro.</p>
+            }
+            <a class="btn btn-landing btn-landing-white btn-landing-xl" href="@Model.AppUrl">@Model.SignUpText("Crear mi cuenta gratis")</a>
         </div>
     </div>
 </section>

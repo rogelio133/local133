@@ -1,3 +1,7 @@
+@model LandingViewModel
+@{
+    var firstStep = Model.IsWaitlist ? "Anótate" : "Regístrate";
+}
 @* Celular: carrusel (scroll-snap) que avanza solo cada 5 s, con puntos y barra de progreso (landing.js).
    Desde md: las tres tarjetas en fila, sin puntos. *@
 <section id="como-funciona" class="landing-section">
@@ -11,8 +15,15 @@
                 <li class="step-card">
                     <svg class="step-art" viewBox="0 0 120 120" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="28" y="8" width="64" height="104" rx="12" /><path d="M52 100h16" /><circle cx="60" cy="40" r="11" /><path d="M42 70c3-10 10-15 18-15s15 5 18 15" /><path d="M42 84h36" /></svg>
                     <span class="step-number" aria-hidden="true">1</span>
-                    <h3 class="step-title">Regístrate</h3>
-                    <p class="step-text">Crea tu cuenta con tu correo, Google o Facebook y llena los datos de tu negocio.</p>
+                    <h3 class="step-title">@firstStep</h3>
+                    @if (Model.IsWaitlist)
+                    {
+                        <p class="step-text">Únete a la lista de espera. Cuando tengas tu lugar, crea tu cuenta con tu correo, Google o Facebook.</p>
+                    }
+                    else
+                    {
+                        <p class="step-text">Crea tu cuenta con tu correo, Google o Facebook y llena los datos de tu negocio.</p>
+                    }
                 </li>
                 <li class="step-card">
                     <svg class="step-art" viewBox="0 0 120 120" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 46L60 18l46 28z" /><path d="M22 54v36M42 54v36M62 54v20M82 54v12" /><path d="M12 100h52" /><circle cx="90" cy="90" r="20" /><path d="M90 79v11l7 5" /></svg>
@@ -28,7 +39,7 @@
                 </li>
             </ol>
             <div class="carousel-dots steps-dots">
-                <button type="button" class="carousel-dot is-active" aria-label="Paso 1: Regístrate" aria-current="true" data-carousel-dot="0"><span class="carousel-dot-bar"><span class="carousel-dot-fill"></span></span></button>
+                <button type="button" class="carousel-dot is-active" aria-label="Paso 1: @firstStep" aria-current="true" data-carousel-dot="0"><span class="carousel-dot-bar"><span class="carousel-dot-fill"></span></span></button>
                 <button type="button" class="carousel-dot" aria-label="Paso 2: Da de alta tu CLABE" aria-current="false" data-carousel-dot="1"><span class="carousel-dot-bar"><span class="carousel-dot-fill"></span></span></button>
                 <button type="button" class="carousel-dot" aria-label="Paso 3: Cobra con CoDi®" aria-current="false" data-carousel-dot="2"><span class="carousel-dot-bar"><span class="carousel-dot-fill"></span></span></button>
             </div>

@@ -1,0 +1,62 @@
+@using Local133.Domain.Merchants
+@using Local133.Domain.Waitlist
+@using Local133.Web.Hosting
+@using Microsoft.Extensions.Options
+@model Local133.Web.Models.WaitlistFormInput
+@inject IOptions<PublicSiteOptions> Site
+@{
+    ViewData["Title"] = "Lista de espera";
+}
+<div class="row justify-content-center">
+    <div class="col-sm-10 col-md-7 col-lg-5">
+        <h1 class="h3 mb-1">Únete a la lista de espera</h1>
+        <p class="text-body-secondary">
+            Estamos abriendo lugares poco a poco. Déjanos tus datos y te mandamos tu invitación por correo para crear tu
+            cuenta y cobrar con CoDi®.
+        </p>
+
+        <form id="waitlistForm" method="post" asp-controller="Waitlist" asp-action="Join" data-disable-on-submit>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="form-floating mb-3">
+                <input asp-for="Name" type="text" class="form-control" autocomplete="name" autocapitalize="words"
+                       maxlength="@PersonName.MaxLength" aria-required="true" placeholder="Tu nombre" data-val-trim data-letters-only />
+                <label asp-for="Name"></label>
+                <span asp-validation-for="Name" class="text-danger small"></span>
+            </div>
+            <div class="form-floating mb-3">
+                <input asp-for="Email" type="email" class="form-control" autocomplete="email" aria-required="true"
+                       maxlength="@WaitlistEmail.MaxLength" placeholder="nombre@ejemplo.com" data-val-trim />
+                <label asp-for="Email"></label>
+                <span asp-validation-for="Email" class="text-danger small"></span>
+                <div class="form-text">Aquí te llega la invitación.</div>
+            </div>
+            <div class="form-floating mb-3">
+                <input asp-for="BusinessType" type="text" class="form-control" autocomplete="off"
+                       maxlength="@WaitlistEntry.BusinessTypeMaxLength" placeholder="Tacos, ropa, abarrotes…" data-val-trim />
+                <label asp-for="BusinessType"></label>
+                <span asp-validation-for="BusinessType" class="text-danger small"></span>
+                <div class="form-text">Por ejemplo: tacos, ropa, abarrotes, uñas.</div>
+            </div>
+            <input asp-for="ReferralCode" type="hidden" />
+            <div class="waitlist-trap" aria-hidden="true">
+                <label for="Website">No llenes este campo</label>
+                <input asp-for="Website" type="text" tabindex="-1" autocomplete="off" />
+            </div>
+            <div class="form-check mb-3">
+                <input asp-for="AcceptPrivacy" class="form-check-input" aria-required="true" />
+                <label asp-for="AcceptPrivacy" class="form-check-label">
+                    Acepto el <a href="@Site.Value.PrivacyNoticeUrl" target="_blank" rel="noopener">Aviso de privacidad</a>.
+                </label>
+                <span asp-validation-for="AcceptPrivacy" class="d-block text-danger small"></span>
+            </div>
+            <button id="waitlistSubmit" type="submit" class="w-100 btn btn-lg btn-primary">Anotarme</button>
+        </form>
+
+        <p class="mt-3 text-center">¿Ya tienes cuenta? <a asp-area="Identity" asp-page="/Account/Login">Entrar</a></p>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/letters-input.js" asp-append-version="true"></script>
+}

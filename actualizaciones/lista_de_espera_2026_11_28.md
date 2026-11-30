@@ -50,7 +50,6 @@ No son entidades del vendedor: **no llevan `MerchantId` ni filtro de tenant** (c
 | `Id` | |
 | `Email` | Normalizado (minúsculas, sin espacios). **Índice único.** |
 | `Name` | Mismas reglas que `PersonName` (solo letras y espacios, ≤ 100). |
-| `Phone` | Opcional, 10 dígitos. |
 | `BusinessType` | Opcional, texto corto (≤ 60) o lista fija (decidir). |
 | `ReferralCode` | Opcional, el de `?codigo=` o la cookie `l133_ref`. Se valida la forma, no que exista. |
 | `PrivacyNoticeVersion`, `PrivacyNoticeAcceptedAt` | Lo que aceptó al anotarse (`LegalDocuments`). |
@@ -171,7 +170,7 @@ celular primero:
 - Con `Registration:Mode=Open` ⇒ redirige a `Register` (con `?codigo=`).
 - Con sesión iniciada ⇒ al inicio del usuario.
 - El formulario:
-  - Nombre (parcial `_OwnerNameField` o equivalente, con `data-letters-only`), correo, celular opcional y giro
+  - Nombre (parcial `_OwnerNameField` o equivalente, con `data-letters-only`), correo y giro
     opcional.
   - El código de referido, oculto, de `?codigo=` o de `ReferralCookie.Proposed`.
   - La casilla del aviso de privacidad (liga a `PublicSiteOptions.PrivacyNoticeUrl`, en otra pestaña).
@@ -205,7 +204,7 @@ el `POST /lista-de-espera`:
 
 - La lista, paginada (`_Pager`), con búsqueda por correo o nombre y filtro por estatus. La más antigua primero en
   `Pending`.
-- Columnas: nombre, correo, celular, giro, código de referido, fecha y estatus. En `Invited`, cuándo vence la
+- Columnas: nombre, correo, giro, código de referido, fecha y estatus. En `Invited`, cuándo vence la
   invitación; en `Registered`, la liga al cliente (`/admin/clientes/{id}`).
 - Acciones (POST con antiforgery y confirmación):
   - **Invitar**: crea la `Invitation`, manda el correo y pasa la entrada a `Invited`.
@@ -254,7 +253,7 @@ Lo único que hace es cambiar el texto y la liga de los botones.
 ## 8. Textos legales
 
 - **Aviso de privacidad** (`src/Local133.LandingPage/Views/Legal/PrivacyNotice.cshtml`): agregar los datos de la lista
-  de espera (nombre, correo, celular, giro), para qué se usan (avisar e invitar), cuánto tiempo se guardan las
+  de espera (nombre, correo, giro), para qué se usan (avisar e invitar), cuánto tiempo se guardan las
   entradas no invitadas o descartadas (proponer, p. ej., 12 meses) y cómo pedir la baja.
 - Subir la versión en `Domain/Legal/LegalDocuments` (`CurrentPrivacyNoticeVersion`) y revisar `LegalPagesTests`.
 - **Términos**: revisar si mencionan que cualquiera puede registrarse.

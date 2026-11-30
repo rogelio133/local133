@@ -2,10 +2,13 @@ using Local133.Application.Auth;
 using Local133.Domain.Legal;
 using Local133.Domain.Merchants;
 using Local133.Domain.Subscriptions;
+using Local133.Domain.Waitlist;
 using Local133.Infrastructure.Identity;
 using Local133.Infrastructure.Persistence;
+using Local133.Web.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Local133.Web.Identity;
 
@@ -14,7 +17,12 @@ namespace Local133.Web.Identity;
 /// <see cref="MerchantStatus.PendingBankAccount"/>, todo en una transacción. Toda alta de vendedor pasa por aquí
 /// (Register, ExternalLogin, pruebas) para que nunca quede un usuario sin su Merchant.
 /// </summary>
-public class AccountRegistration(UserManager<ApplicationUser> userManager, AppDbContext db, TimeProvider clock)
+public class AccountRegistration(
+    UserManager<ApplicationUser> userManager,
+    AppDbContext db,
+    TimeProvider clock,
+    Invitations invitations,
+    IOptions<RegistrationOptions> registrationOptions)
 {
     /// <summary>Intentos de generar un código de invitación que no exista (32⁶ ≈ mil millones de códigos).</summary>
     private const int CodeAttempts = 5;
@@ -26,8 +34,14 @@ public class AccountRegistration(UserManager<ApplicationUser> userManager, AppDb
     /// Código de quien lo invitó (5.8), opcional. Si no existe, no se crea nada y regresa el error
     /// <see cref="ReferralCodeMessages.UnknownCodeError"/>.
     /// </param>
+    /// <param name="invitationToken">
+    /// Token de la invitación (7.1, de <see cref="InvitationCookie"/>). Con <c>Registration:Mode=InviteOnly</c> es
+    /// obligatorio, vigente y del mismo correo que <paramref name="user"/>; se marca usado en la misma transacción. Con
+    /// <c>Open</c> es opcional: si viene vigente y del mismo correo, también se consume.
+    /// </param>
     public async Task<IdentityResult> CreateMerchantAsync(
-        ApplicationUser user, string? ownerName, string? password, UserLoginInfo? login = null, string? referralCode = null)
+        ApplicationUser user, string? ownerName, string? password, UserLoginInfo? login = null, string? referralCode = null,
+        string? invitationToken = null)
     {
         // El formulario ya lo valida; esto cubre a cualquier otro que llame sin pasar por él, antes de crear nada.
         if (!PersonName.IsValid(ownerName))
@@ -39,16 +53,37 @@ public class AccountRegistration(UserManager<ApplicationUser> userManager, AppDb
             });
         }
 
+        // Candado del registro (7.1): esta es la única puerta de alta, así que la validación definitiva va aquí.
+        var invitation = string.IsNullOrEmpty(invitationToken) ? null : await invitations.FindUsableAsync(invitationToken);
+        var inviteOnly = !registrationOptions.Value.IsOpen;
+        if (inviteOnly && string.IsNullOrEmpty(invitationToken))
+        {
+            return Failed(InvitationMessages.RequiredError, InvitationMessages.Required);
+        }
+        if (inviteOnly && invitation is null)
+        {
+            return Failed(InvitationMessages.InvalidError, InvitationMessages.Invalid);
+        }
+        if (invitation is not null && !WaitlistEmail.AreSame(invitation.Email, user.Email))
+        {
+            if (inviteOnly)
+            {
+                return Failed(InvitationMessages.EmailMismatchError, InvitationMessages.EmailMismatch);
+            }
+
+            invitation = null;
+        }
+
         var code = ReferralCode.Normalize(referralCode);
         Referrer? referrer = null;
-        if (code.Length > 0)
+        if (code.Length == 0 && invitation?.ReferralCode is { } entryCode)
         {
-            referrer = ReferralCode.IsValid(code)
-                ? await db.Merchants.AsNoTracking()
-                    .Where(m => m.ReferralCode == code)
-                    .Select(m => new Referrer(m.Id, m.ReferralCode))
-                    .SingleOrDefaultAsync()
-                : null;
+            // El código que dejó al anotarse; si ya no existe, se ignora (no lo escribió en este formulario).
+            referrer = await FindReferrerAsync(entryCode);
+        }
+        else if (code.Length > 0)
+        {
+            referrer = await FindReferrerAsync(code);
             if (referrer is null)
             {
                 return IdentityResult.Failed(new IdentityError
@@ -88,9 +123,55 @@ public class AccountRegistration(UserManager<ApplicationUser> userManager, AppDb
             await db.SaveChangesAsync();
         }
 
+        if (invitation is not null && !await ConsumeInvitationAsync(invitation, merchant.Id, now))
+        {
+            // Otro registro la usó, o el admin la revocó, entre la revisión y aquí.
+            await transaction.RollbackAsync();
+            return Failed(InvitationMessages.InvalidError, InvitationMessages.Invalid);
+        }
+
         await transaction.CommitAsync();
         return result;
     }
+
+    /// <summary>
+    /// Marca la invitación como usada y la entrada como registrada. Primero el candado de la entrada (mismo orden que
+    /// las acciones del admin) y luego una actualización condicional: si dos registros llegan con el mismo token, solo
+    /// a uno le afecta una fila.
+    /// </summary>
+    private async Task<bool> ConsumeInvitationAsync(UsableInvitation invitation, int merchantId, DateTimeOffset now)
+    {
+        var entry = await db.WaitlistEntries
+            .FromSqlInterpolated($"SELECT * FROM [WaitlistEntries] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {invitation.WaitlistEntryId}")
+            .SingleOrDefaultAsync();
+        if (entry is null || entry.Status is WaitlistStatus.Registered or WaitlistStatus.Discarded)
+        {
+            return false;
+        }
+
+        var used = await db.Invitations
+            .Where(i => i.Id == invitation.Id && i.UsedAt == null && i.RevokedAt == null && i.ExpiresAt > now)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.UsedAt, now));
+        if (used != 1)
+        {
+            return false;
+        }
+
+        entry.MarkRegistered(merchantId, now);
+        await db.SaveChangesAsync();
+        return true;
+    }
+
+    private Task<Referrer?> FindReferrerAsync(string code) =>
+        ReferralCode.IsValid(code)
+            ? db.Merchants.AsNoTracking()
+                .Where(m => m.ReferralCode == code)
+                .Select(m => new Referrer(m.Id, m.ReferralCode))
+                .SingleOrDefaultAsync()
+            : Task.FromResult<Referrer?>(null);
+
+    private static IdentityResult Failed(string code, string description) =>
+        IdentityResult.Failed(new IdentityError { Code = code, Description = description });
 
     /// <summary>
     /// Código de invitación que todavía no usa nadie. El índice único de <c>Merchants.ReferralCode</c> es la última

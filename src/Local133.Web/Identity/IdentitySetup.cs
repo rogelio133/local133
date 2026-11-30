@@ -68,6 +68,7 @@ public static class IdentitySetup
         services.AddExternalLogins(configuration);
 
         services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<Invitations>();
         services.AddScoped<AccountRegistration>();
         services.AddScoped<AdminSeeder>();
 

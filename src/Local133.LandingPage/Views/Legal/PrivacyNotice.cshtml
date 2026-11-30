@@ -3,7 +3,8 @@
 @{
     ViewData["Description"] = "Aviso de privacidad de Local133: qué datos recabamos, para qué los usamos, con quién los compartimos y cómo ejercer tus derechos ARCO.";
     ViewData["Title"] = "Aviso de privacidad";
-    // Al cambiar el texto, subir LegalDocuments.CurrentPrivacyNoticeVersion. La cookie y sus días: ReferralCookie (Web/Identity).
+    // Al cambiar el texto, subir LegalDocuments.CurrentPrivacyNoticeVersion. Las cookies y sus días: ReferralCookie e
+    // InvitationCookie (Web/Identity); la invitación dura Invitation.Lifetime (Domain/Waitlist).
 }
 <partial name="_Header" />
 
@@ -39,6 +40,8 @@
 
     <h2 id="datos" class="h5 mt-4">Datos que recabamos</h2>
     <ul>
+        <li>Lista de espera: tu nombre, correo electrónico y, si nos lo dices, qué vendes; el código de quien te
+            recomendó, si llegaste con uno, y la fecha y versión de este aviso que aceptaste.</li>
         <li>Identificación y negocio: tu nombre, correo electrónico y celular; el nombre, la dirección, el logo y la foto de
             tu negocio.</li>
         <li>Datos financieros: nombre del titular, tipo de titular (persona o empresa) y CLABE de la cuenta bancaria donde
@@ -57,6 +60,8 @@
 
     <h2 id="finalidades" class="h5 mt-4">Finalidades</h2>
     <ul>
+        <li>Lista de espera: avisarte y mandarte por correo tu invitación para crear tu cuenta. No te mandamos publicidad
+            con estos datos.</li>
         <li>Crear y administrar tu cuenta.</li>
         <li>Registrar tu cuenta bancaria ante el proveedor de pagos y el sistema CoDi para que recibas tus cobros.</li>
         <li>Generar cobros y recibos, y mostrarte tu historial y tu corte de caja.</li>
@@ -95,12 +100,17 @@
         <li>De sesión y de seguridad, para mantenerte dentro de tu cuenta y proteger los formularios.</li>
         <li><code>l133_ref</code>, que guarda por 30 días el código de invitación de la liga con la que llegaste, para
             aplicarlo al registrarte. Se borra al crear tu cuenta.</li>
+        <li><code>l133_inv</code>, que guarda tu invitación de la lista de espera mientras creas tu cuenta (como máximo los
+            7 días que dura). Se borra al crear tu cuenta.</li>
         <li>El carrito de cobro se guarda en tu navegador solo mientras la pestaña está abierta.</li>
     </ul>
     <p>No usamos cookies de publicidad ni de analítica.</p>
 
     <h2 id="conservacion" class="h5 mt-4">Cuánto tiempo guardamos tus datos</h2>
-    <p>Mientras tu cuenta esté activa. Si pasa <strong>2 años sin actividad</strong> (sin que entres ni cobres), te avisamos
+    <p>Lista de espera: si no te invitamos o te descartamos de la lista, borramos tus datos a los <strong>12 meses</strong>
+        de que te anotaste. Si quieres salir antes, escríbenos a <mark>[correo de contacto]</mark> y te damos de baja. Si
+        creas tu cuenta, tus datos de la lista quedan ligados a ella.</p>
+    <p>Tu cuenta: mientras esté activa. Si pasa <strong>2 años sin actividad</strong> (sin que entres ni cobres), te avisamos
         por correo y eliminamos tu cuenta, salvo los datos que la ley nos obligue a conservar, como los pagos de tu
         suscripción para fines fiscales.</p>
 
