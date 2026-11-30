@@ -304,6 +304,25 @@ public partial class CustomerPlanTests(Local133WebFactory factory) : Subscriptio
     // --- Abonar a mano -----------------------------------------------------------------------------------------------
 
     [Fact]
+    public async Task Abonar_a_mano_antes_del_primer_cobro_deja_el_pago_esperando_la_prueba()
+    {
+        // Ajustes 2026-11-30: sin suscripción todavía, el abono marca el cargo pagado y no crea periodo.
+        var merchant = await ActiveMerchantAsync(Email);
+        var id = await MerchantIdAsync(Email);
+        var charge = await SeedPartialChargeAsync(merchant);
+        var admin = await AdminAsync();
+
+        var response = await PostConfirmAsync(admin, id, $"{PlanTab(id)}/cargos/{charge.Id}/abonar", "Pago visto en el portal de Pey");
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(SubscriptionChargeStatus.Paid, (await LoadChargeAsync(charge.Id)).Status);
+        Assert.Null(await SubscriptionOfAsync(id));
+        var audit = Assert.Single(await AuditAsync());
+        Assert.Contains("empieza cuando termine su prueba", audit.Summary);
+        Assert.Equal(Local133.Infrastructure.Email.MerchantEmails.SubscriptionPaidSubject, Factory.Emails.Last(Email).Subject);
+    }
+
+    [Fact]
     public async Task Abonar_a_mano_un_cargo_incompleto_cuenta_como_un_pago_de_Pey()
     {
         var merchant = await TrialMerchantAsync(Email);

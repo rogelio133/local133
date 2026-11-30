@@ -109,17 +109,10 @@
         });
     }
 
-    // El chip activo puede quedar fuera de su fila con scroll (p. ej. la última categoría a 375 px): se centra en ella,
-    // solo en horizontal (scrollIntoView movería también la página).
+    // Chips de categoría del fragmento nuevo: centra el activo y pone el difuminado (filter-chips.js).
     function revealActiveChip() {
-        var chips = results.querySelector('[data-category-filters]');
-        var active = chips && chips.querySelector('.is-active');
-        if (!active) {
-            return;
-        }
-        var left = active.offsetLeft - chips.offsetLeft;
-        if (left < chips.scrollLeft || left + active.offsetWidth > chips.scrollLeft + chips.clientWidth) {
-            chips.scrollLeft = left - (chips.clientWidth - active.offsetWidth) / 2;
+        if (window.Local133FilterChips) {
+            window.Local133FilterChips.init(results);
         }
     }
 

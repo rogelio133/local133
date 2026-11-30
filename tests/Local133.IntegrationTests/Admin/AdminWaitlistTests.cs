@@ -47,6 +47,24 @@ public class AdminWaitlistTests(Local133WebFactory factory) : AdminTestBase(fact
     }
 
     [Fact]
+    public async Task Los_chips_de_estatus_empiezan_con_todas_y_atenuan_los_contadores_en_cero()
+    {
+        // Ajustes 2026-11-30: «Todas» primero; sin estatus en la URL siguen activas las pendientes.
+        await JoinWaitlistAsync(Person, "Luis Pérez", "ABC234");
+        var admin = await AdminAsync();
+
+        var html = await (await admin.GetAsync(ListUrl)).Content.ReadAsStringAsync();
+
+        var tabs = System.Text.RegularExpressions.Regex.Matches(html, "data-waitlist-tab=\"(?<slug>[^\"]+)\"")
+            .Select(match => match.Groups["slug"].Value);
+        Assert.Equal(new[] { "todas", "pendientes", "invitadas", "registradas", "descartadas" }, tabs);
+        Assert.Contains("data-filter-chips", html);
+        Assert.Matches("class=\"filter-chip is-active\" aria-current=\"page\"\\s+href=\"/admin/lista-de-espera\" data-waitlist-tab=\"pendientes\"", html);
+        Assert.Contains("<span class=\"filter-chip-count\">1</span>", html);
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(html, "<span class=\"filter-chip-count is-zero\">0</span>").Count);
+    }
+
+    [Fact]
     public async Task Invitar_manda_la_liga_sin_guardar_el_token_y_queda_en_la_bitacora()
     {
         await JoinWaitlistAsync(Person);

@@ -438,7 +438,7 @@ public partial class ProductCategoryTests(Local133WebFactory factory) : SaleFlow
         Assert.Equal(["Todas", "Tacos", "Bebidas", "Sin categoría"], ChipTexts(all));
         Assert.Contains("data-product-category>Tacos<", all);
         Assert.Equal(["Gringa", "Taco al pastor"], ProductNames(inTacos));
-        Assert.Matches($"class=\"category-chip is-active\" href=\"/app/productos\\?categoria={tacos}\" aria-current=\"true\"", inTacos);
+        Assert.Matches($"class=\"filter-chip is-active\" href=\"/app/productos\\?categoria={tacos}\" aria-current=\"true\"", inTacos);
         Assert.Contains($"name=\"categoria\" value=\"{tacos}\"", inTacos);
         Assert.DoesNotContain("data-product-category>", inTacos);
         Assert.Equal(["Servilletas"], ProductNames(none));

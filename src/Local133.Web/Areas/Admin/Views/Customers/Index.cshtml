@@ -11,10 +11,9 @@
 <form method="get" action="@Url.Content("~" + CustomerUrls.List)" class="card mb-3" role="search"
       data-customer-search data-results-url="@Url.Content("~" + CustomerUrls.Results)">
     <div class="card-body">
-        <label class="form-label small mb-1" for="customer-q">Buscar</label>
         <div class="input-group mb-2">
             <input class="form-control" type="search" id="customer-q" name="q" value="@filters.Query" maxlength="@CustomerFilters.QueryMaxLength"
-                   placeholder="Nombre, negocio o correo" autocomplete="off" />
+                   placeholder="Buscar por nombre, negocio o correo" aria-label="Buscar por nombre, negocio o correo" autocomplete="off" />
             <button class="btn btn-primary" type="submit" aria-label="Buscar"><i class="bi bi-search" aria-hidden="true"></i></button>
         </div>
 

@@ -77,6 +77,35 @@ public partial class CustomersTests(Local133WebFactory factory) : SaleFlowTestBa
     }
 
     [Fact]
+    public async Task El_listado_muestra_el_logo_del_vendedor_que_lo_tiene()
+    {
+        // Ajustes 2026-11-30: logo pequeño en el listado, servido por el admin (sin filtro de tenant).
+        await ActiveMerchantAsync(Email);
+        await CreateMerchantAsync(OtherEmail);
+        var key = await StoreLogoAsync(Email);
+        var id = await MerchantIdAsync(Email);
+        var otherId = await MerchantIdAsync(OtherEmail);
+        var admin = await AdminAsync();
+        var logoUrl = $"{ListUrl}/{id}/logo?v={Local133.Application.Merchants.MerchantImageRules.Version(key)}";
+
+        var html = await GetHtmlAsync(admin, ListUrl);
+
+        Assert.Single(Regex.Matches(html, "data-customer-logo"));
+        Assert.Contains($"src=\"{logoUrl}\"", html);
+
+        var logo = await admin.GetAsync(logoUrl);
+        Assert.Equal(HttpStatusCode.OK, logo.StatusCode);
+        Assert.Equal("image/png", logo.Content.Headers.ContentType?.MediaType);
+        Assert.True(logo.Headers.CacheControl?.Private);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"{ListUrl}/{otherId}/logo")).StatusCode);
+
+        var merchant = CreateClient();
+        await LoginAsync(merchant, OtherEmail);
+        var denied = await merchant.GetAsync(logoUrl);
+        Assert.StartsWith("/Identity/Account/AccessDenied", Location(denied));
+    }
+
+    [Fact]
     public async Task Filtra_por_estatus()
     {
         await ActiveMerchantAsync(Email);

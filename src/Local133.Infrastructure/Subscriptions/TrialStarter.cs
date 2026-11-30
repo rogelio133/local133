@@ -13,10 +13,12 @@ namespace Local133.Infrastructure.Subscriptions;
 /// Prueba de Pro al primer cobro pagado (5.13). Una sola vez por vendedor: la búsqueda previa, el candado
 /// <c>UPDLOCK, HOLDLOCK</c> sobre su fila de <c>Subscriptions</c> (el mismo de <see cref="SubscriptionCrediting.LockAsync"/>
 /// y de <see cref="ReferralRewarder.QualifyAsync"/>, así un premio que califica a la vez no queda pendiente) y, como
-/// última defensa, la llave alterna única <c>Subscriptions.MerchantId</c>. Los premios de referidos que esperaban su
-/// suscripción se encadenan después de la prueba.
+/// última defensa, la llave alterna única <c>Subscriptions.MerchantId</c>. Los planes que pagó antes de su primer cobro
+/// (ajustes 2026-11-30: cargos pagados sin periodo) y luego los premios de referidos que esperaban su suscripción se
+/// encadenan después de la prueba.
 /// </summary>
-internal sealed class TrialStarter(AppDbContext db, TimeProvider clock, ILogger<TrialStarter> logger) : ITrialStarter
+internal sealed class TrialStarter(
+    AppDbContext db, SubscriptionCrediting crediting, TimeProvider clock, ILogger<TrialStarter> logger) : ITrialStarter
 {
     public async Task<Subscription?> StartAsync(int merchantId, DateTimeOffset startsAt, CancellationToken cancellationToken = default)
     {
@@ -31,6 +33,7 @@ internal sealed class TrialStarter(AppDbContext db, TimeProvider clock, ILogger<
         {
             Subscription subscription;
             int granted;
+            int paid;
             await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
             {
                 await db.Database.ExecuteSqlInterpolatedAsync(
@@ -54,6 +57,23 @@ internal sealed class TrialStarter(AppDbContext db, TimeProvider clock, ILogger<
                 subscription = Subscription.StartTrial(merchantId, startsAt < now ? startsAt : now, settings.TrialDays);
                 db.Subscriptions.Add(subscription);
 
+                // Planes pagados antes del primer cobro (ajustes 2026-11-30): se encadenan después de la prueba, en el orden
+                // en que los pagó. Sin suscripción, ningún cargo pagado tiene periodo todavía.
+                var awaiting = await db.SubscriptionCharges.IgnoreQueryFilters()
+                    .Include(c => c.Payments)
+                    .Where(c => c.MerchantId == merchantId && c.Status == SubscriptionChargeStatus.Paid
+                        && !db.SubscriptionPeriods.IgnoreQueryFilters().Any(p => p.SubscriptionChargeId == c.Id))
+                    .OrderBy(c => c.PaidAt).ThenBy(c => c.Id)
+                    .ToListAsync(cancellationToken);
+                foreach (var charge in awaiting)
+                {
+                    var applied = await crediting.ApplyAsync(subscription, charge, now, settings, cancellationToken);
+                    logger.LogInformation("Vendedor {MerchantId}: el cargo {ChargeId} ({Plan} {Package}) pagado antes de su primer cobro va de {StartsAt:o} a {EndsAt:o}",
+                        merchantId, charge.Id, charge.Plan, charge.Package, applied.Period.StartsAt, applied.Period.EndsAt);
+                }
+
+                paid = awaiting.Count;
+
                 // Premios de referidos que pagaron antes de su primer cobro (5.8): se encadenan después de la prueba. Ya
                 // se le avisó al calificar cada uno.
                 granted = await ReferralRewarder.GrantPendingAsync(db, subscription, status.Value, now, settings, cancellationToken);
@@ -61,8 +81,8 @@ internal sealed class TrialStarter(AppDbContext db, TimeProvider clock, ILogger<
                 await transaction.CommitAsync(cancellationToken);
             }
 
-            logger.LogInformation("Vendedor {MerchantId}: empezó su prueba de Pro con su primer cobro ({StartsAt:o}), vigente hasta {ProUntil:o}; {Granted} premios pendientes",
-                merchantId, subscription.TrialStartedAt, subscription.ProUntil, granted);
+            logger.LogInformation("Vendedor {MerchantId}: empezó su prueba de Pro con su primer cobro ({StartsAt:o}), vigente hasta {ProUntil:o}; {Paid} planes pagados antes y {Granted} premios pendientes",
+                merchantId, subscription.TrialStartedAt, subscription.ProUntil, paid, granted);
             return subscription;
         }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })

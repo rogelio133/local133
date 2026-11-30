@@ -103,8 +103,16 @@ public sealed record MyPlanViewModel(
     IReadOnlyList<OrderRow> Orders,
     RenewalNoticeViewModel? RenewalNotice = null,
     string? RenewOpensText = null,
-    bool CanUpgradeToPro = false)
+    bool CanUpgradeToPro = false,
+    string? AwaitingTrialText = null)
 {
+    /// <summary>
+    /// Pagó antes de su primer cobro (ajustes 2026-11-30): «Ya pagaste Pro (1 mes). Tu prueba de 15 días de Pro empieza con
+    /// tu primer cobro y tu plan empieza cuando termine.»
+    /// </summary>
+    public static string AwaitingTrialTextFor(SubscriptionPlan plan, SubscriptionPackage package, int trialDays) =>
+        $"Ya pagaste {PlanOfferViewModel.TitleFor(plan, package)}. Tu prueba de {trialDays} días de Pro empieza con tu primer cobro y tu plan empieza cuando termine: no pierdes ningún día.";
+
     /// <summary>Liga de «Conoce Pro» bajo el aviso de la ventana (Básico que no es anual).</summary>
     public static string UpgradeUrl => PlanUrls.CheckoutFor(SubscriptionPlan.Pro);
 
@@ -239,8 +247,12 @@ public sealed record PlanOfferViewModel(
     /// <summary>«al mes» va junto al precio (1 mes); «Equivale a … al mes» del anual, en su propio renglón.</summary>
     public bool IsPerMonthInline => Value == nameof(SubscriptionPackage.OneMonth);
 
+    /// <param name=afterTrial>
+    /// Todavía no empieza su prueba (ajustes 2026-11-30): lo pagado empieza al terminarla, así que no hay fecha de fin.
+    /// </param>
     public static PlanOfferViewModel From(
-        SubscriptionOffer offer, DateOnly today, SubscriptionPlan? currentPlan = null, SubscriptionPackage? currentPackage = null)
+        SubscriptionOffer offer, DateOnly today, SubscriptionPlan? currentPlan = null, SubscriptionPackage? currentPackage = null,
+        bool afterTrial = false)
     {
         ArgumentNullException.ThrowIfNull(offer);
         var amount = offer.Quote.Amount;
@@ -254,7 +266,7 @@ public sealed record PlanOfferViewModel(
             Money(amount),
             perMonth,
             AnnualDealTextFor(offer),
-            $"Hasta el {LongDate(offer.LastDay)}",
+            afterTrial ? "Empieza al terminar tu prueba" : $"Hasta el {LongDate(offer.LastDay)}",
             offer.IsFounderPrice,
             offer.Package == SubscriptionPackage.Annual,
             offer.Plan == currentPlan && offer.Package == currentPackage,
@@ -357,6 +369,9 @@ public sealed record SubscriptionPaymentViewModel(
     public bool IsPartial => Status == SubscriptionChargeStatus.Partial;
 
     public bool IsFailed => Status == SubscriptionChargeStatus.Failed;
+
+    /// <summary>Periodo de un pedido pagado antes del primer cobro (ajustes 2026-11-30): todavía sin fechas.</summary>
+    public const string AwaitingTrialPeriodText = "Empieza cuando termine tu prueba, que arranca con tu primer cobro";
 
     /// <summary>«Tu plan está vigente hasta el …» del vendedor, con el último día en México; <c>null</c> si ya terminó.</summary>
     public static string? ProUntilTextFor(DateTimeOffset? proUntil, DateTimeOffset now) =>

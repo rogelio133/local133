@@ -37,13 +37,19 @@ else
                 <a class="list-group-item list-group-item-action" href="@Url.Content("~" + CustomerUrls.Detail(row.Id))"
                    data-customer-row="@row.Id" data-status="@row.Status" data-plan-tier="@row.Plan.Tier">
                     <div class="d-flex flex-wrap justify-content-between gap-2">
-                        <div>
+                        <div class="d-flex align-items-start gap-2 customer-row-info">
+                            @if (row.LogoUrl is { } logo)
+                            {
+                                <img class="customer-logo rounded border" src="@Url.Content("~" + logo)" alt="" width="40" height="40" loading="lazy" data-customer-logo />
+                            }
+                            <div class="customer-row-text">
                             <div class="fw-semibold text-break">@row.Name <span class="small text-body-secondary fw-normal">#@row.Id</span></div>
                             @if (row.BusinessName is { } business)
                             {
                                 <div class="small text-break">@business</div>
                             }
                             <div class="small text-body-secondary text-break">@row.Email</div>
+                            </div>
                         </div>
                         <div class="text-md-end">
                             <span class="badge @AdminLabels.StatusBadge(row.Status)">@AdminLabels.Status(row.Status)</span>

@@ -27,12 +27,32 @@ public static class MerchantEmails
         var site = siteBaseUrl.Trim().TrimEnd('/');
         var order = SubscriptionPaths.OrderNumber(payment.ChargeId);
         var plan = payment.Plan.Label();
-        var first = LongDate(MexicoTime.DateOf(payment.PeriodStartsAt));
-        var last = LongDate(MexicoTime.DateOf(payment.PeriodEndsAt.AddTicks(-1)));
+        var received = $"Recibimos tu pago de {payment.Amount.ToString("$#,0.00", Mexico)} del pedido {order}: {plan} · {payment.Package.Label().ToLower(Mexico)}.";
+        if (payment.PeriodStartsAt is not { } startsAt || payment.PeriodEndsAt is not { } endsAt)
+        {
+            // Pagó antes de su primer cobro (ajustes 2026-11-30): todavía no hay fechas.
+            return EmailLayout.Render(new EmailContent(
+                SubscriptionPaidSubject,
+                Preheader: $"Tu pedido {order} está pagado: tu plan {plan} empieza cuando termine tu prueba.",
+                Title: "¡Gracias por tu pago!",
+                Paragraphs:
+                [
+                    Greeting(greetingName),
+                    received,
+                    AwaitingTrialText(plan),
+                ],
+                ActionText: "Ver comprobante",
+                ActionUrl: site + SubscriptionPaths.Receipt(payment.ChargeId),
+                Footer: "Recibiste este correo porque pagaste un plan en Local133. El precio incluye IVA. Este correo no es una factura."),
+                site);
+        }
+
+        var first = LongDate(MexicoTime.DateOf(startsAt));
+        var last = LongDate(MexicoTime.DateOf(endsAt.AddTicks(-1)));
         var paragraphs = new List<string>
         {
             Greeting(greetingName),
-            $"Recibimos tu pago de {payment.Amount.ToString("$#,0.00", Mexico)} del pedido {order}: {plan} · {payment.Package.Label().ToLower(Mexico)}.",
+            received,
             $"Tu plan {plan} va del {first} al {last}.",
         };
         if (payment.Conversion is { BasicTime.Ticks: > 0 } conversion)
@@ -60,6 +80,13 @@ public static class MerchantEmails
             Footer: "Recibiste este correo porque pagaste un plan en Local133. El precio incluye IVA. Este correo no es una factura."),
             site);
     }
+
+    /// <summary>
+    /// Plan pagado antes del primer cobro (ajustes 2026-11-30): la prueba sigue empezando con el primer cobro y lo pagado
+    /// va después.
+    /// </summary>
+    public static string AwaitingTrialText(string plan) =>
+        $"Tu prueba de Pro sigue empezando con tu primer cobro, y tu plan {plan} empieza cuando termine: no pierdes ningún día.";
 
     /// <summary>«9 días», «1 día» o «menos de un día» (días completos, hacia abajo).</summary>
     private static string DaysText(TimeSpan time)

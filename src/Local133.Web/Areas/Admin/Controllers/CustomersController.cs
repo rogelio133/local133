@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Security.Claims;
 using Local133.Application.Admin;
 using Local133.Application.Auth;
+using Local133.Application.Merchants;
+using Local133.Application.Storage;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Admin.Models;
 using Local133.Web.Areas.Admin.Services;
@@ -9,6 +11,7 @@ using Local133.Web.Areas.Merchant.Models;
 using Local133.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Local133.Web.Areas.Admin.Controllers;
 
@@ -21,8 +24,10 @@ namespace Local133.Web.Areas.Admin.Controllers;
 [Route("admin/clientes")]
 [ApiExplorerSettings(IgnoreApi = true)]
 public class CustomersController(
-    AppDbContext db, CustomerDetailQuery details, IAdminPlanActions planActions, TimeProvider clock) : Controller
+    AppDbContext db, CustomerDetailQuery details, IAdminPlanActions planActions, IFileStorage storage, TimeProvider clock) : Controller
 {
+    private const string ImageCacheControl = "private, max-age=31536000, immutable";
+
     /// <summary>Mensaje del resultado de una acción del plan (6.2).</summary>
     public const string PlanNoticeKey = "admin-plan-notice";
 
@@ -53,6 +58,26 @@ public class CustomersController(
         [FromQuery(Name = PageInfo.QueryKey)] int? page,
         CancellationToken cancellationToken) =>
         PartialView("_CustomerResults", await BuildListAsync(q, status, plan, expiry, from, to, page, cancellationToken));
+
+    /// <summary>Logo del vendedor para el listado (ajustes 2026-11-30). Sin logo o sin archivo, 404.</summary>
+    [HttpGet("{id:int}/logo")]
+    public async Task<IActionResult> Logo(int id, CancellationToken cancellationToken)
+    {
+        var key = await db.Merchants.AsNoTracking().Where(m => m.Id == id).Select(m => m.LogoKey).SingleOrDefaultAsync(cancellationToken);
+        if (key is null)
+        {
+            return NotFound();
+        }
+
+        var stream = await storage.OpenReadAsync(MerchantImageRules.FileKey(MerchantImageKind.Logo, key), cancellationToken);
+        if (stream is null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = ImageCacheControl;
+        return File(stream, MerchantImageRules.ContentType(MerchantImageKind.Logo));
+    }
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> General(int id, CancellationToken cancellationToken) =>

@@ -18,8 +18,9 @@ namespace Local133.Infrastructure.Subscriptions;
 /// <c>clientReferenceId</c> y en la metadata) y guarda la versión de los Términos que aceptó. Un link <c>pending</c> del
 /// mismo plan, paquete, monto y versión de los Términos creado en los últimos <c>GraceDays</c> días se reutiliza; uno
 /// más viejo se abandona (5.7). Con plan vigente solo se compra dentro de la ventana de compra
-/// (<see cref="PurchaseWindow"/>, 2026-11-28): fuera de ella no hay ofertas, resumen ni cargo. El job diario no crea
-/// links. Si Pey no responde, el cargo queda <c>Failed</c>: nadie conoce la URL del link, así que nadie lo puede pagar,
+/// (<see cref="PurchaseWindow"/>, 2026-11-28): fuera de ella no hay ofertas, resumen ni cargo. Antes de su primer cobro
+/// (sin suscripción, ajustes 2026-11-30) también puede pagar, una vez: se cotiza con una suscripción vacía y lo pagado
+/// espera a la prueba (<see cref="TrialStarter"/>). El job diario no crea links. Si Pey no responde, el cargo queda <c>Failed</c>: nadie conoce la URL del link, así que nadie lo puede pagar,
 /// y al reintentar se crea otro.
 /// </summary>
 internal sealed class SubscriptionCheckout(
@@ -28,8 +29,8 @@ internal sealed class SubscriptionCheckout(
     TimeProvider clock,
     ILogger<SubscriptionCheckout> logger) : ISubscriptionCheckout
 {
-    internal const string NotStartedMessage =
-        "Tu prueba de Pro empieza con tu primer cobro. Después podrás elegir tu plan.";
+    internal const string AwaitingTrialMessage =
+        "Ya pagaste tu plan: empieza cuando termine tu prueba, que arranca con tu primer cobro.";
 
     internal const string DisabledMessage = "Tu cuenta está dada de baja. Escríbenos si quieres reactivarla.";
 
@@ -45,9 +46,9 @@ internal sealed class SubscriptionCheckout(
         int merchantId, SubscriptionPlan? plan = null, CancellationToken cancellationToken = default)
     {
         var context = await LoadAsync(merchantId, cancellationToken);
-        if (context.Subscription is null || context.MerchantStatus == MerchantStatus.Disabled)
+        if (NotAllowedMessageFor(context) is not null)
         {
-            return new SubscriptionOffersResult(false, [], context.Subscription?.IsFounder ?? false, context.FounderSlotsLeft);
+            return new SubscriptionOffersResult(false, [], context.Subscription.IsFounder, context.FounderSlotsLeft);
         }
 
         var now = clock.GetUtcNow();
@@ -68,19 +69,19 @@ internal sealed class SubscriptionCheckout(
     {
         EnsureDefined(plan, package);
         var context = await LoadAsync(merchantId, cancellationToken);
-        var isFounder = context.Subscription?.IsFounder ?? false;
+        var isFounder = context.Subscription.IsFounder;
         if (NotAllowedMessageFor(context) is { } message)
         {
             return new CheckoutOrderResult(null, message, isFounder, context.FounderSlotsLeft);
         }
 
         var now = clock.GetUtcNow();
-        if (WindowClosed(context.Subscription!, context.Settings, plan, now) is { } opensOn)
+        if (WindowClosed(context.Subscription, context.Settings, plan, now) is { } opensOn)
         {
             return new CheckoutOrderResult(null, WindowClosedMessage(opensOn, now), isFounder, context.FounderSlotsLeft, opensOn);
         }
 
-        var order = SubscriptionOrder.For(context.Subscription!, plan, package, context.Settings, now,
+        var order = SubscriptionOrder.For(context.Subscription, plan, package, context.Settings, now,
             context.FounderSlotAvailable, context.WelcomeDiscount);
         return new CheckoutOrderResult(order, null, isFounder, context.FounderSlotsLeft);
     }
@@ -98,7 +99,7 @@ internal sealed class SubscriptionCheckout(
             return new CheckoutResult.NotAllowed(message);
         }
 
-        var subscription = context.Subscription!;
+        var subscription = context.Subscription;
         var now = clock.GetUtcNow();
 
         // Ventana de compra (2026-11-28): con plan vigente solo se compra cerca del vencimiento. Sin cargo ni Pey.
@@ -242,10 +243,10 @@ internal sealed class SubscriptionCheckout(
     internal static string WindowClosedMessage(DateOnly opensOn, DateTimeOffset now) =>
         PurchaseWindowMessages.RenewOpensOn(opensOn, MexicoTime.Today(now));
 
-    /// <summary>Dado de baja o sin prueba todavía (solo paga quien ya tiene suscripción).</summary>
+    /// <summary>Dado de baja, o ya pagó antes de su primer cobro y lo pagado espera a la prueba (un solo pedido).</summary>
     private static string? NotAllowedMessageFor(CheckoutContext context) =>
         context.MerchantStatus == MerchantStatus.Disabled ? DisabledMessage
-        : context.Subscription is null ? NotStartedMessage
+        : context.AwaitingTrial ? AwaitingTrialMessage
         : null;
 
     private async Task<CheckoutResult> FailAsync(SubscriptionCharge charge, string reason, string message)
@@ -265,6 +266,10 @@ internal sealed class SubscriptionCheckout(
         var subscription = await db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
             .Include(s => s.Periods)
             .SingleOrDefaultAsync(s => s.MerchantId == merchantId, cancellationToken);
+
+        // Sin suscripción (antes del primer cobro) todo cargo pagado espera a la prueba para abonarse.
+        var awaitingTrial = subscription is null && await db.SubscriptionCharges.IgnoreQueryFilters()
+            .AnyAsync(c => c.MerchantId == merchantId && c.Status == SubscriptionChargeStatus.Paid, cancellationToken);
         var settings = await db.SystemSettings.AsNoTracking().SingleAsync(s => s.Id == SystemSettings.SingletonId, cancellationToken);
         var assigned = await db.Subscriptions.IgnoreQueryFilters().CountAsync(s => s.FounderNumber != null, cancellationToken);
         var slotsLeft = Math.Max(0, settings.FounderSlots - assigned);
@@ -274,13 +279,15 @@ internal sealed class SubscriptionCheckout(
         var welcomeDiscount = await db.Referrals.IgnoreQueryFilters()
             .AnyAsync(r => r.ReferredMerchantId == merchantId && r.QualifiedAt == null, cancellationToken);
 
-        return new CheckoutContext(merchantStatus, subscription, settings, FounderSlotAvailable: !isFounder && slotsLeft > 0,
-            FounderSlotsLeft: isFounder ? 0 : slotsLeft, welcomeDiscount);
+        // Antes del primer cobro se cotiza con una suscripción vacía: estado Onboarding, sin fundador ni anual congelado.
+        return new CheckoutContext(merchantStatus, subscription ?? new Subscription { MerchantId = merchantId }, awaitingTrial,
+            settings, FounderSlotAvailable: !isFounder && slotsLeft > 0, FounderSlotsLeft: isFounder ? 0 : slotsLeft, welcomeDiscount);
     }
 
     private sealed record CheckoutContext(
         MerchantStatus MerchantStatus,
-        Subscription? Subscription,
+        Subscription Subscription,
+        bool AwaitingTrial,
         SystemSettings Settings,
         bool FounderSlotAvailable,
         int FounderSlotsLeft,

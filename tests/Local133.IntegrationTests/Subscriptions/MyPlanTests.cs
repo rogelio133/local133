@@ -92,24 +92,18 @@ public class MyPlanTests(Local133WebFactory factory) : SubscriptionPaymentTestBa
     }
 
     [Fact]
-    public async Task En_el_onboarding_no_hay_paquetes_ni_se_llama_a_Pey()
+    public async Task En_el_onboarding_puede_adquirir_su_plan()
     {
+        // Ajustes 2026-11-30: antes del primer cobro ya hay paquetes y «Adquirir plan» (detalle en OnboardingPaymentTests).
         var client = await ActiveMerchantAsync(Email, PeyCodiStatus.Processing, MerchantStatus.BankAccountInReview);
 
         var html = WebUtility.HtmlDecode(await GetHtmlAsync(client, PlanUrl));
         var durations = WebUtility.HtmlDecode(await GetHtmlAsync(client, CheckoutUrl));
-        var response = await PayAsync(client, SubscriptionPackage.OneMonth);
-        var after = WebUtility.HtmlDecode(await GetHtmlAsync(client, SummaryUrl(SubscriptionPlan.Pro, SubscriptionPackage.OneMonth)));
 
         Assert.Contains("data-plan-onboarding", html);
-        Assert.DoesNotContain("data-plan-actions", html);
-        Assert.DoesNotContain("data-plan-offers", durations);
-        Assert.Contains("data-checkout-not-allowed", durations);
-        Assert.Equal(SummaryUrl(SubscriptionPlan.Pro, SubscriptionPackage.OneMonth), Location(response));
-        Assert.Contains("Tu prueba de Pro empieza con tu primer cobro", after);
-        Assert.DoesNotContain("data-checkout-form", after);
-        Assert.Empty(Factory.Gateway.PaymentLinkRequests);
-        Assert.Empty(await ChargesAsync());
+        Assert.Contains("data-plan-action=\"acquire\"", html);
+        Assert.DoesNotContain("data-checkout-not-allowed", durations);
+        Assert.Contains("data-plan-offer", durations);
     }
 
     [Fact]

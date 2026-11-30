@@ -31,9 +31,17 @@
         }
         else
         {
+            @* Antes del primer cobro también puede pagar (ajustes 2026-11-30): lo pagado empieza cuando termine la prueba. *@
             <div class="card card-body mb-3" data-plan-onboarding>
                 <span class="fw-bold">Tu prueba de Pro aún no empieza</span>
-                <span class="small text-body-secondary">Tu prueba de @Model.TrialDays días de Pro empieza con tu primer cobro. Después podrás elegir tu plan.</span>
+                @if (Model.AwaitingTrialText is { } awaiting)
+                {
+                    <span class="small text-body-secondary" data-plan-awaiting-trial>@awaiting</span>
+                }
+                else
+                {
+                    <span class="small text-body-secondary">Tu prueba de @Model.TrialDays días de Pro empieza con tu primer cobro. Si quieres, ya puedes elegir tu plan: empieza cuando termine tu prueba.</span>
+                }
             </div>
         }
 

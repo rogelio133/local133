@@ -92,20 +92,4 @@ public class BrandedReceiptTests(Local133WebFactory factory) : SaleFlowTestBase(
         await PostWebhookAsync(QrPaymentBodyFor(sale));
         return sale;
     }
-
-    /// <summary>Guarda un logo en el almacenamiento y lo asigna al vendedor; devuelve la llave.</summary>
-    private async Task<string> StoreLogoAsync(string email)
-    {
-        var merchantId = await MerchantIdAsync(email);
-        var key = MerchantImageRules.NewKey(merchantId, MerchantImageKind.Logo);
-        using (var scope = Factory.Services.CreateScope())
-        {
-            var storage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
-            await using var content = new MemoryStream(TestImages.Solid(64, 64, SkiaSharp.SKEncodedImageFormat.Png));
-            await storage.SaveAsync(MerchantImageRules.FileKey(MerchantImageKind.Logo, key), content, MerchantImageRules.LogoContentType);
-        }
-
-        await UpdateMerchantAsync(email, m => m.ReplaceLogo(key));
-        return key;
-    }
 }

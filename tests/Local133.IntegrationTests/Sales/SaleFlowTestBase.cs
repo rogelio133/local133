@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Local133.Application.Merchants;
 using Local133.Application.Sales;
+using Local133.Application.Storage;
 using Local133.Domain.BankAccounts;
 using Local133.Domain.Merchants;
 using Local133.Domain.Pey;
@@ -10,6 +12,7 @@ using Local133.Domain.Sales;
 using Local133.Infrastructure.Persistence;
 using Local133.Infrastructure.Webhooks;
 using Local133.IntegrationTests.Infrastructure;
+using Local133.IntegrationTests.Products;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -287,4 +290,24 @@ public abstract class SaleFlowTestBase(Local133WebFactory factory) : WebTestBase
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return json.RootElement.GetProperty("status").GetString()!;
     }
+
+    /// <summary>Guarda un logo en el almacenamiento y lo asigna al vendedor; devuelve la llave.</summary>
+    protected async Task<string> StoreLogoAsync(string email)
+    {
+        var merchantId = await MerchantIdAsync(email);
+        var key = MerchantImageRules.NewKey(merchantId, MerchantImageKind.Logo);
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
+            await using var content = new MemoryStream(TestImages.Solid(64, 64, SkiaSharp.SKEncodedImageFormat.Png));
+            await storage.SaveAsync(MerchantImageRules.FileKey(MerchantImageKind.Logo, key), content, MerchantImageRules.LogoContentType);
+        }
+
+        await UpdateMerchantAsync(email, m => m.ReplaceLogo(key));
+        return key;
+    }
+
+    /// <summary>Suscripción del vendedor con sus periodos, o <c>null</c> si su prueba todavía no empieza.</summary>
+    protected Task<Local133.Domain.Subscriptions.Subscription?> SubscriptionOfAsync(int merchantId) => WithDbAsync(db =>
+        db.Subscriptions.IgnoreQueryFilters().AsNoTracking().Include(s => s.Periods).SingleOrDefaultAsync(s => s.MerchantId == merchantId));
 }

@@ -22,10 +22,9 @@
 
 <form method="get" action="@Url.Content("~" + WebhookUrls.List)" class="card mb-3" role="search" data-webhook-search>
     <div class="card-body">
-        <label class="form-label small mb-1" for="webhook-q">Buscar</label>
         <div class="input-group mb-2">
             <input class="form-control" type="search" id="webhook-q" name="q" value="@filters.Query" maxlength="@WebhookFilters.QueryMaxLength"
-                   placeholder="webhook-id o id de Pey" autocomplete="off" />
+                   placeholder="Buscar por webhook-id o id de Pey" aria-label="Buscar por webhook-id o id de Pey" autocomplete="off" />
             <button class="btn btn-primary" type="submit" aria-label="Buscar"><i class="bi bi-search" aria-hidden="true"></i></button>
         </div>
         <div class="form-text mt-0 mb-1">Con @WebhookLog.PayloadSearchMinLength caracteres o más también busca dentro del payload (transacción, QR, link, cuenta).</div>

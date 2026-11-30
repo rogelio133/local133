@@ -81,8 +81,8 @@ public partial class LegalPagesTests
         Assert.Equal(2, Regex.Matches(html, $"href=\"{Regex.Escape(AppUrl)}/lista-de-espera\"[^>]*>Unirme a la lista( de espera)?</a>").Count);
         Assert.Equal(2, Regex.Matches(open, $"href=\"{Regex.Escape(AppUrl)}\"[^>]*>Prueba {SystemSettings.DefaultTrialDays} días gratis</a>").Count);
         Assert.Equal(2, Regex.Matches(html, $"href=\"{Regex.Escape(AppUrl)}/Identity/Account/Login\"").Count);
-        Assert.Contains("href=\"/terminos\">Términos y condiciones</a>", html);
-        Assert.Contains("href=\"/aviso-de-privacidad\">Aviso de privacidad</a>", html);
+        Assert.Contains("href=\"/terminos\" target=\"_blank\" rel=\"noopener\">Términos y condiciones</a>", html);
+        Assert.Contains("href=\"/aviso-de-privacidad\" target=\"_blank\" rel=\"noopener\">Aviso de privacidad</a>", html);
         Assert.DoesNotContain("codigo", html);
     }
 

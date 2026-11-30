@@ -16,6 +16,12 @@ public enum SubscriptionOrderTimeline
 
     /// <summary>Está en la gracia: cuenta desde que venció (pagar en la gracia no regala días).</summary>
     FromGrace,
+
+    /// <summary>
+    /// Todavía no empieza su prueba (onboarding, ajustes 2026-11-30): lo pagado empieza al terminar la prueba, que arranca
+    /// con su primer cobro. No hay fechas: <see cref="SubscriptionOffer.Starts"/> no aplica.
+    /// </summary>
+    AfterTrial,
 }
 
 /// <summary>
@@ -77,6 +83,11 @@ public sealed record SubscriptionOrder(
         var vat = SubscriptionPricing.VatBreakdown(offer.Quote.Amount, settings.VatRate).Vat;
 
         var status = subscription.StatusAt(now, settings.GraceDays);
+        if (status.Tier == PlanTier.Onboarding)
+        {
+            return new SubscriptionOrder(offer, regular, adjustment, vat, SubscriptionOrderTimeline.AfterTrial, null, false, 0, 0, false);
+        }
+
         var basicAhead = subscription.BasicTimeAhead(now);
         if (plan == SubscriptionPlan.Pro && basicAhead > TimeSpan.Zero && status.Tier != PlanTier.Grace)
         {

@@ -70,6 +70,99 @@
         });
     })();
 
+    // --- Encabezado fijo ----------------------------------------------------
+    // El encabezado es sticky (ajustes 2026-11-30). Su altura (solo la barra, sin el panel del menú) va en
+    // --site-header-height: la usa scroll-padding-top para que las anclas no queden debajo, y el seguimiento de
+    // secciones para saber dónde empieza lo visible.
+    var headerBar = document.querySelector('.site-header .site-nav');
+
+    function headerHeight() {
+        return headerBar ? headerBar.offsetHeight : 0;
+    }
+
+    (function initHeaderHeight() {
+        if (!headerBar) {
+            return;
+        }
+        function apply() {
+            document.documentElement.style.setProperty('--site-header-height', headerHeight() + 'px');
+        }
+        apply();
+        if ('ResizeObserver' in window) {
+            new ResizeObserver(apply).observe(headerBar);
+        } else {
+            window.addEventListener('resize', apply);
+        }
+    })();
+
+    // --- Sección actual en el menú ------------------------------------------
+    // Las ligas del menú (barra y panel) que apuntan a una sección de esta página cambian de color mientras su sección
+    // está en pantalla (.is-current y aria-current="location"). La actual es la última cuya parte de arriba ya pasó la
+    // línea que está un 30 % debajo del encabezado y cuyo final todavía no la pasa; en el hero y en las secciones que
+    // no están en el menú no se marca ninguna. En las páginas legales las ligas van a /#… y no aplica.
+    (function initScrollSpy() {
+        var links = Array.prototype.slice.call(document.querySelectorAll('.site-nav-link[href^="#"], .mobile-menu-link[href^="#"]'));
+        var sections = [];
+        links.forEach(function (link) {
+            var section = document.getElementById(link.getAttribute('href').slice(1));
+            if (section && sections.indexOf(section) < 0) {
+                sections.push(section);
+            }
+        });
+        if (!sections.length) {
+            return;
+        }
+
+        var current = null;
+        var frame = 0;
+
+        function setCurrent(id) {
+            if (id === current) {
+                return;
+            }
+            current = id;
+            links.forEach(function (link) {
+                var on = id !== null && link.getAttribute('href') === '#' + id;
+                link.classList.toggle('is-current', on);
+                if (on) {
+                    link.setAttribute('aria-current', 'location');
+                } else {
+                    link.removeAttribute('aria-current');
+                }
+            });
+        }
+
+        function update() {
+            frame = 0;
+            var line = headerHeight() + (window.innerHeight - headerHeight()) * 0.3;
+            var found = null;
+            sections.forEach(function (section) {
+                var box = section.getBoundingClientRect();
+                if (box.top <= line && box.bottom > line) {
+                    found = section.id;
+                }
+            });
+            // Al final de la página la última sección quizá no llegue a la línea (preguntas, cierre y pie son cortos).
+            if (found === null && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
+                var last = sections[sections.length - 1];
+                if (last.getBoundingClientRect().bottom > headerHeight()) {
+                    found = last.id;
+                }
+            }
+            setCurrent(found);
+        }
+
+        function schedule() {
+            if (!frame) {
+                frame = requestAnimationFrame(update);
+            }
+        }
+
+        window.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('resize', schedule);
+        update();
+    })();
+
     // --- Aparecer al hacer scroll -------------------------------------------
     // [data-reveal] aparece solo; [data-reveal-stagger] hace aparecer a sus hijos escalonados (_landing-motion.scss).
     // El estado oculto solo existe con .reveal-ready en <html>, que se pone aquí: sin JS, sin IntersectionObserver o con
