@@ -8,6 +8,7 @@ using Local133.Domain.Products;
 using Local133.Domain.Sales;
 using Local133.Domain.Settings;
 using Local133.Domain.Subscriptions;
+using Local133.Domain.Waitlist;
 using Local133.Domain.Webhooks;
 using Local133.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -67,6 +68,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
 
     /// <summary>Bitácora de webhooks de Pey (sin filtro: no es de un vendedor).</summary>
     public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
+
+    /// <summary>Lista de espera (7.1; sin filtro: no es de un vendedor).</summary>
+    public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
+
+    /// <summary>Invitaciones para crear cuenta (7.1; sin filtro). Solo guarda el hash del token.</summary>
+    public DbSet<Invitation> Invitations => Set<Invitation>();
 
     /// <summary>La petición es de un vendedor: las entidades de negocio se filtran por <see cref="CurrentMerchantId"/>.</summary>
     public bool IsMerchantScoped => _tenant.IsMerchantScoped;

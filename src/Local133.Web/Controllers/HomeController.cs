@@ -51,6 +51,11 @@ public class HomeController(IOptions<HomeHeroOptions> heroOptions, IOptions<Publ
     {
         var code = int.Parse((string)RouteData.Values["code"]!, System.Globalization.CultureInfo.InvariantCulture);
         Response.StatusCode = code;
-        return code == StatusCodes.Status404NotFound ? View("NotFound") : View("Error");
+        return code switch
+        {
+            StatusCodes.Status404NotFound => View("NotFound"),
+            StatusCodes.Status429TooManyRequests => View("TooManyRequests"),
+            _ => View("Error"),
+        };
     }
 }

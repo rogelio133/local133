@@ -35,7 +35,8 @@ public class LandingPageTests
         Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]*?>", " ")), @"\s+", " ");
 
     private static IEnumerable<string> HrefsOf(string html, string linkText) =>
-        Regex.Matches(html, $"href=\"(?<href>[^\"]*)\"[^>]*>{Regex.Escape(linkText)}</a>")
+        // Lo que sale de @ va codificado (días ⇒ d&#xED;as): se compara decodificado.
+        Regex.Matches(WebUtility.HtmlDecode(html), $"href=\"(?<href>[^\"]*)\"[^>]*>{Regex.Escape(linkText)}</a>")
             .Select(match => match.Groups["href"].Value);
 
     [Fact]
@@ -80,6 +81,32 @@ public class LandingPageTests
         Assert.DoesNotMatch(@"CoDi(?!\s*®)", text);
     }
 
+    private const string WaitlistUrl = AppUrl + "/lista-de-espera";
+
+    private static readonly (string, string) OpenMode = ("Landing:SignUpMode", "Open");
+
+    [Theory]
+    [InlineData("?codigo=ABC234", WaitlistUrl + "?codigo=ABC234")]
+    [InlineData("?codigo=abc-234", WaitlistUrl + "?codigo=ABC234")]
+    [InlineData("?codigo=ABC10I", WaitlistUrl)]
+    [InlineData("?codigo=%3Cscript%3E", WaitlistUrl)]
+    [InlineData("?codigo=", WaitlistUrl)]
+    [InlineData("", WaitlistUrl)]
+    public async Task Con_lista_de_espera_todos_los_botones_van_a_ella_con_el_codigo(string query, string expectedHref)
+    {
+        var html = await GetHomeAsync(query);
+
+        // Barra de escritorio con el texto corto; menú del celular, hero, cierre y las 3 tarjetas con el completo.
+        var hrefs = HrefsOf(html, "Unirme a la lista").Concat(HrefsOf(html, "Unirme a la lista de espera")).ToList();
+
+        Assert.Equal(7, hrefs.Count);
+        Assert.All(hrefs, href => Assert.Equal(expectedHref, href));
+        Assert.DoesNotContain("Crear mi cuenta gratis", html);
+        Assert.DoesNotContain($"Prueba {SystemSettings.DefaultTrialDays} días gratis</a>", WebUtility.HtmlDecode(html));
+        Assert.DoesNotContain("/r/", html);
+        Assert.Contains("Estamos abriendo lugares poco a poco", TextOf(html));
+    }
+
     [Theory]
     [InlineData("?codigo=ABC234", AppUrl + "/r/ABC234")]
     [InlineData("?codigo=abc-234", AppUrl + "/r/ABC234")]
@@ -87,9 +114,9 @@ public class LandingPageTests
     [InlineData("?codigo=%3Cscript%3E", AppUrl)]
     [InlineData("?codigo=", AppUrl)]
     [InlineData("", AppUrl)]
-    public async Task Los_botones_de_registro_llevan_el_codigo_de_invitacion(string query, string expectedHref)
+    public async Task Abierto_los_botones_de_registro_llevan_el_codigo_de_invitacion(string query, string expectedHref)
     {
-        var html = await GetHomeAsync(query);
+        var html = await GetHomeAsync(query, OpenMode);
 
         string[] signUpTexts =
         [
@@ -101,6 +128,7 @@ public class LandingPageTests
         // Encabezado y menú (2), hero y cierre (2), prueba, Básico y Pro (3).
         Assert.Equal(7, hrefs.Count);
         Assert.All(hrefs, href => Assert.Equal(expectedHref, href));
+        Assert.DoesNotContain("lista de espera", html);
     }
 
     [Fact]

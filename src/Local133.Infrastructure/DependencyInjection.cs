@@ -8,8 +8,10 @@ using Local133.Application.Storage;
 using Local133.Application.Admin;
 using Local133.Application.Subscriptions;
 using Local133.Application.Tenancy;
+using Local133.Application.Waitlist;
 using Local133.Application.Webhooks;
 using Local133.Infrastructure.BankAccounts;
+using Local133.Infrastructure.Waitlist;
 using Local133.Infrastructure.Email;
 using Local133.Infrastructure.Jobs;
 using Local133.Infrastructure.Merchants;
@@ -109,6 +111,9 @@ public static class DependencyInjection
         services.AddScoped<IAdminPlanActions, AdminPlanActions>();
         services.AddScoped<IAdminWebhookActions, AdminWebhookActions>();
         services.AddScoped<ISystemSettingsEditor, SystemSettingsEditor>();
+        // Lista de espera e invitaciones (7.1): alta pública y acciones del admin (con auditoría y correo).
+        services.AddScoped<IWaitlistSignup, WaitlistSignup>();
+        services.AddScoped<IAdminWaitlistActions, AdminWaitlistActions>();
         // Tiempo real: el sitio registra el de SignalR antes; aquí solo el vacío para jobs y dotnet ef.
         services.TryAddSingleton<ISaleNotifier, NullSaleNotifier>();
 

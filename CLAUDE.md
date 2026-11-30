@@ -45,12 +45,14 @@ Las notas de implementación de cada módulo están en `docs/claude/`. **Antes d
 - Arrancar: `dotnet run --project src/Local133.Web` → `http://localhost:5231` (perfil `http`).
 - Librerías cliente: `dotnet tool run libman restore` en `src/Local133.Web` (definidas en `libman.json`, salen en `wwwroot/lib`, que **se versiona**: build y CI no dependen de red).
 - Rutas del sitio por **atributo** y en español (`/app/cobrar`, `/admin/clientes`); controladores de vistas con `[ApiExplorerSettings(IgnoreApi = true)]`. Errores: `/api/*` ⇒ ProblemDetails; resto ⇒ vistas `/error` y `/error/{code}`. Pantallas pendientes usan el parcial `_ComingSoon` (`ComingSoonViewModel(título, fase como texto, descripción)`).
+- Avisos después de un POST: `TempData.NotifySuccess/NotifyError(...)` (toast de Bootstrap en todos los layouts; detalle en [infraestructura.md](docs/claude/infraestructura.md)).
 - Publicar: `dotnet publish src/Local133.Web -c Release -o <carpeta>`.
 - CI: `.github/workflows/ci.yml` (GitHub Actions): .NET build Release + `dotnet ef migrations has-pending-model-changes` + `dotnet test --filter "Category!=SqlServer"`. Sin SQL Server ni llamadas a Pey. Toda prueba que use la base lleva `[Trait("Category","SqlServer")]` (heredado de `WebTestBase`) y solo corre en local.
 - Multi-tenant: `ITenantContext` (Application/Tenancy). `AppDbContext` aplica `HasQueryFilter(e => !IsMerchantScoped || e.MerchantId == CurrentMerchantId)` a cada entidad de negocio nueva (agregarla en `OnModelCreating`). En el sitio el tenant sale del claim `local133:merchant_id` (`AppClaimsPrincipalFactory` + `Web/Tenancy/HttpTenantContext`). Sin alcance: admin, anónimo, jobs (`SystemTenantContext`).
 - Pruebas del sitio: `Local133WebFactory`:
   - reemplaza `IPaymentGateway` por `FakePaymentGateway` (`Factory.Gateway`: respuesta o excepción configurable, se restablece entre pruebas). Nunca se llama a Pey desde estas pruebas;
   - fija `Pey:WebhookSecret` (`Local133WebFactory.WebhookSecret`);
+  - pone `Registration:Mode=Open` (7.1) para que las pruebas registren vendedores sin invitación; las del candado y la lista de espera usan `Factory.InviteOnly` (el mismo sitio con el registro cerrado) y `Factory.WithSettings(...)` para otra configuración;
   - envuelve el notificador real en `Factory.Notifier` (`RecordingSaleNotifier`): cada sitio (también los de `WithWebHostBuilder`) usa `Notifier.ForHost(su SignalRSaleNotifier)`, que registra en la cola común y reenvía a su propio SignalR. No volver a un notificador real compartido: un sitio derivado ya desechado dejaba sin avisos al de la fábrica (6.4).
   - Helpers de venta y webhooks firmados en `tests/Local133.IntegrationTests/Sales/SaleFlowTestBase` (`PostWebhookAsync`, `QrPaymentBodyFor`, `ChargeByPhoneAsync`, `PushPaymentBodyFor`). `FakePaymentGateway` simula también el push (`PushRequests`, `PushException`). `SalesHubTests` usa un cliente real de SignalR (long polling con `CookieContainerHandler`).
 

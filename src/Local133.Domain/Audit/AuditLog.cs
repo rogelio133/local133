@@ -31,6 +31,18 @@ public enum AuditAction
     /// publicarse, y su hora es el corte del anuncio a los vendedores (5.16).
     /// </summary>
     PlanChange,
+
+    /// <summary>Invitó a una persona de la lista de espera (o a alguien nuevo) a crear su cuenta (7.1).</summary>
+    WaitlistInvited,
+
+    /// <summary>Reenvió la invitación: revocó la vigente y mandó otra.</summary>
+    WaitlistInvitationResent,
+
+    /// <summary>Revocó la invitación vigente; la persona vuelve a la fila.</summary>
+    WaitlistInvitationRevoked,
+
+    /// <summary>Descartó a una persona de la lista de espera.</summary>
+    WaitlistDiscarded,
 }
 
 /// <summary>

@@ -7,6 +7,7 @@ using System.Security.Claims;
 using System.Text;
 using Local133.Domain.Merchants;
 using Local133.Infrastructure.Identity;
+using Local133.Web.Hosting;
 using Local133.Web.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -15,6 +16,7 @@ using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Options;
 
 namespace Local133.Web.Areas.Identity.Pages.Account;
 
@@ -29,6 +31,8 @@ public class ExternalLoginModel(
     SignInManager<ApplicationUser> signInManager,
     UserManager<ApplicationUser> userManager,
     AccountRegistration registration,
+    Invitations invitations,
+    IOptions<RegistrationOptions> registrationOptions,
     TimeProvider clock,
     ILogger<ExternalLoginModel> logger,
     IEmailSender emailSender) : PageModel
@@ -42,6 +46,9 @@ public class ExternalLoginModel(
     public string ProviderDisplayName { get; set; }
 
     public string ReturnUrl { get; set; }
+
+    /// <summary>Invitación vigente de la cookie (7.1): fija el correo del alta.</summary>
+    public UsableInvitation Invitation { get; set; }
 
     [TempData]
     public string ErrorMessage { get; set; }
@@ -105,14 +112,21 @@ public class ExternalLoginModel(
             return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
         }
 
-        // No tiene cuenta: se le pide confirmar el correo para crearla.
+        // No tiene cuenta. Con el registro cerrado (7.1) solo sigue quien trae una invitación vigente.
+        Invitation = await invitations.FromCookieAsync(Request);
+        if (Invitation is null && !registrationOptions.Value.IsOpen)
+        {
+            return await InvitationRequiredAsync(returnUrl);
+        }
+
+        // Se le pide confirmar el correo para crearla.
         ReturnUrl = returnUrl;
         ProviderDisplayName = info.ProviderDisplayName;
         Input = new InputModel
         {
-            Email = providerEmail,
-            OwnerName = ProviderName(info),
-            ReferralCode = ReferralCookie.Read(Request), // de la liga /r/{código} (5.8)
+            Email = Invitation?.Email ?? providerEmail,
+            OwnerName = ProviderName(info) ?? Invitation?.Name,
+            ReferralCode = ReferralCookie.Read(Request) ?? Invitation?.ReferralCode, // de la liga /r/{código} (5.8)
         };
         return Page();
     }
@@ -126,6 +140,18 @@ public class ExternalLoginModel(
             return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
         }
 
+        Invitation = await invitations.FromCookieAsync(Request);
+        if (Invitation is null && !registrationOptions.Value.IsOpen)
+        {
+            return await InvitationRequiredAsync(returnUrl);
+        }
+        if (Invitation is not null)
+        {
+            // El correo de la invitación manda (D3): el campo es de solo lectura y no se confía en lo que llegue.
+            Input.Email = Invitation.Email;
+            ModelState.Remove($"{nameof(Input)}.{nameof(Input.Email)}");
+        }
+
         if (ModelState.IsValid && await userManager.FindByEmailAsync(Input.Email) != null)
         {
             ModelState.AddModelError(string.Empty, string.Format(ExistingAccountMessage, info.ProviderDisplayName));
@@ -133,14 +159,18 @@ public class ExternalLoginModel(
 
         if (ModelState.IsValid)
         {
-            // El correo que manda el proveedor ya lo verificó él; si el usuario lo cambia, se confirma por correo.
-            var emailConfirmed = string.Equals(Input.Email, ProviderEmail(info), StringComparison.OrdinalIgnoreCase);
+            // El correo que manda el proveedor ya lo verificó él, y el de la invitación se comprobó al abrir la liga
+            // (D4); si el usuario escribe otro, se confirma por correo.
+            var emailConfirmed = Invitation is not null
+                || string.Equals(Input.Email, ProviderEmail(info), StringComparison.OrdinalIgnoreCase);
             var user = new ApplicationUser { UserName = Input.Email, Email = Input.Email, EmailConfirmed = emailConfirmed }
                 .AcceptLegalDocuments(clock.GetUtcNow());
-            var result = await registration.CreateMerchantAsync(user, Input.OwnerName, password: null, info, Input.ReferralCode);
+            var result = await registration.CreateMerchantAsync(
+                user, Input.OwnerName, password: null, info, Input.ReferralCode, InvitationCookie.Read(Request));
             if (result.Succeeded)
             {
                 ReferralCookie.Delete(Response);
+                InvitationCookie.Delete(Response);
                 logger.LogInformation("Usuario {UserId} creado con {LoginProvider}.", user.Id, info.LoginProvider);
 
                 if (emailConfirmed)
@@ -190,6 +220,17 @@ public class ExternalLoginModel(
 
         name = PersonName.Clean(name);
         return name.Length == 0 ? null : name[..Math.Min(name.Length, PersonName.MaxLength)].TrimEnd();
+    }
+
+    /// <summary>
+    /// Sin cuenta y sin invitación con el registro cerrado: no se crea nada, se cierra la sesión del proveedor y Login
+    /// muestra el aviso con la liga a la lista de espera.
+    /// </summary>
+    private async Task<IActionResult> InvitationRequiredAsync(string returnUrl)
+    {
+        await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+        TempData[InvitationMessages.LoginNoticeKey] = InvitationMessages.Required;
+        return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
     }
 
     private static string ProviderEmail(ExternalLoginInfo info) =>

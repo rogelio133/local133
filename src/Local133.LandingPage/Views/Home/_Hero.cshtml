@@ -12,10 +12,17 @@
             </h1>
             <p class="hero-lead">Escribe el monto y muestra el QR, o manda el cobro al celular de tu cliente. El dinero llega completo a tu cuenta, <strong>sin comisión por venta</strong>, y tu pantalla avisa «Pago recibido» al instante.</p>
             <div class="hero-ctas">
-                <a class="btn btn-landing btn-landing-white btn-landing-lg" href="@Model.AppUrl">Crear mi cuenta gratis</a>
+                <a class="btn btn-landing btn-landing-white btn-landing-lg" href="@Model.AppUrl">@Model.SignUpText("Crear mi cuenta gratis")</a>
                 <a class="btn btn-landing btn-landing-outline-white btn-landing-lg" href="#como-funciona">Ver cómo funciona</a>
             </div>
-            <p class="hero-note">Regístrate con tu correo, Google o Facebook. Solo necesitas tu CLABE y un celular.</p>
+            @if (Model.IsWaitlist)
+            {
+                <p class="hero-note">Estamos abriendo lugares poco a poco: anótate y te mandamos tu invitación por correo. Solo necesitas tu CLABE y un celular.</p>
+            }
+            else
+            {
+                <p class="hero-note">Regístrate con tu correo, Google o Facebook. Solo necesitas tu CLABE y un celular.</p>
+            }
         </div>
         <div class="hero-visual">
             @* Maqueta de la pantalla de cobro. Se reemplazará por un video del proceso (escaneo → pago recibido):

@@ -1012,3 +1012,20 @@ a.checkout-step-link:focus-visible {
 .checkout-plan-section {
   scroll-margin-top: 4.5rem;
 }
+
+// --- Lista de espera (7.1) -------------------------------------------------------------
+// Campo trampa contra bots: fuera de la vista y del lector de pantalla (aria-hidden y tabindex=-1 en la vista). No
+// es display:none para que los bots simples lo sigan llenando.
+.waitlist-trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+// --- Avisos tipo toast (Views/Shared/_Notifications) ---------------------------------------
+// Debajo de la barra superior sticky (~3.9rem en los tres layouts), para no tapar el menú ni «Salir».
+.notifications-stack {
+  top: 4rem;
+}

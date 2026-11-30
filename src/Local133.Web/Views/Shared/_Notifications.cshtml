@@ -1,0 +1,23 @@
+@using Local133.Web.Notifications
+@* Avisos tipo toast (Bootstrap) que dejó TempData.NotifySuccess/NotifyError/… antes del redirect. El contenedor siempre
+   existe para que window.local133.notify(...) (wwwroot/js/notifications.js) agregue avisos desde JS. Arriba a la
+   derecha, debajo de la barra superior (.notifications-stack en site.scss): no tapa el menú ni «Salir», y la barra
+   inferior del vendedor no lo tapa a él. *@
+@{
+    var notifications = TempData.TakeNotifications();
+}
+<div class="toast-container notifications-stack position-fixed end-0 p-3" data-notifications>
+    @foreach (var notification in notifications)
+    {
+        <div class="toast border-0 @notification.CssClass" role="@notification.Role" aria-live="@(notification.AutoHide ? "polite" : "assertive")" aria-atomic="true"
+             data-bs-autohide="@(notification.AutoHide ? "true" : "false")" data-bs-delay="@Notification.AutoHideDelayMs" data-notification="@notification.Slug">
+            <div class="d-flex align-items-start">
+                <div class="toast-body d-flex gap-2 text-break">
+                    <i class="bi @notification.Icon" aria-hidden="true"></i>
+                    <span>@notification.Message</span>
+                </div>
+                <button type="button" class="btn-close @(notification.DarkBackground ? "btn-close-white" : null) me-2 mt-2 flex-shrink-0" data-bs-dismiss="toast" aria-label="Cerrar"></button>
+            </div>
+        </div>
+    }
+</div>

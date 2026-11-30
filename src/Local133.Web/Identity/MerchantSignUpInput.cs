@@ -39,3 +39,23 @@ public static class ReferralCodeMessages
     public const string Format = "El código tiene 6 letras y números.";
     public const string Unknown = "No encontramos ese código de invitación. Revísalo o deja el campo vacío.";
 }
+
+/// <summary>Errores y avisos del registro por invitación (7.1).</summary>
+public static class InvitationMessages
+{
+    /// <summary><c>IdentityError.Code</c>: el registro está cerrado y no hay invitación.</summary>
+    public const string RequiredError = "InvitationRequired";
+
+    /// <summary><c>IdentityError.Code</c>: la invitación venció, ya se usó, se revocó o no existe.</summary>
+    public const string InvalidError = "InvitationInvalid";
+
+    /// <summary><c>IdentityError.Code</c>: el correo no es el que recibió la invitación (D3).</summary>
+    public const string EmailMismatchError = "InvitationEmailMismatch";
+
+    public const string Required = "Para crear tu cuenta necesitas una invitación. Únete a la lista de espera.";
+    public const string Invalid = "Tu invitación venció o ya se usó.";
+    public const string EmailMismatch = "Tu invitación es para otro correo. Crea tu cuenta con el correo al que te llegó.";
+
+    /// <summary>TempData que Login pinta como alerta con la liga a la lista de espera.</summary>
+    public const string LoginNoticeKey = "invitation-required";
+}

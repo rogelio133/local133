@@ -28,6 +28,6 @@
     else
     {
         <a class="nav-link text-nowrap" id="login" asp-area="Identity" asp-page="/Account/Login">Entrar</a>
-        <a class="btn btn-sm btn-light text-nowrap" id="register" asp-area="Identity" asp-page="/Account/Register">Crear cuenta</a>
+        <partial name="_SignUpLink" model='new Local133.Web.Models.SignUpLinkViewModel("Crear cuenta", "btn btn-sm btn-light text-nowrap", "register", ShortWaitlistText: true)' />
     }
 </div>

@@ -64,6 +64,11 @@ try
     builder.Services.AddScoped<Local133.Web.Areas.Admin.Services.CustomerDetailQuery>();
     builder.Services.AddSingleton<Local133.Web.Areas.Admin.Services.DashboardCache>();
 
+    // Registro por invitación y lista de espera (7.1): Registration:Mode (InviteOnly por defecto) y límite por IP del
+    // POST /lista-de-espera (RateLimiting:Waitlist*).
+    builder.Services.Configure<RegistrationOptions>(builder.Configuration.GetSection(RegistrationOptions.SectionName));
+    builder.Services.AddWaitlistRateLimit(builder.Configuration);
+
     // Portada: palabras que rotan en el título (Home:RotatingWords; por defecto en appsettings.json).
     builder.Services.Configure<HomeHeroOptions>(builder.Configuration.GetSection(HomeHeroOptions.SectionName));
 
@@ -119,6 +124,7 @@ try
 #endif
     app.UseHttpsRedirection();
     app.UseRouting();
+    app.UseRateLimiter();
     app.UseAuthentication();
     app.UseAuthorization();
 

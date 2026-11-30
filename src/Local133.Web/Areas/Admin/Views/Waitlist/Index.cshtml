@@ -1,0 +1,193 @@
+@using Local133.Domain.Merchants
+@using Local133.Domain.Waitlist
+@model WaitlistListViewModel
+@{
+    ViewData["Title"] = "Lista de espera";
+    var filters = Model.Filters;
+    var pager = new PagerViewModel(Model.Page, p => Url.Content("~" + Model.UrlFor(p)), "Páginas de la lista de espera");
+    var total = Model.Page.TotalCount;
+    var back = Model.UrlFor(Model.Page.Page);
+}
+@* Los avisos de cada acción salen como toast (TempData.NotifySuccess/NotifyError, parcial _Notifications). *@
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">Lista de espera</h1>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#waitlist-new" data-waitlist-new-open>
+        <i class="bi bi-person-plus me-1" aria-hidden="true"></i>Invitar a alguien
+    </button>
+</div>
+
+<nav class="nav nav-pills flex-wrap gap-1 mb-3" aria-label="Estatus">
+    @foreach (var status in WaitlistStatusFilters.All)
+    {
+        var active = filters.Status == status;
+        var count = Model.Counts.TryGetValue(status, out var c) ? c : 0;
+        <a class="nav-link py-1 px-2 small @(active ? "active" : null)" aria-current="@(active ? "page" : null)"
+           href="@Url.Content("~" + WaitlistUrls.List(filters.Query, status))" data-waitlist-tab="@WaitlistStatusFilters.Slug(status)">
+            @WaitlistStatusFilters.Label(status) <span class="badge rounded-pill @(active ? "text-bg-light" : "text-bg-secondary")">@count.ToString("N0")</span>
+        </a>
+    }
+    <a class="nav-link py-1 px-2 small @(filters.Status is null ? "active" : null)" aria-current="@(filters.Status is null ? "page" : null)"
+       href="@Url.Content("~" + WaitlistUrls.List(filters.Query, null))" data-waitlist-tab="@WaitlistStatusFilters.AllSlug">Todas</a>
+</nav>
+
+<form method="get" action="@Url.Content("~" + WaitlistUrls.Base)" class="card mb-3" role="search">
+    <div class="card-body">
+        <label class="form-label small mb-1" for="waitlist-q">Buscar por correo o nombre</label>
+        @if (filters.Status != WaitlistStatus.Pending)
+        {
+            <input type="hidden" name="@WaitlistStatusFilters.QueryKey" value="@WaitlistStatusFilters.Slug(filters.Status)" />
+        }
+        <div class="input-group">
+            <input class="form-control" type="search" id="waitlist-q" name="q" value="@filters.Query" maxlength="@WaitlistFilters.QueryMaxLength"
+                   placeholder="ana@correo.com o Ana" autocomplete="off" />
+            <button class="btn btn-primary" type="submit" aria-label="Buscar"><i class="bi bi-search" aria-hidden="true"></i></button>
+        </div>
+    </div>
+</form>
+
+<div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+    <p class="small text-body-secondary mb-0" data-waitlist-count="@total">@(total == 1 ? "1 persona" : $"{total:N0} personas")</p>
+    @if (filters.Query is not null)
+    {
+        <a class="small ms-auto" href="@Url.Content("~" + WaitlistUrls.List(null, filters.Status))">Quitar búsqueda</a>
+    }
+</div>
+
+@if (Model.Rows.Count == 0)
+{
+    <div class="card" data-waitlist-empty>
+        <div class="card-body text-center text-body-secondary">
+            @(filters.Query is not null ? "Nadie coincide con la búsqueda." : "No hay nadie aquí todavía.")
+        </div>
+    </div>
+}
+else
+{
+    <div class="list-group mb-3">
+        @foreach (var row in Model.Rows)
+        {
+            <div class="list-group-item" data-waitlist-row="@row.Id" data-status="@row.Status">
+                <div class="d-flex align-items-start gap-2">
+                    <div class="flex-grow-1 text-break">
+                        <div class="fw-semibold">@row.Name</div>
+                        <div class="small">@row.Email</div>
+                        <div class="small text-body-secondary">
+                            Se anotó el @row.CreatedAtText@(row.AddedByAdmin ? " · la agregó el admin" : null)
+                            @if (row.BusinessType is not null)
+                            {
+                                <span> · @row.BusinessType</span>
+                            }
+                            @if (row.ReferralCode is not null)
+                            {
+                                <span> · código <span class="font-monospace">@row.ReferralCode</span></span>
+                            }
+                        </div>
+                        @if (row.InvitationText is not null)
+                        {
+                            <div class="small @(row.InvitationExpired ? "text-danger-emphasis" : "text-body-secondary")" data-waitlist-invitation>@row.InvitationText</div>
+                        }
+                    </div>
+                    <span class="badge @WaitlistStatusFilters.Badge(row.Status)">@WaitlistStatusFilters.BadgeText(row.Status)</span>
+                </div>
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    @if (row.MerchantId is { } merchantId)
+                    {
+                        <a class="btn btn-sm btn-outline-primary" href="@Url.Content($"~/admin/clientes/{merchantId}")">Ver cliente</a>
+                    }
+                    @if (row.CanInvite)
+                    {
+                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#waitlist-confirm"
+                                data-confirm-action="@Url.Content("~" + WaitlistUrls.Invite(row.Id))"
+                                data-confirm-title="Invitar a @row.Name"
+                                data-confirm-message="Le mandamos a @row.Email una invitación de un solo uso que vence en 7 días."
+                                data-confirm-submit-text="Sí, invitar" data-confirm-submit-class="btn-primary" data-waitlist-invite>Invitar</button>
+                    }
+                    @if (row.CanResend)
+                    {
+                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#waitlist-confirm"
+                                data-confirm-action="@Url.Content("~" + WaitlistUrls.Invite(row.Id))"
+                                data-confirm-title="Reenviar a @row.Name"
+                                data-confirm-message="La invitación anterior deja de servir y le mandamos a @row.Email una nueva, de 7 días."
+                                data-confirm-submit-text="Sí, reenviar" data-confirm-submit-class="btn-primary" data-waitlist-resend>Reenviar</button>
+                    }
+                    @if (row.CanRevoke)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#waitlist-confirm"
+                                data-confirm-action="@Url.Content("~" + WaitlistUrls.Revoke(row.Id))"
+                                data-confirm-title="Revocar la invitación"
+                                data-confirm-message="La liga que le llegó a @row.Email deja de servir y vuelve a la fila."
+                                data-confirm-submit-text="Sí, revocar" data-confirm-submit-class="btn-warning" data-waitlist-revoke>Revocar</button>
+                    }
+                    @if (row.CanDiscard)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#waitlist-confirm"
+                                data-confirm-action="@Url.Content("~" + WaitlistUrls.Discard(row.Id))"
+                                data-confirm-title="Descartar a @row.Name"
+                                data-confirm-message="Sale de la fila y, si tenía invitación, deja de servir. Puedes invitarla después."
+                                data-confirm-submit-text="Sí, descartar" data-confirm-submit-class="btn-danger" data-waitlist-discard>Descartar</button>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <partial name="_Pager" model="pager" />
+}
+
+<div class="modal fade" id="waitlist-new" tabindex="-1" aria-labelledby="waitlist-new-title" aria-hidden="true" data-reset-on-close>
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" method="post" action="@Url.Content("~" + WaitlistUrls.InviteNew)" data-disable-on-submit data-waitlist-new>
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="waitlist-new-title">Invitar</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-body-secondary">Le mandamos una invitación de un solo uso que vence en 7 días, aunque no se haya anotado en la lista.</p>
+                <div class="mb-3">
+                    <label class="form-label" for="New_Email">Correo</label>
+                    <input class="form-control" type="email" id="New_Email" name="New.Email" maxlength="@WaitlistEmail.MaxLength" autocomplete="off" autofocus
+                           data-val="true" data-val-required="Escribe el correo." data-val-email="El correo no es válido." data-val-trim />
+                    <span class="d-block text-danger small" data-valmsg-for="New.Email" data-valmsg-replace="true"></span>
+                </div>
+                <div>
+                    <label class="form-label" for="New_Name">Nombre</label>
+                    <input class="form-control" type="text" id="New_Name" name="New.Name" maxlength="@PersonName.MaxLength" autocomplete="off" autocapitalize="words"
+                           data-val="true" data-val-required="Escribe el nombre." data-val-regex="Escribe solo letras y espacios." data-val-regex-pattern="@PersonName.Pattern"
+                           data-val-trim data-letters-only />
+                    <span class="d-block text-danger small" data-valmsg-for="New.Name" data-valmsg-replace="true"></span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-envelope-paper me-1" aria-hidden="true"></i>Invitar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="waitlist-confirm" tabindex="-1" aria-labelledby="waitlist-confirm-title" aria-hidden="true" data-confirm-modal>
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" method="post" action="@Url.Content("~" + WaitlistUrls.Base)" data-disable-on-submit>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="volver" value="@back" />
+            <div class="modal-header">
+                <h2 class="modal-title fs-5 text-break" id="waitlist-confirm-title" data-confirm-title>Confirmar</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-0 text-break" data-confirm-message></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">No, regresar</button>
+                <button type="submit" class="btn btn-primary" data-confirm-submit>Confirmar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/letters-input.js" asp-append-version="true"></script>
+    <script src="~/js/admin-confirm.js" asp-append-version="true"></script>
+}
