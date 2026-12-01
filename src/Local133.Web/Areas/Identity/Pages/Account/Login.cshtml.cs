@@ -30,6 +30,9 @@ public class LoginModel(
     [TempData]
     public string ErrorMessage { get; set; }
 
+    /// <summary>La sesión anterior se cerró porque se abrió en otro dispositivo (8.1, <c>?sesion=otro-dispositivo</c>).</summary>
+    public bool SessionEnded { get; set; }
+
     public class InputModel
     {
         [Required(ErrorMessage = "Escribe tu correo.")]
@@ -46,8 +49,10 @@ public class LoginModel(
         public bool RememberMe { get; set; }
     }
 
-    public async Task OnGetAsync(string returnUrl = null)
+    public async Task OnGetAsync(string returnUrl = null, [FromQuery(Name = SingleSession.QueryKey)] string session = null)
     {
+        SessionEnded = session == SingleSession.QueryValue;
+
         if (!string.IsNullOrEmpty(ErrorMessage))
         {
             ModelState.AddModelError(string.Empty, ErrorMessage);

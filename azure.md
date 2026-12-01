@@ -378,3 +378,10 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 
 ### Ajuste 2026-12-01 — Horario del sondeo de cuentas bancarias
 - `sondeo-cuentas-bancarias` pasa de cada 30 min a las 9:00, 13:00 y 18:00 (`0 9,13,18 * * *`, `America/Mexico_City`). Sin cambios de recursos, App Settings, secretos ni webhooks; sin migración. El sitio actualiza el cron del job al arrancar (`AddOrUpdate`), no hay que tocar Hangfire a mano.
+
+### Fase 8.1 — Sesión única
+- **Migración** `SingleSession` (columna `AspNetUsers.CurrentSessionId`): se aplica sola al arrancar (`DatabaseMigrationSetup`). Sin recursos, App Settings, secretos, jobs ni webhooks nuevos.
+- **Al desplegar, todos vuelven a iniciar sesión una vez**: las cookies anteriores no traen el claim `local133:sid` y se rechazan. Avisarlo a los vendedores del piloto si ya hay.
+- **Varias instancias**: la validación de la sesión es por petición contra la base, así que funciona igual; el aviso en vivo `SessionEnded` (SignalR) solo llega si la sesión vieja está conectada a la misma instancia que atendió el login nuevo. Con más de una instancia, usar Azure SignalR Service (o un backplane) para el hub; sin él, la pantalla del QR se entera en su siguiente consulta (401).
+- **Data Protection**: igual que antes (ver «Sesión persistente con Google y Facebook»): si se pierden las llaves, todos salen; no cambia nada para la sesión única.
+- Una consulta extra por petición autenticada (`AspNetUsers` por llave primaria): sin impacto esperado en Azure SQL con el tráfico del piloto.

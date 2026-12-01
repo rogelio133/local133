@@ -2,8 +2,8 @@
 
 Diseño para que un negocio tenga **vendedores adicionales**: personas que cobran con su propio celular y su propia
 cuenta, dentro del negocio del dueño. Incluye la regla de **una sola sesión por usuario**, que aplica a todos.
-Todavía no se implementa; las subfases están en la Fase 8 de `PLAN_DESARROLLO.md`, y la bitácora de cada una irá en
-`log_plan/`.
+Las subfases están en la Fase 8 de `PLAN_DESARROLLO.md` (la 8.1 está hecha desde el 2026-12-01), y la bitácora de
+cada una va en `log_plan/`.
 
 ## 1. Idea general
 
@@ -145,10 +145,12 @@ correo y de recuperación de contraseña pendientes, y solo surte efecto cuando 
 
 ### SignalR
 
-- Al conectar al `SalesHub`, la conexión también entra al grupo `session-{sid}` y se revisa que el `sid` siga
-  vigente (si no, `Context.Abort()`).
-- Al iniciar sesión en otro dispositivo se manda `SessionEnded` al grupo de la sesión anterior; el JS del layout del
-  vendedor lleva al login con el aviso. El polling de respaldo (`GET /api/sales/{id}`) recibe 401 y hace lo mismo.
+- Al conectar al `SalesHub`, la conexión también entra al grupo `session-{sid}`. *(8.1: sin revisión extra en el
+  hub; la cookie ya se valida en cada petición del hub: negociación, conexión y cada long poll.)*
+- Al iniciar sesión en otro dispositivo se manda `SessionEnded` al grupo de la sesión anterior y la pantalla lleva al
+  login con el aviso. El polling de respaldo (`GET /api/sales/{id}`) recibe 401 con `X-Session-Ended` y hace lo mismo.
+  *(8.1: solo la pantalla del QR, `sale-qr.js`, tiene conexión viva; no se agregó una conexión al layout: las demás
+  pantallas caen al login con el aviso en su siguiente petición.)*
 
 ### Comportamiento esperado y riesgos
 

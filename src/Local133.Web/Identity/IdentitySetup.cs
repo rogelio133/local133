@@ -39,7 +39,11 @@ public static class IdentitySetup
             .AddEntityFrameworkStores<AppDbContext>()
             .AddDefaultTokenProviders()
             .AddErrorDescriber<SpanishIdentityErrorDescriber>()
-            .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>();
+            .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>()
+            .AddSignInManager<AppSignInManager>();
+
+        // Sesión única (8.1): al revalidar el security stamp, el principal nuevo conserva el id de la sesión.
+        services.Configure<SecurityStampValidatorOptions>(options => options.OnRefreshingPrincipal = SingleSession.KeepSessionId);
 
         // Tenant por petición: el vendedor de la sesión (claim local133:merchant_id) filtra sus entidades en EF Core.
         services.AddHttpContextAccessor();
@@ -59,6 +63,18 @@ public static class IdentitySetup
             options.Cookie.SameSite = SameSiteMode.Lax;
             options.ExpireTimeSpan = TimeSpan.FromDays(14);
             options.SlidingExpiration = true;
+
+            // Sesión única (8.1): en cada petición, primero se compara el id de la sesión y luego corre el
+            // SecurityStampValidator que pone AddIdentity.
+            var validateSecurityStamp = options.Events.OnValidatePrincipal;
+            options.Events.OnValidatePrincipal = async ctx =>
+            {
+                await SingleSession.ValidateAsync(ctx);
+                if (ctx.Principal is not null)
+                {
+                    await validateSecurityStamp(ctx);
+                }
+            };
 
             // /api no redirige a la página de login: responde 401/403.
             options.Events.OnRedirectToLogin = ctx => RedirectOrStatus(ctx, StatusCodes.Status401Unauthorized);
@@ -147,13 +163,24 @@ public static class IdentitySetup
     private static Task RedirectOrStatus(RedirectContext<CookieAuthenticationOptions> ctx, int statusCode)
     {
         // /api y /hubs (SignalR) responden con el código; el resto del sitio redirige al login.
+        // Si la sesión se abrió en otro dispositivo (8.1), el login muestra el aviso y el 401 lleva un header para el JS.
+        var endedElsewhere = statusCode == StatusCodes.Status401Unauthorized && SingleSession.EndedElsewhere(ctx.HttpContext);
         if (ctx.Request.Path.StartsWithSegments("/api") || ctx.Request.Path.StartsWithSegments("/hubs"))
         {
             ctx.Response.StatusCode = statusCode;
+            if (endedElsewhere)
+            {
+                ctx.Response.Headers[SingleSession.ResponseHeader] = "1";
+            }
         }
         else
         {
-            ctx.Response.Redirect(ctx.RedirectUri + "&prompt=select_account");
+            var redirect = ctx.RedirectUri + "&prompt=select_account";
+            if (endedElsewhere)
+            {
+                redirect = QueryHelpers.AddQueryString(redirect, SingleSession.QueryKey, SingleSession.QueryValue);
+            }
+            ctx.Response.Redirect(redirect);
         }
         return Task.CompletedTask;
     }

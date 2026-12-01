@@ -6,6 +6,14 @@
 <div class="row justify-content-center">
     <div class="col-sm-10 col-md-7 col-lg-5">
         <h1 class="h3 mb-3">@ViewData["Title"]</h1>
+        @if (Model.SessionEnded)
+        {
+            @* Sesión única (8.1): el mismo usuario inició sesión en otro dispositivo. *@
+            <div class="alert alert-info" role="status" id="session-ended">
+                <i class="bi bi-phone-fill me-1" aria-hidden="true"></i>
+                @Local133.Web.Identity.SingleSession.Message
+            </div>
+        }
         @if (TempData[Local133.Web.Identity.InvitationMessages.LoginNoticeKey] is string invitationNotice)
         {
             @* Entró con Google o Facebook sin cuenta y sin invitación (7.1). *@

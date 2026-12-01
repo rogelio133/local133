@@ -8,15 +8,22 @@ namespace Local133.Web.Hubs;
 
 /// <summary>
 /// Tiempo real del vendedor (<c>/hubs/ventas</c>): cada conexión entra al grupo de su vendedor (claim
-/// <see cref="AppClaimTypes.MerchantId"/>) y recibe <see cref="ISaleNotifier.PaymentReceivedEvent"/>. El cliente no
-/// invoca nada: solo escucha.
+/// <see cref="AppClaimTypes.MerchantId"/>) y recibe <see cref="ISaleNotifier.PaymentReceivedEvent"/>. También entra al
+/// grupo de su sesión (8.1, sesión única) para recibir <see cref="SessionEndedEvent"/> cuando el mismo usuario inicia
+/// sesión en otro dispositivo. La sesión ya se validó con la cookie en la petición del hub (negociación, conexión y
+/// cada long poll), así que aquí no se vuelve a consultar. El cliente no invoca nada: solo escucha.
 /// </summary>
 [Authorize(Roles = Roles.Merchant)]
 public sealed class SalesHub : Hub
 {
     public const string Path = "/hubs/ventas";
 
+    /// <summary>Evento a la sesión anterior cuando el usuario inicia sesión en otro dispositivo (sin datos).</summary>
+    public const string SessionEndedEvent = "SessionEnded";
+
     public static string GroupFor(int merchantId) => $"merchant-{merchantId.ToString(CultureInfo.InvariantCulture)}";
+
+    public static string SessionGroupFor(Guid sessionId) => $"session-{sessionId:N}";
 
     public override async Task OnConnectedAsync()
     {
@@ -29,6 +36,10 @@ public sealed class SalesHub : Hub
         }
 
         await Groups.AddToGroupAsync(Context.ConnectionId, GroupFor(merchantId));
+        if (Guid.TryParse(Context.User?.FindFirst(AppClaimTypes.SessionId)?.Value, out var sessionId))
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, SessionGroupFor(sessionId));
+        }
         await base.OnConnectedAsync();
     }
 }

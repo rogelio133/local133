@@ -285,7 +285,7 @@ Rate limiting en generación de cobros y de links de pago · pruebas de carga de
 ### Fase 8 — Vendedores adicionales y sesión única (≈3 semanas)
 El dueño invita hasta 3 vendedores adicionales (Pro y prueba; Básico 0; `SystemSettings.MaxAdditionalSellers`). Cada uno entra con su cuenta y su dispositivo (correo/contraseña o Google/Facebook), cobra por monto, celular y carrito, y solo ve sus ventas. El dinero sigue cayendo en la CLABE del negocio: Pey y el webhook no cambian. Además, ningún usuario puede tener sesión en dos dispositivos a la vez. Diseño: [vendedores_adicionales_2026_12_01.md](actualizaciones/vendedores_adicionales_2026_12_01.md) (las decisiones P1–P11 se confirman antes de la subfase que las usa).
 
-1. **Sesión única** (todos los usuarios): `ApplicationUser.CurrentSessionId`, claim `local133:sid` desde un `AppSignInManager`, validación en cada petición, aviso «Tu sesión se abrió en otro dispositivo» y `SessionEnded` por SignalR.
+1. **Sesión única** (todos los usuarios): `ApplicationUser.CurrentSessionId`, claim `local133:sid` desde un `AppSignInManager`, validación en cada petición, aviso «Tu sesión se abrió en otro dispositivo» y `SessionEnded` por SignalR. ✅ *(hecho 2026-12-01; `SessionEnded` solo en la pantalla del QR, las demás caen al login con el aviso en su siguiente petición; al publicar, todos vuelven a entrar una vez)* — [bitácora](log_plan/fase-8.1-sesion-unica.md)
 2. **Modelo y acceso**: `MerchantMember`, `Sale.SellerMemberId`/`SellerName`, rol `Seller`, claims y tenant, políticas `MerchantArea`/`MerchantOwner`, `CurrentMerchant` por claim, `PostLoginRedirect`.
 3. **Invitación y alta**: `MerchantInvitation` (7 días, un uso, ligada al correo), liga `/equipo/invitacion/{token}`, correo, `AccountRegistration.CreateSellerAsync`, `Register` y `ExternalLogin` (brinca el candado de `InviteOnly`).
 4. **Pantalla del dueño** «Vendedores adicionales» (`/app/vendedores`): invitar, reenviar, revocar, desactivar y reactivar; límite por plan; parámetro en el admin.
@@ -326,6 +326,7 @@ Pendientes abiertos de las subfases terminadas (el detalle sigue en cada bitáco
 - [1.4](log_plan/fase-1.4-merchant-y-terminos.md): la validación en cliente bloquea el registro con la casilla de términos sin marcar.
 - [1.5](log_plan/fase-1.5-inicio-y-admin.md): Inicio del vendedor (`/app`) a 375 px.
 - [2.2](log_plan/fase-2.2-cuenta-bancaria.md): formulario de cuenta bancaria (validación de CLABE en cliente) y «Verificar estatus», a 375, 768 y 1280 px con el MCP de Playwright.
+- [8.1](log_plan/fase-8.1-sesion-unica.md): pantalla del QR abierta cuando el mismo usuario entra en otro dispositivo ⇒ `SessionEnded` lleva al login con el aviso (requiere una venta, es decir, Pey).
 
 **Otros**:
 - [7.1](log_plan/fase-7.1-lista-de-espera.md): revisión en navegador de `/admin/lista-de-espera` (pestañas, modales, invitar a alguien nuevo) y del alta con la liga del correo (Register con el correo fijo y sesión iniciada) en 375, 768 y 1280 px: no se pudo entrar con el admin sembrado. El aviso de Login «necesitas una invitación» requiere Google/Facebook reales (ver 1.3). Job de Hangfire que borre a los 12 meses las entradas no invitadas o descartadas (lo promete el aviso de privacidad).

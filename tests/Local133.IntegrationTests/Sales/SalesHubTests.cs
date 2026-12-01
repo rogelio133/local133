@@ -37,6 +37,22 @@ public class SalesHubTests(Local133WebFactory factory) : SaleFlowTestBase(factor
     }
 
     [Fact]
+    public async Task Entrar_en_otro_dispositivo_manda_SessionEnded_a_la_sesion_anterior()
+    {
+        // 8.1, sesión única: la pantalla del QR abierta en el primer dispositivo se entera y lleva al login.
+        var (_, firstCookies) = await SignedInAsync(Email);
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var first = Build(firstCookies);
+        first.On(Local133.Web.Hubs.SalesHub.SessionEndedEvent, () => ended.TrySetResult());
+        await first.StartAsync();
+
+        var second = CreateClient();
+        Assert.Equal(HttpStatusCode.Redirect, (await LoginAsync(second, Email)).StatusCode);
+
+        await ended.Task.WaitAsync(Wait);
+    }
+
+    [Fact]
     public async Task Sin_sesion_no_se_puede_conectar_al_hub()
     {
         await using var connection = Build(new CookieContainer());
