@@ -39,7 +39,9 @@ public class SellersScreenTests(Local133WebFactory factory) : WebTestBase(factor
         Assert.Contains("Luis Gómez", html);
         Assert.Contains("Desactivado", html);
         Assert.Contains(SellerEmail, html);
-        Assert.Contains("data-sellers-invite", html);
+        Assert.Contains("data-sellers-invite-open", html); // botón «Invitar»
+        Assert.Contains("id=\"invite-seller\"", html); // su modal
+        Assert.Contains("data-sellers-invite ", html);
         Assert.DoesNotContain("data-pro-required", html);
     }
 
@@ -86,22 +88,22 @@ public class SellersScreenTests(Local133WebFactory factory) : WebTestBase(factor
     }
 
     [Fact]
-    public async Task Formulario_invalido_responde_400_con_los_errores()
+    public async Task Formulario_invalido_regresa_a_la_pantalla_con_un_aviso()
     {
         await CreateMerchantAsync(OwnerEmail);
         var owner = await OwnerClientAsync();
 
-        var response = await InviteAsync(owner, "Juan 3", "no-es-correo");
+        var response = await InviteAsync(owner, SellerDisplayName, "no-es-correo");
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
-        Assert.Contains("Escribe solo letras y espacios.", html);
-        Assert.Contains("El correo no es válido.", html);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(Url, Location(response));
+        Assert.Contains("El correo no es válido.", await ErrorToastPageAsync(owner));
         Assert.Empty(Factory.Emails.Sent);
+        Assert.Equal(0, await AuditCountAsync(AuditAction.SellerInvited));
     }
 
     [Fact]
-    public async Task Correo_con_cuenta_se_rechaza_en_el_formulario()
+    public async Task Correo_con_cuenta_se_rechaza_con_un_aviso()
     {
         await CreateMerchantAsync(OwnerEmail);
         await CreateMerchantAsync(SellerEmail);
@@ -109,8 +111,8 @@ public class SellersScreenTests(Local133WebFactory factory) : WebTestBase(factor
 
         var response = await InviteAsync(owner, SellerDisplayName, SellerEmail);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("ya tiene una cuenta en Local133", WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync()));
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains("ya tiene una cuenta en Local133", await ErrorToastPageAsync(owner));
     }
 
     [Fact]
@@ -131,8 +133,8 @@ public class SellersScreenTests(Local133WebFactory factory) : WebTestBase(factor
             ["Input.Email"] = SellerEmail,
             ["__RequestVerificationToken"] = await GetAntiforgeryTokenAsync(owner, Url),
         }));
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("máximo de 1", WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync()));
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains("máximo de 1", await ErrorToastPageAsync(owner));
     }
 
     [Fact]
@@ -391,6 +393,14 @@ public class SellersScreenTests(Local133WebFactory factory) : WebTestBase(factor
         var client = CreateClient();
         Assert.Equal(HttpStatusCode.Redirect, (await LoginAsync(client, OwnerEmail)).StatusCode);
         return client;
+    }
+
+    /// <summary>La pantalla después de un rechazo: trae el toast de error (parcial _Notifications).</summary>
+    private static async Task<string> ErrorToastPageAsync(HttpClient owner)
+    {
+        var html = await ExternalLoginTests.HtmlAsync(owner, Url);
+        Assert.Contains("data-notification=\"error\"", html);
+        return html;
     }
 
     private static Task<HttpResponseMessage> InviteAsync(HttpClient owner, string name, string email) =>

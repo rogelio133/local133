@@ -105,7 +105,8 @@ public sealed class SellersViewModel
     /// <summary>Aviso «Disponible con Pro» (Básico o vencido); nulo si el plan los incluye.</summary>
     public ProRequiredViewModel? ProRequired { get; init; }
 
-    public SellerInviteInput Input { get; set; } = new();
+    /// <summary>Modal «Invitar»: solo da nombres y validación a los campos (siempre vacíos).</summary>
+    public SellerInviteInput Input { get; } = new();
 
     public SellerRenameInput Rename { get; } = new();
 

@@ -79,6 +79,14 @@ reenviar, revocar, desactivar, reactivar y cambiar nombre. El admin ajusta el to
   - el toast de reenviar decía «invitamos»; ahora dice «reenviamos la invitación… la anterior ya no sirve».
 - **Al terminar**: se detuvo el sitio y se borraron con SQL las invitaciones, el vendedor adicional, la suscripción sembrada y el admin temporal. La dueña `duena84@prueba.mx` queda, como la de la 8.2. El parámetro quedó en 3.
 
+## Ajuste 2026-12-01 — «Invitar» en modal
+
+- El formulario «Invitar a alguien» pasó de tarjeta a modal (`#invite-seller`), como «Invitar» de la lista de espera del admin: botón «Invitar» junto al contador (`data-sellers-invite-open`, solo con `CanAdd`), nombre con `autofocus`, validación en cliente y `data-reset-on-close` (se limpia al cerrar).
+- `SellersController.Invite` ya no responde 400 con la vista: siempre PRG; el primer error (validación, correo con cuenta, tope, plan o baja) sale como toast de error. `SellersViewModel.Input` queda solo para los nombres y la validación de los campos.
+- **Pruebas**: `SellersScreenTests` actualizadas (botón y modal en la pantalla; formulario inválido, correo con cuenta y tope ⇒ 302 y toast de error). Las 42 de `SellersScreenTests`, `SellerInvitationTests` y `MoreTests` pasan.
+- **Playwright** (dueña nueva `duenamodal@prueba.mx`, confirmada con el correo de `App_Data/emails`): botón y modal a 375, 768 y 1280 px sin scroll horizontal y con «Más» activa; validación en cliente sin POST (nombre con número, correo inválido); al cerrar y volver a abrir, campos y errores limpios y foco en Nombre; invitar ⇒ toast, tarjeta de la liga y contador «1 de 3»; correo con cuenta ⇒ toast de error. Consola y log del sitio sin errores ni 404. Al terminar se borró con SQL la invitación de prueba; la dueña queda.
+- **Observación**: el toast de error (no se cierra solo) queda encima del botón «Invitar» a 768 px y más, hasta cerrarlo con la ×. Es el comportamiento general de los toasts; no se cambió.
+
 ## Pendientes
 
 - **Publicar con la 8.5**: hasta la 8.5 el vendedor adicional ve todas las ventas del negocio, aunque la pantalla ya dice «cada quien solo ve sus ventas».

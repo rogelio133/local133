@@ -15,6 +15,12 @@
             {
                 <span class="badge text-bg-light border fs-6 fw-normal" data-sellers-counter>@Model.CounterText</span>
             }
+            @if (Model.CanAdd)
+            {
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#invite-seller" data-sellers-invite-open>
+                    <i class="bi bi-person-plus me-1" aria-hidden="true"></i>Invitar
+                </button>
+            }
         </div>
         <p class="text-body-secondary mb-3">
             Cobran con su propio celular y su cuenta. El dinero cae en tu CLABE y cada quien solo ve sus ventas.
@@ -66,40 +72,6 @@
             </div>
         }
 
-        @if (Model.CanAdd)
-        {
-            <form method="post" action="@Url.Content("~" + SellerUrls.List)" class="card mb-3" data-sellers-invite data-disable-on-submit novalidate>
-                @* Con «action» explícito el tag helper no agrega el token: va a mano. *@
-                @Html.AntiForgeryToken()
-                <div class="card-body">
-                    <h2 class="h6 card-title">Invitar a alguien</h2>
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
-                    <div class="row g-3">
-                        <div class="col-sm-6">
-                            <label asp-for="Input.Name" class="form-label">Nombre</label>
-                            <input asp-for="Input.Name" type="text" autocomplete="off" autocapitalize="words" maxlength="@PersonName.MaxLength"
-                                   class="form-control" placeholder="Ej. Juan Pérez" aria-required="true" data-val-trim />
-                            <span asp-validation-for="Input.Name" class="d-block text-danger small mt-1"></span>
-                        </div>
-                        <div class="col-sm-6">
-                            <label asp-for="Input.Email" class="form-label">Correo</label>
-                            <input asp-for="Input.Email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email"
-                                   class="form-control" placeholder="nombre@ejemplo.com" aria-required="true" data-val-trim />
-                            <span asp-validation-for="Input.Email" class="d-block text-danger small mt-1"></span>
-                        </div>
-                    </div>
-                    <p class="form-text mb-3">Le llega un correo con una liga que vence en 7 días y solo sirve para ese correo.</p>
-                    <button type="submit" class="btn btn-primary" data-sellers-invite-submit>
-                        <i class="bi bi-send me-1" aria-hidden="true"></i> Invitar
-                    </button>
-                </div>
-            </form>
-        }
-        else if (!ViewData.ModelState.IsValid)
-        {
-            @* El servidor rechazó la invitación (p. ej. alguien más ocupó el último lugar) y el formulario ya no se muestra. *@
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert" data-sellers-invite-error></div>
-        }
         @if (!Model.CanAdd && Model.IsAtLimit)
         {
             <div class="alert alert-secondary" role="status" data-sellers-limit>
@@ -245,6 +217,45 @@
         </div>
     </div>
 </div>
+
+@* Invitar (como «Invitar» de la lista de espera del admin): valida en el cliente; lo que rechace el servidor sale como
+   toast. Al cerrarlo se limpia (data-reset-on-close, site.js). *@
+@if (Model.CanAdd)
+{
+    <div class="modal fade" id="invite-seller" tabindex="-1" aria-labelledby="invite-seller-title" aria-hidden="true" data-reset-on-close>
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" method="post" action="@Url.Content("~" + SellerUrls.List)" data-sellers-invite data-disable-on-submit novalidate>
+                @* Con «action» explícito el tag helper no agrega el token: va a mano. *@
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="invite-seller-title">Invitar a alguien</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-body-secondary">Le llega un correo con una liga que vence en 7 días y solo sirve para ese correo.</p>
+                    <div class="mb-3">
+                        <label asp-for="Input.Name" class="form-label">Nombre</label>
+                        <input asp-for="Input.Name" type="text" autocomplete="off" autocapitalize="words" maxlength="@PersonName.MaxLength"
+                               class="form-control" placeholder="Ej. Juan Pérez" aria-required="true" autofocus data-val-trim />
+                        <span asp-validation-for="Input.Name" class="d-block text-danger small mt-1"></span>
+                    </div>
+                    <div>
+                        <label asp-for="Input.Email" class="form-label">Correo</label>
+                        <input asp-for="Input.Email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email"
+                               class="form-control" placeholder="nombre@ejemplo.com" aria-required="true" data-val-trim />
+                        <span asp-validation-for="Input.Email" class="d-block text-danger small mt-1"></span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" data-sellers-invite-submit>
+                        <i class="bi bi-send me-1" aria-hidden="true"></i>Invitar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
 
 @* Un modal por acción; sellers.js pone el vendedor (o la invitación) al abrirlo. *@
 @if (Model.Members.Count > 0)

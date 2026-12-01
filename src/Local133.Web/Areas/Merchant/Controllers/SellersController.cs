@@ -42,31 +42,26 @@ public class SellersController(
 
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken) =>
-        View(await BuildAsync(null, cancellationToken));
+        View(await BuildAsync(cancellationToken));
 
+    /// <summary>
+    /// Modal «Invitar» (como «Invitar» de la lista de espera del admin): valida en el cliente; si el servidor lo rechaza
+    /// (datos inválidos, correo con cuenta, límite, plan o baja), el mensaje sale como aviso.
+    /// </summary>
     [HttpPost("")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Invite([Bind(Prefix = "Input")] SellerInviteInput input, CancellationToken cancellationToken)
     {
-        if (ModelState.IsValid)
+        if (!ModelState.IsValid)
         {
-            var merchant = await db.GetCurrentMerchantAsync(User, cancellationToken);
-            var result = await invitations.InviteAsync(
-                merchant.Id, input.Email!, input.Name!, PortalBaseUrl, Actor, cancellationToken);
-            switch (result)
-            {
-                case SellerActionResult.NotFound:
-                    return NotFound();
-                case SellerActionResult.Rejected { Link: null } rejected:
-                    ModelState.AddModelError(string.Empty, rejected.Message);
-                    break;
-                default:
-                    return AfterLink(result, PersonName.Normalize(input.Name!));
-            }
+            return After(new SellerActionResult.Rejected(
+                ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault()
+                    ?? "Revisa el nombre y el correo."));
         }
 
-        Response.StatusCode = StatusCodes.Status400BadRequest;
-        return View(nameof(Index), await BuildAsync(input, cancellationToken));
+        var merchant = await db.GetCurrentMerchantAsync(User, cancellationToken);
+        var result = await invitations.InviteAsync(merchant.Id, input.Email!, input.Name!, PortalBaseUrl, Actor, cancellationToken);
+        return AfterLink(result, PersonName.Normalize(input.Name!));
     }
 
     [HttpPost("invitaciones/{id:int}/reenviar")]
@@ -162,7 +157,7 @@ public class SellersController(
         return Redirect(Url.Content("~" + SellerUrls.List));
     }
 
-    private async Task<SellersViewModel> BuildAsync(SellerInviteInput? input, CancellationToken cancellationToken)
+    private async Task<SellersViewModel> BuildAsync(CancellationToken cancellationToken)
     {
         var merchant = await db.GetCurrentMerchantAsync(User, cancellationToken);
         var plan = await plans.GetForMerchantAsync(merchant.Id, cancellationToken);
@@ -211,7 +206,6 @@ public class SellersController(
             PlanAllows = planAllows,
             IsDisabled = merchant.Status == MerchantStatus.Disabled,
             ProRequired = planAllows ? null : ProRequiredFor(plan, memberRows.Count),
-            Input = input ?? new SellerInviteInput(),
             SharedLink = sharedUrl is not null && sharedName is not null
                 ? SellerSharedLink.Create(sharedName, businessLabel, sharedUrl)
                 : null,

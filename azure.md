@@ -379,6 +379,9 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 ### Ajuste 2026-12-01 — Horario del sondeo de cuentas bancarias
 - `sondeo-cuentas-bancarias` pasa de cada 30 min a las 9:00, 13:00 y 18:00 (`0 9,13,18 * * *`, `America/Mexico_City`). Sin cambios de recursos, App Settings, secretos ni webhooks; sin migración. El sitio actualiza el cron del job al arrancar (`AddOrUpdate`), no hay que tocar Hangfire a mano.
 
+### Ajuste 2026-12-01 — «Invitar» de vendedores adicionales en modal
+- Sin cambios para Azure: solo vista y controlador; sin migración, App Settings, secretos, jobs ni webhooks.
+
 ### Fase 8.1 — Sesión única
 - **Migración** `SingleSession` (columna `AspNetUsers.CurrentSessionId`): se aplica sola al arrancar (`DatabaseMigrationSetup`). Sin recursos, App Settings, secretos, jobs ni webhooks nuevos.
 - **Al desplegar, todos vuelven a iniciar sesión una vez**: las cookies anteriores no traen el claim `local133:sid` y se rechazan. Avisarlo a los vendedores del piloto si ya hay.
