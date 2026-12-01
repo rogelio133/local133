@@ -90,7 +90,7 @@ enum SubscriptionChargeStatus { Pending, Processing, Paid, Partial, Failed }
 |---|---|
 | Vendedor guarda cuenta bancaria | `POST /bank-account` → guardar `id` + `codiStatus` ⇒ `BankAccountInReview` |
 | Activación | Webhook `bank.account.updated` ⇒ `Active` + email al vendedor |
-| Detectar rechazo / respaldo | Job cada 30 min: `GET /bank-account/{id}` para cuentas `PENDING/PROCESSING` |
+| Detectar rechazo / respaldo | Job a las 9:00, 13:00 y 18:00 (CDMX): `GET /bank-account/{id}` para cuentas `PENDING/PROCESSING` |
 | Cobrar venta (carrito o monto) | `POST /codi/qr` `{amount, concept, expiration:600, numRef, generateImage:false, bankAccountId, metadata}` → la vista Razor dibuja `qrString` en el navegador con **QRCode.js** (Pey no genera la imagen: con ella responde más lento) |
 | QR fijo del puesto | `POST /codi/qr` `{amount:0, expiration:0, bankAccountId, metadata:{kind:"static"}}` (una vez por vendedor) |
 | Cobro por celular | `POST /codi/pn` `{amount, phoneNumber(10), concept, expiration≥360, bankAccountId, metadata}` → `transactionId` |
@@ -120,7 +120,7 @@ enum SubscriptionChargeStatus { Pending, Processing, Paid, Partial, Failed }
 6. **Admin – usuarios y auditoría**: roles admin, registro de quién cambió precios, planes o estatus.
 
 **Módulos para después (fuera del MVP)**
-Categorías e inventario · vendedores adicionales (en Pro como «Próximamente») · CFDI de la suscripción · PWA instalable con modo offline para catálogo. *(2026-11-18: la exportación a Excel entra en Pro (5.9). Se descartan los links de pago con tarjeta para las ventas del vendedor: el link de Pey no acepta `bankAccountId` y el dinero caería en la plataforma.)*
+Categorías e inventario · CFDI de la suscripción · PWA instalable con modo offline para catálogo. *(2026-12-01: los vendedores adicionales entran como [Fase 8](#fase-8--vendedores-adicionales-y-sesión-única-3-semanas).)* *(2026-11-18: la exportación a Excel entra en Pro (5.9). Se descartan los links de pago con tarjeta para las ventas del vendedor: el link de Pey no acepta `bankAccountId` y el dinero caería en la plataforma.)*
 
 ---
 
@@ -138,7 +138,7 @@ tests/
   Local133.UnitTests · Local133.IntegrationTests (WebApplicationFactory<Program> sobre Local133.Web + base de pruebas `Local133_Tests` en el SQL Server local, recreada con migraciones y limpiada entre pruebas con Respawn)
 ```
 
-- **Auth**: ASP.NET Core Identity con la **UI scaffoldeada** (Razor Pages en `Areas/Identity`, personalizada en español y adaptada al layout), cookie segura, roles `Merchant` / `Admin`, login externo Google y Facebook.
+- **Auth**: ASP.NET Core Identity con la **UI scaffoldeada** (Razor Pages en `Areas/Identity`, personalizada en español y adaptada al layout), cookie segura, roles `Merchant` / `Admin`, login externo Google y Facebook. *(Fase 8, 2026-12-01: rol `Seller` para los vendedores adicionales, dentro del tenant del dueño, y una sola sesión por usuario: la nueva cierra la anterior.)*
 - **Frontend**: MVC con vistas Razor; `_Layout` Bootstrap 5 móvil primero (barra inferior en el área del vendedor, sidebar/Offcanvas en admin). Bootstrap, cliente JS de SignalR y demás librerías cliente vía **LibMan** en `wwwroot/lib` (sin npm ni build de JS). Validación con jQuery Validation Unobtrusive en cliente + FluentValidation en servidor; antiforgery en todos los formularios. JS ligero solo donde hace falta (campo de monto, carrito, QR CoDi con QRCode.js y su cuenta regresiva).
 - **Identidad visual**: Bootstrap 5.3.8 compilado desde SCSS con variables propias (rosa mexicano `#E4007C`, azul lona, cempasúchil, verde nopal, tinta ciruela; Bungee en títulos, Atkinson Hyperlegible en texto; botones y campos más altos; sombras duras) con `AspNetCore.SassCompiler` (dart-sass empacado, sin Node). Fuente en `src/Local133.Web/Styles` (`_custom.scss` variables, `site.scss` import + estilos propios); el SCSS de Bootstrap llega por LibMan (`twbs/bootstrap@v5.3.8` en `Styles/vendor`, versionado, no se edita). `wwwroot/css/site.css` es generado (build/publish, y watcher en Debug) y está en `.gitignore`. Personalizar solo con variables Sass antes del import; texto tenue con `text-body-secondary` (`secondary` es el azul). *(Cambio 2026-11-12: antes `bootstrap.min.css` precompilado + `site.css` a mano. Verificado en Edge a 375/768/1280: inicio, registro, `/app`, cobrar, QR, venta pagada, cuenta bancaria, admin con offcanvas, modal de cancelar; consola sin errores, sin 404 ni scroll horizontal; el watcher recompila al guardar `_custom.scss`.)*
 - **Multi-tenant**: toda entidad de negocio lleva `MerchantId`; filtro global de EF Core + política de autorización.
@@ -151,7 +151,7 @@ tests/
 
 ### Modelo de datos (tablas principales)
 
-`Merchants` (perfil, estatus, `ReferralCode`, `PublicSlug`) · `BankAccounts` (titular, CLABE única, alias, entity, `PeyBankAccountId`, `CodiStatus`, `ErrorMessage`) · `Products` (nombre, descripción, precio, foto, `IsDeleted`) · `Sales` (folio, método, origen, monto, estatus, `PeyQrId`, `QrString`, `PeyTransactionId`, expiración, token público de recibo) · `SaleItems` (snapshot de nombre/precio/cantidad) · `Payments` (`PeyTransactionId` único, `SaleId`, monto, `PaidAt`, `TrackingKey`) · `StaticQrs` · `Subscriptions` · `SubscriptionPeriods` · `SubscriptionCharges` (un link de pago por cargo) · `SubscriptionPayments` · `Referrals` · `Notifications` · `SystemSettings` (precios, prueba, gracia, límites del gratuito, IVA, expiración del QR) · `WebhookEvents` · `AuditLogs` · tablas de Identity. *(Cambio 2026-11-18: sin comisión ni `Statements`. Campos en el [diseño](actualizaciones/suscripciones_2026_11_18.md#9-modelo-de-datos).)*
+`Merchants` (perfil, estatus, `ReferralCode`, `PublicSlug`) · `BankAccounts` (titular, CLABE única, alias, entity, `PeyBankAccountId`, `CodiStatus`, `ErrorMessage`) · `Products` (nombre, descripción, precio, foto, `IsDeleted`) · `Sales` (folio, método, origen, monto, estatus, `PeyQrId`, `QrString`, `PeyTransactionId`, expiración, token público de recibo) · `SaleItems` (snapshot de nombre/precio/cantidad) · `Payments` (`PeyTransactionId` único, `SaleId`, monto, `PaidAt`, `TrackingKey`) · `StaticQrs` · `Subscriptions` · `SubscriptionPeriods` · `SubscriptionCharges` (un link de pago por cargo) · `SubscriptionPayments` · `Referrals` · `Notifications` · `SystemSettings` (precios, prueba, gracia, límites del gratuito, IVA, expiración del QR) · `WebhookEvents` · `AuditLogs` · tablas de Identity · `MerchantMembers` y `MerchantInvitations` (Fase 8; `Sales` suma `SellerMemberId` y `SellerName`). *(Cambio 2026-11-18: sin comisión ni `Statements`. Campos en el [diseño](actualizaciones/suscripciones_2026_11_18.md#9-modelo-de-datos).)*
 
 ---
 
@@ -282,7 +282,17 @@ Rate limiting en generación de cobros y de links de pago · pruebas de carga de
 
 1. **Lista de espera y registro por invitación**: la portada y el portal llevan a `/lista-de-espera`; solo crea cuenta quien recibe una invitación del admin (`/admin/lista-de-espera`, liga de un solo uso de 7 días ligada al correo), también con Google/Facebook. `Registration:Mode` (portal, manda) y `Landing:SignUpMode` (portada, solo los botones). ✅ *(hecho 2026-11-29; aviso de privacidad `2026-11-29`; el job que borra las entradas de más de 12 meses queda pendiente)* — [bitácora](log_plan/fase-7.1-lista-de-espera.md) · [diseño](actualizaciones/lista_de_espera_2026_11_28.md)
 
-**Total estimado:** ≈14–15 semanas para una persona. *(2026-11-18: la Fase 5 pasó de ≈1.5 a ≈5–6 semanas con las suscripciones.)*
+### Fase 8 — Vendedores adicionales y sesión única (≈3 semanas)
+El dueño invita hasta 3 vendedores adicionales (Pro y prueba; Básico 0; `SystemSettings.MaxAdditionalSellers`). Cada uno entra con su cuenta y su dispositivo (correo/contraseña o Google/Facebook), cobra por monto, celular y carrito, y solo ve sus ventas. El dinero sigue cayendo en la CLABE del negocio: Pey y el webhook no cambian. Además, ningún usuario puede tener sesión en dos dispositivos a la vez. Diseño: [vendedores_adicionales_2026_12_01.md](actualizaciones/vendedores_adicionales_2026_12_01.md) (las decisiones P1–P11 se confirman antes de la subfase que las usa).
+
+1. **Sesión única** (todos los usuarios): `ApplicationUser.CurrentSessionId`, claim `local133:sid` desde un `AppSignInManager`, validación en cada petición, aviso «Tu sesión se abrió en otro dispositivo» y `SessionEnded` por SignalR.
+2. **Modelo y acceso**: `MerchantMember`, `Sale.SellerMemberId`/`SellerName`, rol `Seller`, claims y tenant, políticas `MerchantArea`/`MerchantOwner`, `CurrentMerchant` por claim, `PostLoginRedirect`.
+3. **Invitación y alta**: `MerchantInvitation` (7 días, un uso, ligada al correo), liga `/equipo/invitacion/{token}`, correo, `AccountRegistration.CreateSellerAsync`, `Register` y `ExternalLogin` (brinca el candado de `InviteOnly`).
+4. **Pantalla del dueño** «Vendedores adicionales» (`/app/vendedores`): invitar, reenviar, revocar, desactivar y reactivar; límite por plan; parámetro en el admin.
+5. **Ventas por vendedor**: atribución, historial, corte, detalle y `/api/sales/{id}` filtrados para el vendedor adicional; filtro y columna «Vendedor» para el dueño; Excel; grupos `merchant-{id}` y `member-{id}` del hub.
+6. **Experiencia y cierre**: barra y Más del vendedor adicional, aviso cuando el plan no lo incluye, detalle en el admin, auditoría, tabla de planes y portada sin «Próximamente», `docs/claude/`.
+
+**Total estimado:** ≈17–18 semanas para una persona. *(2026-12-01: +≈3 semanas por la Fase 8.)* *(2026-11-18: la Fase 5 pasó de ≈1.5 a ≈5–6 semanas con las suscripciones.)*
 
 ---
 
