@@ -55,6 +55,21 @@ public class SubscriptionOrderTests
         Assert.Equal(20, order.ProDays); // de fundador también es 1 a 1
     }
 
+    [Theory]
+    [InlineData(SubscriptionPlan.Basic)]
+    [InlineData(SubscriptionPlan.Pro)]
+    public void Antes_de_la_prueba_lo_pagado_empieza_al_terminar_la_prueba(SubscriptionPlan plan)
+    {
+        // Ajustes 2026-11-30: sin suscripción todavía (onboarding) ya puede pagar, con fundador y bienvenida como siempre.
+        var order = SubscriptionOrder.For(new Subscription { MerchantId = 1 }, plan, SubscriptionPackage.OneMonth, Settings, Now,
+            founderSlotAvailable: true, welcomeDiscount: true);
+
+        Assert.Equal(SubscriptionOrderTimeline.AfterTrial, order.Timeline);
+        Assert.True(order.IsFounderPrice);
+        Assert.True(order.WelcomeDiscount > 0);
+        Assert.Equal(0, order.BasicDays);
+    }
+
     [Fact]
     public void Basico_en_la_prueba_empieza_cuando_termina_la_prueba()
     {

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Local133.Application.Admin;
 using Local133.Application.Notifications;
+using Local133.Application.Subscriptions;
 using Local133.Domain.Audit;
 using Local133.Domain.Common;
 using Local133.Domain.Merchants;
@@ -141,7 +142,7 @@ internal sealed class AdminPlanActions(
 
             db.AuditLogs.Add(AuditLog.Create(
                 actor.UserId, actor.Email, AuditAction.ChargeCreditedManually, merchantId,
-                $"Abonó a mano el cargo #{chargeId.ToString(CultureInfo.InvariantCulture)} ({charge.Plan.Label()} · {charge.Package.Label()}, {Money(charge.Amount)}; estaba {statusBefore}): vigente hasta el {LastDay(credit.Result.ProUntil)}.",
+                $"Abonó a mano el cargo #{chargeId.ToString(CultureInfo.InvariantCulture)} ({charge.Plan.Label()} · {charge.Package.Label()}, {Money(charge.Amount)}; estaba {statusBefore}): {CreditedText(credit.Result)}.",
                 note,
                 Json(new
                 {
@@ -165,7 +166,7 @@ internal sealed class AdminPlanActions(
         await crediting.NotifyAsync(credit);
 
         return new AdminPlanResult.Done(
-            $"Listo: se abonó el cargo #{chargeId.ToString(CultureInfo.InvariantCulture)}. Vigente hasta el {LastDay(credit.Result.ProUntil)}.");
+            $"Listo: se abonó el cargo #{chargeId.ToString(CultureInfo.InvariantCulture)}. {char.ToUpperInvariant(CreditedText(credit.Result)[0])}{CreditedText(credit.Result)[1..]}.");
     }
 
     public async Task<AdminPlanResult> RevokeReferralRewardAsync(
@@ -376,6 +377,10 @@ internal sealed class AdminPlanActions(
 
     /// <summary>Último día (en México) de un fin excluido.</summary>
     private static string LastDay(DateTimeOffset end) => Date(end.AddTicks(-1));
+
+    /// <summary>«vigente hasta el 9/dic/2026» o, si todavía no empieza su prueba (ajustes 2026-11-30), que espera a la prueba.</summary>
+    private static string CreditedText(SubscriptionPaymentResult.Credited result) =>
+        result.ProUntil is { } until ? $"vigente hasta el {LastDay(until)}" : "empieza cuando termine su prueba, que arranca con su primer cobro";
 
     private sealed record MerchantNames(int Id, string? OwnerName, string? BusinessName, MerchantStatus Status);
 }

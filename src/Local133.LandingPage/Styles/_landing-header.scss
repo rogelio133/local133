@@ -1,9 +1,15 @@
 // Encabezado. Celular y tablet: logo + botón ☰ con panel debajo (landing.js). Desde lg: enlaces en la barra
-// (a 768 px los seis no caben en una línea).
+// (a 768 px los seis no caben en una línea). Siempre visible (sticky, ajustes 2026-11-30): las anclas se detienen
+// debajo de él con scroll-padding-top, que usa la altura de la barra que mide landing.js (--site-header-height).
+
+html {
+  scroll-padding-top: var(--site-header-height, 77px);
+}
 
 .site-header {
-  position: relative;
-  z-index: 10;
+  position: sticky;
+  top: 0;
+  z-index: 1030;
   background-color: $white;
   border-bottom: 1px solid $landing-border;
 }
@@ -66,6 +72,12 @@
 
 .site-nav-login {
   color: $landing-pink-text;
+}
+
+// Sección en pantalla (landing.js, initScrollSpy): la liga del menú cambia de color y lleva una barra debajo.
+.site-nav-link.is-current {
+  color: $landing-pink-text;
+  background: linear-gradient($landing-pink-text, $landing-pink-text) left bottom / 100% 3px no-repeat;
 }
 
 .menu-toggle {
@@ -160,12 +172,23 @@
   border-bottom: 0;
 }
 
+.mobile-menu-link.is-current {
+  color: $landing-pink-text;
+  background: linear-gradient($landing-pink-text, $landing-pink-text) left top / 4px 100% no-repeat;
+  padding-inline-start: 12px;
+}
+
 .mobile-menu-cta {
   margin-top: 6px;
 }
 
-// Sin JS: el botón no haría nada, así que el panel queda abierto.
+// Sin JS: el botón no haría nada, así que el panel queda abierto. Con el panel abierto el encabezado ocuparía media
+// pantalla del celular, así que deja de ser fijo.
 @media (scripting: none) {
+  .site-header {
+    position: relative;
+  }
+
   .menu-toggle {
     display: none;
   }

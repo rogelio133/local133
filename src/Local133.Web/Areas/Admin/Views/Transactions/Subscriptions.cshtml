@@ -12,10 +12,9 @@
 
 <form method="get" action="@Url.Content("~" + TransactionUrls.Subscriptions)" class="card mb-3" role="search" data-subscription-payment-search>
     <div class="card-body">
-        <label class="form-label small mb-1" for="subscription-q">Buscar</label>
         <div class="input-group mb-2">
             <input class="form-control" type="search" id="subscription-q" name="q" value="@filters.Query" maxlength="@SubscriptionPaymentFilters.QueryMaxLength"
-                   placeholder="Cliente, #cargo o id de Pey" autocomplete="off" />
+                   placeholder="Buscar por cliente, #cargo o id de Pey" aria-label="Buscar por cliente, #cargo o id de Pey" autocomplete="off" />
             <button class="btn btn-primary" type="submit" aria-label="Buscar"><i class="bi bi-search" aria-hidden="true"></i></button>
         </div>
 

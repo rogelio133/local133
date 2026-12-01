@@ -75,7 +75,7 @@ public class TrialTests(Local133WebFactory factory) : SaleFlowTestBase(factory)
         Assert.Contains("data-trial-first-charge", html);
         Assert.Contains("Tu prueba de 15 días de Pro empieza con tu primer cobro.", html);
         Assert.DoesNotContain("data-plan-tier", html);
-        Assert.Contains("empieza con tu primer cobro. Después podrás elegir tu plan.", await GetHtmlAsync(client, "/app/plan"));
+        Assert.Contains("empieza con tu primer cobro. Si quieres, ya puedes elegir tu plan", await GetHtmlAsync(client, "/app/plan"));
     }
 
     // --- Primer cobro -----------------------------------------------------------------------------------------------
@@ -318,9 +318,6 @@ public class TrialTests(Local133WebFactory factory) : SaleFlowTestBase(factory)
         Assert.Equal(SubscriptionPeriodKind.Trial, subscription.LastPeriodKind);
         return subscription;
     }
-
-    private Task<Subscription?> SubscriptionOfAsync(int merchantId) => WithDbAsync(db =>
-        db.Subscriptions.AsNoTracking().Include(s => s.Periods).SingleOrDefaultAsync(s => s.MerchantId == merchantId));
 
     private static string BankAccountUpdatedBody(string peyBankAccountId) => JsonSerializer.Serialize(new
     {

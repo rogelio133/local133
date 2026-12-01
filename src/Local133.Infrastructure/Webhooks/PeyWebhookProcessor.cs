@@ -267,7 +267,9 @@ internal sealed class PeyWebhookProcessor(
         return await subscriptionPayments.RecordAsync(update, cancellationToken) switch
         {
             SubscriptionPaymentResult.Credited credited => Outcome.Process(
-                $"Cargo {credited.ChargeId} abonado (periodo {credited.PeriodId})."),
+                credited.AwaitingTrial
+                    ? $"Cargo {credited.ChargeId} pagado; espera a que empiece la prueba."
+                    : $"Cargo {credited.ChargeId} abonado (periodo {credited.PeriodId})."),
             SubscriptionPaymentResult.AlreadyCredited already => Outcome.Process($"Cargo {already.ChargeId} ya abonado."),
             SubscriptionPaymentResult.StatusUpdated updated => Outcome.Process($"Cargo {updated.ChargeId}: {updated.Status}."),
             SubscriptionPaymentResult.Unmatched unmatched => Outcome.Fail(unmatched.Reason),

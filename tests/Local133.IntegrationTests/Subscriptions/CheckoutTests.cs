@@ -171,7 +171,7 @@ public class CheckoutTests(Local133WebFactory factory) : SubscriptionPaymentTest
     }
 
     [Fact]
-    public async Task Onboarding_y_dado_de_baja_ven_el_aviso_sin_el_boton()
+    public async Task Dado_de_baja_ve_el_aviso_sin_el_boton_y_el_onboarding_ya_puede_pagar()
     {
         var onboarding = await ActiveMerchantAsync(Email, PeyCodiStatus.Processing, MerchantStatus.BankAccountInReview);
         var disabled = await TrialMerchantAsync(OtherEmail);
@@ -181,9 +181,9 @@ public class CheckoutTests(Local133WebFactory factory) : SubscriptionPaymentTest
         var first = WebUtility.HtmlDecode(await GetHtmlAsync(onboarding, url));
         var second = WebUtility.HtmlDecode(await GetHtmlAsync(disabled, url));
 
-        Assert.Contains("data-checkout-not-allowed", first);
-        Assert.Contains("Tu prueba de Pro empieza con tu primer cobro", first);
-        Assert.DoesNotContain("data-checkout-form", first);
+        // Ajustes 2026-11-30: antes de su primer cobro ya puede pagar (OnboardingPaymentTests).
+        Assert.DoesNotContain("data-checkout-not-allowed", first);
+        Assert.Contains("data-checkout-form", first);
         Assert.Contains("data-checkout-not-allowed", second);
         Assert.Contains("dada de baja", second);
         Assert.DoesNotContain("data-checkout-form", second);

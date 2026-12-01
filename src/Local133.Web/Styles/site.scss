@@ -712,25 +712,37 @@ body {
   word-break: break-all;
 }
 
-// --- Categorías de productos (ajustes 2026-11-26, punto 14) --------
-// Chips del filtro (Productos y carrito): una fila con scroll horizontal propio, para que la página nunca lo tenga. El
-// margen negativo con relleno deja ver el anillo de foco del primero y el último.
-.category-chips {
+// --- Chips de filtros (ajustes 2026-11-30) -----------------------------------------------
+// Estatus de la lista de espera, estatus de Ventas y categorías de productos (Productos y carrito): una fila con
+// scroll horizontal propio, para que la página nunca lo tenga. El margen negativo con relleno deja ver el anillo de
+// foco del primero y el último. Mientras quedan chips a la derecha, filter-chips.js pone .has-more y el borde derecho
+// se difumina. Cada chip mide al menos 44 px de alto (área táctil).
+.filter-chips {
   display: flex;
+  flex-wrap: nowrap;
   gap: 0.5rem;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scrollbar-width: thin;
+  scrollbar-width: none;
   margin-inline: -0.25rem;
   padding: 0.25rem;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  &.has-more {
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  }
 }
 
-.category-chip {
+.filter-chip {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  min-height: 2.25rem;
-  padding: 0.25rem 0.9rem;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 1rem;
   border: 1px solid $primary;
   border-radius: 50rem;
   color: $primary;
@@ -741,6 +753,7 @@ body {
   text-decoration: none;
 
   &:hover {
+    color: $primary;
     background-color: $rosa-papel;
   }
 
@@ -752,6 +765,17 @@ body {
   &.is-active {
     color: $white;
     background-color: $primary;
+  }
+}
+
+// Contador discreto: el número sin círculo, más chico y tenue que el texto; en 0 todavía más.
+.filter-chip-count {
+  font-size: 0.8rem;
+  font-weight: 400;
+  opacity: 0.75;
+
+  &.is-zero {
+    opacity: 0.45;
   }
 }
 
@@ -1028,4 +1052,23 @@ a.checkout-step-link:focus-visible {
 // Debajo de la barra superior sticky (~3.9rem en los tres layouts), para no tapar el menú ni «Salir».
 .notifications-stack {
   top: 4rem;
+}
+
+// --- Lista de espera: «¡Listo!» (ajustes 2026-11-30) --------------------------------------
+// Palomita al doble del fs-1 de antes (2.5rem).
+.waitlist-done-icon {
+  font-size: 5rem;
+  line-height: 1;
+}
+
+// --- Clientes del admin: logo en el listado (ajustes 2026-11-30) --------------------------
+.customer-row-info,
+.customer-row-text {
+  min-width: 0;
+}
+
+.customer-logo {
+  flex-shrink: 0;
+  object-fit: cover;
+  background-color: var(--bs-body-bg);
 }

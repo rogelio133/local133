@@ -149,7 +149,10 @@ public class LandingPageTests
     {
         var html = await GetHomeAsync();
 
-        Assert.DoesNotContain("target=\"_blank\"", html);
+        // Solo los textos legales abren en otra pestaña (ajustes 2026-11-30).
+        var blank = Regex.Matches(html, "<a [^>]*href=\"(?<href>[^\"]*)\"[^>]*target=\"_blank\"")
+            .Select(match => match.Groups["href"].Value);
+        Assert.Equal(new[] { "/terminos", "/aviso-de-privacidad" }, blank);
     }
 
     [Fact]

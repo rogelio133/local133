@@ -370,3 +370,8 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 
 ### Ajustes 2026-11-30 — Modal «Invitar a alguien» y avisos tipo toast
 - Sin cambios para Azure: sin migración, App Settings, secretos, jobs ni webhooks. Los avisos viajan en la cookie de TempData que ya existía.
+
+### Ajustes 2026-11-30 — Buscadores, chips de filtros, logo en Clientes, portada y pago antes del primer cobro
+- Sin cambios de recursos, App Settings, secretos, jobs ni webhooks; sin migración.
+- **Términos `2026-11-30`** (`LegalDocuments.CurrentTermsVersion`, compartido): publicar la portada y el portal desde el mismo commit, la portada antes o junto con el portal (los pedidos nuevos guardan la versión nueva).
+- El logo del listado de Clientes se lee de `IFileStorage` (el mismo Blob Storage de «Mi información»); no requiere configuración nueva.

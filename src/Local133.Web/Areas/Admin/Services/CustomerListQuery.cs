@@ -37,6 +37,8 @@ public static class CustomerListQuery
         public SubscriptionPeriodKind? LastPeriodKind { get; init; }
 
         public PeyCodiStatus? CodiStatus { get; init; }
+
+        public string? LogoKey { get; init; }
     }
 
     public static async Task<CustomerListViewModel> BuildAsync(
@@ -112,7 +114,8 @@ public static class CustomerListQuery
                 var (name, business) = NamesOf(r.OwnerName, r.BusinessName, r.Email);
                 return new CustomerRow(
                     r.Id, name, business, r.Email ?? string.Empty, r.Status, plan, AdminLabels.PlanDate(plan, today),
-                    r.CodiStatus, SaleFormats.Date(MexicoTime.DateOf(r.CreatedAt), today));
+                    r.CodiStatus, SaleFormats.Date(MexicoTime.DateOf(r.CreatedAt), today),
+                    r.LogoKey is { } logo ? CustomerUrls.Logo(r.Id, logo) : null);
             }).ToList(),
             Page = pageInfo,
             Filters = filters,
@@ -156,6 +159,7 @@ public static class CustomerListQuery
             ProUntil = (DateTimeOffset?)s.ProUntil,
             LastPeriodKind = (SubscriptionPeriodKind?)s.LastPeriodKind,
             CodiStatus = (PeyCodiStatus?)b.CodiStatus,
+            LogoKey = m.LogoKey,
         };
 
     /// <summary>

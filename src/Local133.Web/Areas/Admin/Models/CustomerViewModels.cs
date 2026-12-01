@@ -16,6 +16,10 @@ public static class CustomerUrls
 
     public static string Detail(int id) => $"{List}/{id.ToString(CultureInfo.InvariantCulture)}";
 
+    /// <summary>Logo del vendedor (ajustes 2026-11-30); <c>v</c> cambia con cada imagen nueva (caché para siempre).</summary>
+    public static string Logo(int id, string key) =>
+        $"{Detail(id)}/logo?v={Local133.Application.Merchants.MerchantImageRules.Version(key)}";
+
     public static string Tab(int id, CustomerTab tab) => tab switch
     {
         CustomerTab.Account => $"{Detail(id)}/cuenta",
@@ -255,7 +259,7 @@ public sealed record CustomerFilters(
 /// <param name="BusinessName">Negocio, solo si no es ya <paramref name="Name"/>.</param>
 public sealed record CustomerRow(
     int Id, string Name, string? BusinessName, string Email, MerchantStatus Status, PlanStatus Plan, string? PlanDateText,
-    PeyCodiStatus? CodiStatus, string CreatedAtText);
+    PeyCodiStatus? CodiStatus, string CreatedAtText, string? LogoUrl = null);
 
 /// <summary>Listado de clientes (/admin/clientes).</summary>
 public sealed class CustomerListViewModel

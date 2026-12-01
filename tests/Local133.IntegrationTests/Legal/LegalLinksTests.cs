@@ -32,8 +32,9 @@ public class LegalLinksTests(Local133WebFactory factory) : WebTestBase(factory)
     {
         var html = await HtmlAsync(CreateClient(), "/Identity/Account/Login");
 
-        Assert.Contains($"href=\"{Site.TermsUrl}\">Términos y condiciones</a>", html);
-        Assert.Contains($"href=\"{Site.PrivacyNoticeUrl}\">Aviso de privacidad</a>", html);
+        // Ajustes 2026-11-30: los textos legales abren en otra pestaña.
+        Assert.Contains($"href=\"{Site.TermsUrl}\" target=\"_blank\" rel=\"noopener\">Términos y condiciones</a>", html);
+        Assert.Contains($"href=\"{Site.PrivacyNoticeUrl}\" target=\"_blank\" rel=\"noopener\">Aviso de privacidad</a>", html);
         Assert.DoesNotContain("href=\"/terminos\"", html);
         Assert.DoesNotContain("href=\"/aviso-de-privacidad\"", html);
     }

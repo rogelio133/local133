@@ -99,7 +99,9 @@ public sealed record CheckoutOrderResult(
     public bool CanPay => Order is not null;
 }
 
-/// <param name="CanPay">Ya tiene suscripción (la prueba empezó) y no está dado de baja.</param>
+/// <param name="CanPay">
+/// No está dado de baja ni tiene ya un pago esperando a su prueba (antes del primer cobro solo se paga una vez).
+/// </param>
 /// <param name="Offers">Paquetes de los planes que puede comprar hoy (los de un plan fuera de la ventana no salen).</param>
 /// <param name="FounderSlotsLeft">Lugares de fundador que quedan (0 si ya no hay o si ya es fundador).</param>
 /// <param name="WelcomeDiscount">
@@ -173,8 +175,15 @@ public abstract record SubscriptionPaymentResult
     {
     }
 
-    /// <summary>Se abonó el periodo.</summary>
-    public sealed record Credited(int ChargeId, int PeriodId, DateTimeOffset ProUntil, int? FounderNumber) : SubscriptionPaymentResult;
+    /// <summary>
+    /// Se abonó el periodo. Si el vendedor todavía no empieza su prueba (pagó antes de su primer cobro, ajustes
+    /// 2026-11-30) el cargo queda pagado sin periodo (<see cref="AwaitingTrial"/>): <c>TrialStarter</c> lo encadena al
+    /// terminar la prueba.
+    /// </summary>
+    public sealed record Credited(int ChargeId, int? PeriodId, DateTimeOffset? ProUntil, int? FounderNumber) : SubscriptionPaymentResult
+    {
+        public bool AwaitingTrial => PeriodId is null;
+    }
 
     /// <summary>El cargo ya estaba pagado (webhook repetido, conciliación).</summary>
     public sealed record AlreadyCredited(int ChargeId) : SubscriptionPaymentResult;
@@ -215,9 +224,9 @@ public interface ISubscriptionPaymentNotifier
     Task PaymentCreditedAsync(SubscriptionPaymentCredited payment, CancellationToken cancellationToken = default);
 }
 
-/// <param name="PeriodStartsAt">Inicio del periodo pagado.</param>
-/// <param name="PeriodEndsAt">Fin (excluido) del periodo pagado.</param>
-/// <param name="ProUntil">Fin (excluido) de toda su cadena, de cualquier plan.</param>
+/// <param name="PeriodStartsAt">Inicio del periodo pagado; <c>null</c> si espera a la prueba (<see cref="AwaitingTrial"/>).</param>
+/// <param name="PeriodEndsAt">Fin (excluido) del periodo pagado; <c>null</c> si espera a la prueba.</param>
+/// <param name="ProUntil">Fin (excluido) de toda su cadena, de cualquier plan; <c>null</c> si espera a la prueba.</param>
 /// <param name="StartsLater">El periodo empieza después del pago: se encadenó a lo que ya tenía.</param>
 /// <param name="Conversion">Los días de Básico que se volvieron Pro al subir de plan; <c>null</c> si no hubo.</param>
 public sealed record SubscriptionPaymentCredited(
@@ -226,9 +235,16 @@ public sealed record SubscriptionPaymentCredited(
     SubscriptionPlan Plan,
     SubscriptionPackage Package,
     decimal Amount,
-    DateTimeOffset PeriodStartsAt,
-    DateTimeOffset PeriodEndsAt,
-    DateTimeOffset ProUntil,
+    DateTimeOffset? PeriodStartsAt,
+    DateTimeOffset? PeriodEndsAt,
+    DateTimeOffset? ProUntil,
     bool StartsLater,
     BasicToProConversion? Conversion,
-    int? FounderNumber);
+    int? FounderNumber)
+{
+    /// <summary>
+    /// Pagó antes de su primer cobro (ajustes 2026-11-30): lo pagado empieza al terminar la prueba, que arranca con ese
+    /// cobro, así que todavía no tiene fechas.
+    /// </summary>
+    public bool AwaitingTrial => PeriodStartsAt is null;
+}

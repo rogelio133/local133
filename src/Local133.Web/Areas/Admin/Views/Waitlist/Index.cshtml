@@ -12,34 +12,35 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h1 class="h4 mb-0">Lista de espera</h1>
     <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#waitlist-new" data-waitlist-new-open>
-        <i class="bi bi-person-plus me-1" aria-hidden="true"></i>Invitar a alguien
+        <i class="bi bi-person-plus me-1" aria-hidden="true"></i>Invitar
     </button>
 </div>
 
-<nav class="nav nav-pills flex-wrap gap-1 mb-3" aria-label="Estatus">
+@* Chips de estatus (.filter-chips, ajustes 2026-11-30): «Todas» primero; sin estatus en la URL sigue mostrando las
+   pendientes. El contador es discreto y en 0 se atenúa. *@
+<nav class="filter-chips mb-3" aria-label="Estatus" data-filter-chips>
+    <a class="filter-chip @(filters.Status is null ? "is-active" : null)" aria-current="@(filters.Status is null ? "page" : null)"
+       href="@Url.Content("~" + WaitlistUrls.List(filters.Query, null))" data-waitlist-tab="@WaitlistStatusFilters.AllSlug">Todas</a>
     @foreach (var status in WaitlistStatusFilters.All)
     {
         var active = filters.Status == status;
         var count = Model.Counts.TryGetValue(status, out var c) ? c : 0;
-        <a class="nav-link py-1 px-2 small @(active ? "active" : null)" aria-current="@(active ? "page" : null)"
+        <a class="filter-chip @(active ? "is-active" : null)" aria-current="@(active ? "page" : null)"
            href="@Url.Content("~" + WaitlistUrls.List(filters.Query, status))" data-waitlist-tab="@WaitlistStatusFilters.Slug(status)">
-            @WaitlistStatusFilters.Label(status) <span class="badge rounded-pill @(active ? "text-bg-light" : "text-bg-secondary")">@count.ToString("N0")</span>
+            @WaitlistStatusFilters.Label(status) <span class="filter-chip-count @(count == 0 ? "is-zero" : null)">@count.ToString("N0")</span>
         </a>
     }
-    <a class="nav-link py-1 px-2 small @(filters.Status is null ? "active" : null)" aria-current="@(filters.Status is null ? "page" : null)"
-       href="@Url.Content("~" + WaitlistUrls.List(filters.Query, null))" data-waitlist-tab="@WaitlistStatusFilters.AllSlug">Todas</a>
 </nav>
 
 <form method="get" action="@Url.Content("~" + WaitlistUrls.Base)" class="card mb-3" role="search">
     <div class="card-body">
-        <label class="form-label small mb-1" for="waitlist-q">Buscar por correo o nombre</label>
         @if (filters.Status != WaitlistStatus.Pending)
         {
             <input type="hidden" name="@WaitlistStatusFilters.QueryKey" value="@WaitlistStatusFilters.Slug(filters.Status)" />
         }
         <div class="input-group">
             <input class="form-control" type="search" id="waitlist-q" name="q" value="@filters.Query" maxlength="@WaitlistFilters.QueryMaxLength"
-                   placeholder="ana@correo.com o Ana" autocomplete="off" />
+                   placeholder="Buscar por correo o nombre" aria-label="Buscar por correo o nombre" autocomplete="off" />
             <button class="btn btn-primary" type="submit" aria-label="Buscar"><i class="bi bi-search" aria-hidden="true"></i></button>
         </div>
     </div>

@@ -85,14 +85,22 @@ public class PlanController(
                     .Select(p => (SubscriptionPlan?)p.Plan).FirstOrDefault() ?? SubscriptionPlan.Pro,
             })
             .SingleOrDefaultAsync(cancellationToken);
-        var canPay = subscription is not null && merchant.Status != MerchantStatus.Disabled;
-
-        // Ventana de compra (2026-11-28): la misma regla que aplica el checkout en el servidor.
-        var availability = canPay ? (await checkout.GetOffersAsync(merchant.Id, cancellationToken: cancellationToken)).Availability : null;
+        // Puede pagar si no está dado de baja, también antes de su primer cobro (ajustes 2026-11-30), salvo que ya haya
+        // pagado y lo pagado espere a su prueba. Ventana de compra (2026-11-28): la misma regla que aplica el checkout.
+        var offers = merchant.Status != MerchantStatus.Disabled
+            ? await checkout.GetOffersAsync(merchant.Id, cancellationToken: cancellationToken)
+            : null;
+        var canPay = offers?.CanPay == true;
+        var availability = canPay ? offers!.Availability : null;
+        var awaitingTrial = subscription is null
+            ? orders.FirstOrDefault(c => c.Status == SubscriptionChargeStatus.Paid) is { } paid
+                ? MyPlanViewModel.AwaitingTrialTextFor(paid.Plan, paid.Package, plan.TrialDays)
+                : null
+            : null;
 
         // Aviso de que toca renovar (5.7), con el nombre del plan que vence. Sin botón ni link: abajo va «Renovar plan».
         var actionPlan = MyPlanViewModel.ActionPlanFor(plan);
-        var renewal = canPay
+        var renewal = canPay && subscription is not null
             ? RenewalNoticeViewModel.From(
                 SubscriptionReminders.RenewalNoticeFor(
                     plan.Status, subscription!.LastPeriodKind, subscription.EndingPlan, subscription.LastPackage, now),
@@ -113,7 +121,8 @@ public class PlanController(
             orders.Select(c => OrderRow.From(c, today)).ToList(),
             renewal,
             opensOn is { } d ? PurchaseWindowMessages.RenewOpensOn(d, today) : null,
-            opensOn is not null && availability!.CanUpgradeToPro));
+            opensOn is not null && availability!.CanUpgradeToPro,
+            awaitingTrial));
     }
 
     /// <summary>Paso 1: Básico y Pro, cada uno con 1 mes y Anual (secciones <c>#basico</c> y <c>#pro</c>).</summary>
@@ -134,7 +143,8 @@ public class PlanController(
             p == currentPlan,
             p == SubscriptionPlan.Pro,
             offers.Offers.Where(o => o.Plan == p)
-                .Select(o => PlanOfferViewModel.From(o, today, plan.LastPlan, plan.LastPackage))
+                .Select(o => PlanOfferViewModel.From(o, today, plan.LastPlan, plan.LastPackage,
+                    afterTrial: plan.Status.Tier == PlanTier.Onboarding))
                 .ToList(),
             offers.Allows(p) ? CheckoutPlanSectionViewModel.NoteFor(plan.Status, p) : null,
             // Fuera de la ventana de compra (2026-11-28): la sección se queda como información, sin tarjetas.
@@ -325,13 +335,22 @@ public class PlanController(
             CheckoutSummaryViewModel.For(order, plan, package, clock.GetUtcNow(), site.Value.TermsUrl, httpsWarning) with { Input = input });
     }
 
-    /// <summary>El periodo que pagó el pedido (el <c>Paid</c> con su cargo; una conversión conserva el cargo, pero no lo es).</summary>
+    /// <summary>
+    /// El periodo que pagó el pedido (el <c>Paid</c> con su cargo; una conversión conserva el cargo, pero no lo es). Un
+    /// cargo pagado sin ningún periodo lo pagó antes de su primer cobro y espera a la prueba (ajustes 2026-11-30).
+    /// </summary>
     private async Task<string?> PeriodTextAsync(int chargeId, CancellationToken cancellationToken)
     {
-        var period = await db.SubscriptionPeriods.AsNoTracking()
-            .Where(p => p.SubscriptionChargeId == chargeId && p.Kind == SubscriptionPeriodKind.Paid)
-            .Select(p => new { p.StartsAt, p.EndsAt })
-            .FirstOrDefaultAsync(cancellationToken);
+        var periods = await db.SubscriptionPeriods.AsNoTracking()
+            .Where(p => p.SubscriptionChargeId == chargeId)
+            .Select(p => new { p.Kind, p.StartsAt, p.EndsAt })
+            .ToListAsync(cancellationToken);
+        if (periods.Count == 0)
+        {
+            return SubscriptionPaymentViewModel.AwaitingTrialPeriodText;
+        }
+
+        var period = periods.FirstOrDefault(p => p.Kind == SubscriptionPeriodKind.Paid);
         return period is null ? null : SubscriptionPaymentViewModel.PeriodTextFor(period.StartsAt, period.EndsAt);
     }
 

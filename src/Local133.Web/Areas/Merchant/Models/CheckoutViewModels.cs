@@ -93,7 +93,7 @@ public sealed class CheckoutInput
 /// Una sección del paso 1 (<c>id="basico"</c> o <c>id="pro"</c>, a la que llegan los botones de «Mi plan»): el plan
 /// con sus puntos fuertes y sus dos tarjetas, 1 mes y Anual.
 /// </summary>
-/// <param name="Offers">Vacío si todavía no puede pagar (onboarding o dado de baja).</param>
+/// <param name="Offers">Vacío si no puede pagar (dado de baja, o ya pagó y lo pagado espera a su prueba).</param>
 /// <param name="Note">Desde cuándo cuenta lo que pague (<see cref="NoteFor"/>).</param>
 /// <param name="WindowClosedText">
 /// Fuera de la ventana de compra (2026-11-28): «Podrás adquirir Básico a partir del 12 de diciembre.», sin tarjetas.
@@ -126,6 +126,7 @@ public sealed record CheckoutPlanSectionViewModel(
 
         return status.Tier switch
         {
+            PlanTier.Onboarding => "Tu prueba de Pro sigue empezando con tu primer cobro: lo que pagues empieza cuando termine.",
             PlanTier.Trial => "Tu prueba no se acorta: lo que pagues empieza cuando termine.",
             PlanTier.Pro or PlanTier.Basic => "Lo que pagues empieza cuando termine tu plan actual: no pierdes ningún día.",
             PlanTier.Grace => "Lo que pagues cuenta desde que venció tu plan.",
@@ -220,7 +221,8 @@ public sealed record CheckoutSummaryViewModel(
             plan,
             package,
             null,
-            SubscriptionPaymentViewModel.PeriodTextFor(order.Offer.Starts, order.Offer.Until),
+            // Antes de la prueba (ajustes 2026-11-30) todavía no hay fechas: solo la línea de tiempo.
+            order.Timeline == SubscriptionOrderTimeline.AfterTrial ? null : SubscriptionPaymentViewModel.PeriodTextFor(order.Offer.Starts, order.Offer.Until),
             TimelineTextFor(order, MexicoTime.Today(now)),
             RowsFor(order),
             SaleQrViewModel.FormatAmount(order.Total),
@@ -271,6 +273,8 @@ public sealed record CheckoutSummaryViewModel(
                 $"Se suma a tu {plan}: empieza el {SaleFormats.Date(order.Offer.FirstDay, today)}, cuando termina lo que ya tienes.",
             SubscriptionOrderTimeline.AfterCurrent =>
                 $"Tu {plan} empieza el {SaleFormats.Date(order.Offer.FirstDay, today)}, cuando termina tu {order.PrecedingPlan?.Label() ?? "plan actual"}.",
+            SubscriptionOrderTimeline.AfterTrial =>
+                $"Tu {plan} empieza cuando termine tu prueba de Pro, que arranca con tu primer cobro: no pierdes ningún día.",
             SubscriptionOrderTimeline.FromGrace =>
                 $"Cuenta desde el {SaleFormats.Date(order.Offer.FirstDay, today)}, cuando venció tu plan.",
             _ => "Empieza hoy, en cuanto se confirme tu pago.",

@@ -14,11 +14,17 @@ internal sealed record SubscriptionCredit(
     SubscriptionPaymentCredited Payment,
     ReferralQualification? Referral);
 
+/// <summary>Lo que hizo <see cref="SubscriptionCrediting.ApplyAsync"/> con un cargo pagado.</summary>
+internal sealed record AppliedCharge(SubscriptionPeriod Period, BasicToProConversion? Conversion, int? FounderNumber);
+
 /// <summary>
 /// Abono de un cargo de la suscripción, compartido por el webhook y la conciliación
 /// (<see cref="SubscriptionPaymentRecorder"/>) y por el abono manual del admin (6.2): marca el cargo pagado, asigna el
 /// lugar de fundador si quedan, convierte a Pro el Básico que tenga por delante si el pedido es de Pro (5.15), encadena
 /// el periodo del plan del cargo desde el momento del pago, congela el anual y califica al referido.
+/// Si el vendedor todavía no tiene suscripción (pagó antes de su primer cobro, ajustes 2026-11-30), el cargo queda
+/// pagado sin periodo ni fundador: <see cref="TrialStarter"/> lo aplica con <see cref="ApplyAsync"/> al empezar la
+/// prueba, encadenado después de ella.
 /// No guarda ni hace commit: quien llama abre la transacción y toma el candado (<see cref="LockAsync"/>) antes de leer
 /// el cargo. Después del commit, <see cref="NotifyAsync"/> manda el correo y el aviso del referido.
 /// </summary>
@@ -28,7 +34,10 @@ internal sealed class SubscriptionCrediting(
     ReferralRewardNotifier referralNotifier,
     ILogger<SubscriptionCrediting> logger)
 {
-    /// <summary>Candado de la suscripción del vendedor: serializa sus abonos (y su encadenamiento).</summary>
+    /// <summary>
+    /// Candado de la suscripción del vendedor: serializa sus abonos (y su encadenamiento). Con <c>HOLDLOCK</c> bloquea
+    /// también el rango de la llave cuando todavía no hay fila, así que compite bien con <see cref="TrialStarter"/>.
+    /// </summary>
     public Task LockAsync(int merchantId, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT 1 FROM [Subscriptions] WITH (UPDLOCK, HOLDLOCK) WHERE [MerchantId] = {merchantId}",
@@ -41,14 +50,59 @@ internal sealed class SubscriptionCrediting(
     {
         var subscription = await db.Subscriptions.IgnoreQueryFilters()
             .Include(s => s.Periods)
-            .SingleOrDefaultAsync(s => s.MerchantId == charge.MerchantId, cancellationToken)
-            ?? throw new InvalidOperationException($"El vendedor {charge.MerchantId} tiene el cargo {charge.Id} pero no tiene suscripción.");
+            .SingleOrDefaultAsync(s => s.MerchantId == charge.MerchantId, cancellationToken);
         var settings = await db.SystemSettings.AsNoTracking().SingleAsync(s => s.Id == SystemSettings.SingletonId, cancellationToken);
 
         // El periodo se encadena desde el momento del pago (no desde que nos enteramos), sin pasar de ahora.
         var paidAt = charge.Payments.Max(p => (DateTimeOffset?)p.PaidAt) is { } last && last < now ? last : now;
         charge.MarkPaid(paidAt, manual ? now : null);
 
+        if (subscription is null)
+        {
+            // Antes del primer cobro (ajustes 2026-11-30): sin periodo todavía. El referido sí califica ya (es su primer
+            // pago abonado), así el descuento de bienvenida no se vuelve a ofrecer.
+            var early = await ReferralRewarder.QualifyAsync(db, charge.MerchantId, now, settings, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+            logger.LogInformation("Cargo {ChargeId} del vendedor {MerchantId} pagado{Manual} antes de su primer cobro: {Plan} {Package} espera a que termine la prueba",
+                charge.Id, charge.MerchantId, manual ? " a mano" : string.Empty, charge.Plan, charge.Package);
+            LogReferral(early);
+            return new SubscriptionCredit(
+                new SubscriptionPaymentResult.Credited(charge.Id, null, null, null),
+                new SubscriptionPaymentCredited(charge.MerchantId, charge.Id, charge.Plan, charge.Package, charge.Amount,
+                    null, null, null, StartsLater: true, null, null),
+                early);
+        }
+
+        var applied = await ApplyAsync(subscription, charge, paidAt, settings, cancellationToken);
+
+        // Primer pago de un referido (5.8): califica y quien lo invitó gana sus días (o quedan pendientes, o se omiten).
+        var referral = await ReferralRewarder.QualifyAsync(db, charge.MerchantId, now, settings, cancellationToken);
+
+        await db.SaveChangesAsync(cancellationToken); // para tener el id del periodo
+
+        var period = applied.Period;
+        logger.LogInformation("Cargo {ChargeId} del vendedor {MerchantId} abonado{Manual}: {Plan} {Package} de {StartsAt:o} a {EndsAt:o}{Founder}",
+            charge.Id, charge.MerchantId, manual ? " a mano" : string.Empty, charge.Plan, charge.Package, period.StartsAt, period.EndsAt,
+            applied.FounderNumber is { } n ? $", fundador {n.ToString(CultureInfo.InvariantCulture)}" : string.Empty);
+        LogReferral(referral);
+
+        return new SubscriptionCredit(
+            new SubscriptionPaymentResult.Credited(charge.Id, period.Id, subscription.ProUntil, applied.FounderNumber),
+            new SubscriptionPaymentCredited(charge.MerchantId, charge.Id, charge.Plan, charge.Package, charge.Amount,
+                period.StartsAt, period.EndsAt, subscription.ProUntil, StartsLater: period.StartsAt > paidAt, applied.Conversion,
+                applied.FounderNumber),
+            referral);
+    }
+
+    /// <summary>
+    /// Aplica a la suscripción un cargo ya pagado: el lugar de fundador si se cotizó así y quedan, Básico → Pro si el
+    /// cargo es de Pro, el periodo encadenado según <see cref="PlanStatus.NextPeriodStart"/> en <paramref name="at"/> y el
+    /// anual congelado. No guarda. Lo usan el abono y <see cref="TrialStarter"/> (los pagos que esperaban la prueba).
+    /// </summary>
+    public async Task<AppliedCharge> ApplyAsync(
+        Subscription subscription, SubscriptionCharge charge, DateTimeOffset at, SystemSettings settings,
+        CancellationToken cancellationToken)
+    {
         int? founderNumber = null;
         if (charge.IsFounderPrice && !subscription.IsFounder)
         {
@@ -70,41 +124,23 @@ internal sealed class SubscriptionCrediting(
         BasicToProConversion? conversion = null;
         if (charge.Plan == SubscriptionPlan.Pro)
         {
-            var converted = subscription.ConvertBasicToPro(paidAt);
+            var converted = subscription.ConvertBasicToPro(at);
             conversion = converted.BasicTime > TimeSpan.Zero ? converted : null;
         }
 
-        var period = subscription.AddPaidPeriod(charge.Plan, charge.Package, paidAt, settings.GraceDays, charge.Id);
+        var period = subscription.AddPaidPeriod(charge.Plan, charge.Package, at, settings.GraceDays, charge.Id);
         if (charge.Package == SubscriptionPackage.Annual)
         {
             subscription.LockAnnualPrice(charge.Plan, charge.ListPrice);
         }
 
-        // Primer pago de un referido (5.8): califica y quien lo invitó gana sus días (o quedan pendientes, o se omiten).
-        var referral = await ReferralRewarder.QualifyAsync(db, charge.MerchantId, now, settings, cancellationToken);
-
-        await db.SaveChangesAsync(cancellationToken); // para tener el id del periodo
-
-        logger.LogInformation("Cargo {ChargeId} del vendedor {MerchantId} abonado{Manual}: {Plan} {Package} de {StartsAt:o} a {EndsAt:o}{Founder}",
-            charge.Id, charge.MerchantId, manual ? " a mano" : string.Empty, charge.Plan, charge.Package, period.StartsAt, period.EndsAt,
-            founderNumber is { } n ? $", fundador {n.ToString(CultureInfo.InvariantCulture)}" : string.Empty);
         if (conversion is not null)
         {
             logger.LogInformation("Cargo {ChargeId} del vendedor {MerchantId}: {BasicTime} de Básico se volvieron {ProTime} de Pro",
                 charge.Id, charge.MerchantId, conversion.BasicTime, conversion.ProTime);
         }
-        if (referral is not null)
-        {
-            logger.LogInformation("Referido {ReferralId} calificó: premio {Decision} ({Reason}) para el vendedor {ReferrerId}",
-                referral.ReferralId, referral.Decision, referral.Reason, referral.ReferrerMerchantId);
-        }
 
-        return new SubscriptionCredit(
-            new SubscriptionPaymentResult.Credited(charge.Id, period.Id, subscription.ProUntil, founderNumber),
-            new SubscriptionPaymentCredited(charge.MerchantId, charge.Id, charge.Plan, charge.Package, charge.Amount,
-                period.StartsAt, period.EndsAt, subscription.ProUntil, StartsLater: period.StartsAt > paidAt, conversion,
-                founderNumber),
-            referral);
+        return new AppliedCharge(period, conversion, founderNumber);
     }
 
     /// <summary>Correo «Recibimos tu pago» y aviso a quien invitó. Nunca lanza (los notificadores no lanzan).</summary>
@@ -114,6 +150,15 @@ internal sealed class SubscriptionCrediting(
         if (credit.Referral is not null)
         {
             await referralNotifier.NotifyAsync(credit.Referral, CancellationToken.None);
+        }
+    }
+
+    private void LogReferral(ReferralQualification? referral)
+    {
+        if (referral is not null)
+        {
+            logger.LogInformation("Referido {ReferralId} calificó: premio {Decision} ({Reason}) para el vendedor {ReferrerId}",
+                referral.ReferralId, referral.Decision, referral.Reason, referral.ReferrerMerchantId);
         }
     }
 

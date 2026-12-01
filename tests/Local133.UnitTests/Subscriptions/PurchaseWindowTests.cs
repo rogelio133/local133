@@ -23,8 +23,17 @@ public class PurchaseWindowTests
     }
 
     [Fact]
-    public void En_el_onboarding_esta_cerrada() =>
-        Assert.Same(PurchaseAvailability.Closed, At(new Subscription(), Mx(2026, 11, 20, 10)));
+    public void En_el_onboarding_esta_abierta_y_es_la_primera_compra()
+    {
+        // Ajustes 2026-11-30: puede pagar antes de su primer cobro; lo pagado espera a que termine la prueba.
+        var availability = At(new Subscription(), Mx(2026, 11, 20, 10));
+
+        Assert.True(availability.IsOpen);
+        Assert.Null(availability.OpensOn);
+        Assert.True(availability.IsFirstPurchase);
+        Assert.True(availability.Allows(SubscriptionPlan.Basic));
+        Assert.True(availability.Allows(SubscriptionPlan.Pro));
+    }
 
     [Fact]
     public void En_la_prueba_siempre_esta_abierta_y_es_la_primera_compra()

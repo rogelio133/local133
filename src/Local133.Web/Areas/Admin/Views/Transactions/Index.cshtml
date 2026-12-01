@@ -19,10 +19,9 @@
                 · <a href="@Url.Content("~" + TransactionUrls.Sales)">Ver de todos</a>
             </p>
         }
-        <label class="form-label small mb-1" for="transaction-q">Buscar</label>
         <div class="input-group mb-2">
             <input class="form-control" type="search" id="transaction-q" name="q" value="@filters.Query" maxlength="@TransactionFilters.QueryMaxLength"
-                   placeholder="Folio, cliente o id de Pey" autocomplete="off" />
+                   placeholder="Buscar por folio, cliente o id de Pey" aria-label="Buscar por folio, cliente o id de Pey" autocomplete="off" />
             <button class="btn btn-primary" type="submit" aria-label="Buscar"><i class="bi bi-search" aria-hidden="true"></i></button>
         </div>
         <div class="form-text mt-0 mb-1">«#12» busca el folio. También el id del QR o de la transacción y la clave de rastreo exactos.</div>
