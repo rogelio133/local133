@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Local133.IntegrationTests.Merchants;
 
-/// <summary>Paso 2.3: sondeo de cuentas bancarias en revisión (job de Hangfire cada 30 min, aquí llamado directo).</summary>
+/// <summary>Paso 2.3: sondeo de cuentas bancarias en revisión (job de Hangfire a las 9:00, 13:00 y 18:00, aquí llamado directo).</summary>
 public class BankAccountPollingJobTests(Local133WebFactory factory) : WebTestBase(factory)
 {
     private const string TestClabe = "012180015826225713";

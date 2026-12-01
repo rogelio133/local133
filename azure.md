@@ -27,7 +27,7 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 | `Seed__Admin__Email` / `Seed__Admin__Password` | Siembra idempotente del admin al arrancar | Fase 1.5 |
 | `Pey__ApiKey` | Referencia a Key Vault. Sin ella el sitio arranca, pero fallan las llamadas a Pey | Fase 2.1 |
 | `Pey__WebhookSecret` | `whsec_…`. Sin él el webhook responde 500 | Fase 2.3 |
-| `Jobs__Enabled` | `true` por defecto (sondeo de cuentas cada 30 min, expiración de ventas y conciliación de pagos cada minuto, conciliación de links de la suscripción cada 10 min, recordatorios de la suscripción a diario a las 9:00) | Fase 2.3 / 2.5 / 2.9 / 5.6 / 5.7 |
+| `Jobs__Enabled` | `true` por defecto (sondeo de cuentas a las 9:00, 13:00 y 18:00, expiración de ventas y conciliación de pagos cada minuto, conciliación de links de la suscripción cada 10 min, recordatorios de la suscripción a diario a las 9:00) | Fase 2.3 / 2.5 / 2.9 / 5.6 / 5.7 |
 | `ForwardedHeaders__KnownNetworks__0` / `__1` (o `KnownProxies__0`) | Red o IP del front-end de App Service o del proxy. En App Service: `0.0.0.0/0` y `::/0` (el proceso solo recibe tráfico del front-end de la plataforma; su IP interna no es fija). Sin esto el sitio no confía en `X-Forwarded-Proto`: la redirección a HTTPS puede ciclarse, el webhook recibe 307 y el login de Google/Facebook falla con `redirect_uri_mismatch` (callback con `http://`) | Fase 2.5 (corrección 2026-11-13) |
 | `Storage__LocalDirectory` | Mientras no exista el blob: carpeta persistente (`/home/...` en Linux). No sirve con varias instancias | Fase 3.1 |
 | `App__PublicBaseUrl` | Dominio público **con HTTPS**, p. ej. `https://local133.mx`. Ver Fase 2.8. **Obligatoria** desde el correo de cuenta activa: sin ella ese correo no sale. Desde la 5.6 también arma las URLs de regreso de los links de Pey, que deben ser HTTPS. Desde la 5.7 el job diario la usa para las ligas de los recordatorios: sin ella, fuera de Development, los recordatorios no mandan correo | Fase 2.8 · Correo de cuenta activa 2026-11-18 · Fase 5.6 · Fase 5.7 |
@@ -375,3 +375,6 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 - Sin cambios de recursos, App Settings, secretos, jobs ni webhooks; sin migración.
 - **Términos `2026-11-30`** (`LegalDocuments.CurrentTermsVersion`, compartido): publicar la portada y el portal desde el mismo commit, la portada antes o junto con el portal (los pedidos nuevos guardan la versión nueva).
 - El logo del listado de Clientes se lee de `IFileStorage` (el mismo Blob Storage de «Mi información»); no requiere configuración nueva.
+
+### Ajuste 2026-12-01 — Horario del sondeo de cuentas bancarias
+- `sondeo-cuentas-bancarias` pasa de cada 30 min a las 9:00, 13:00 y 18:00 (`0 9,13,18 * * *`, `America/Mexico_City`). Sin cambios de recursos, App Settings, secretos ni webhooks; sin migración. El sitio actualiza el cron del job al arrancar (`AddOrUpdate`), no hay que tocar Hangfire a mano.

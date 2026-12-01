@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace Local133.Infrastructure.Jobs;
 
 /// <summary>
-/// Sondeo de cuentas bancarias en revisión (Hangfire, cada 30 min). Es el respaldo del webhook
+/// Sondeo de cuentas bancarias en revisión (Hangfire, a las 9:00, 13:00 y 18:00 de CDMX). Es el respaldo del webhook
 /// <c>bank.account.updated</c> y la única forma de detectar un <c>ERROR</c> (Pey no lo avisa).
 /// </summary>
 public sealed class BankAccountPollingJob(
@@ -18,8 +18,8 @@ public sealed class BankAccountPollingJob(
 {
     public const string RecurringJobId = "sondeo-cuentas-bancarias";
 
-    /// <summary>Cada 30 minutos.</summary>
-    public const string Cron = "*/30 * * * *";
+    /// <summary>A las 9:00, 13:00 y 18:00 (la zona horaria, America/Mexico_City, la pone JobsSetup).</summary>
+    public const string Cron = "0 9,13,18 * * *";
 
     /// <returns>Cuentas consultadas.</returns>
     public async Task<int> RunAsync(CancellationToken cancellationToken)

@@ -93,7 +93,7 @@ dotnet user-secrets set "Pey:WebhookSecret" "whsec_<secreto>" --project src/Loca
 
 Para recibirlo en local hace falta un túnel HTTPS (ngrok o dev tunnels) hacia el sitio. Registra esa URL en portal.mipey.mx y revisa sus entregas en "Webhook Logs".
 
-**Jobs (Hangfire)**: el sitio programa el sondeo de cuentas bancarias en revisión (cada 30 min) y la expiración de ventas (cada minuto). Usan la misma base de datos, en el esquema `HangFire`, que Hangfire crea solo al arrancar. Para apagarlos: `Jobs:Enabled=false` (variable `Jobs__Enabled=false`).
+**Jobs (Hangfire)**: el sitio programa el sondeo de cuentas bancarias en revisión (a las 9:00, 13:00 y 18:00, hora de CDMX) y la expiración de ventas (cada minuto). Usan la misma base de datos, en el esquema `HangFire`, que Hangfire crea solo al arrancar. Para apagarlos: `Jobs:Enabled=false` (variable `Jobs__Enabled=false`).
 
 ## Comandos
 
