@@ -109,6 +109,11 @@ public sealed class SettingsInput
     [RegularExpression(PercentPattern, ErrorMessage = PercentMessage)]
     public string? ReferenceTerminalFeeRate { get; set; }
 
+    [Display(Name = "Vendedores adicionales por negocio (Prueba y Pro)")]
+    [Required(ErrorMessage = RequiredMessage)]
+    [Range(0, SystemSettingsRules.MaxAdditionalSellersLimit, ErrorMessage = "Escribe un número entre 0 y 20.")]
+    public int? MaxAdditionalSellers { get; set; }
+
     public static SettingsInput From(SystemSettings settings) => new()
     {
         BasicMonthlyPrice = Price(settings.BasicMonthlyPrice),
@@ -129,6 +134,7 @@ public sealed class SettingsInput
         VatRate = Percent(settings.VatRate),
         SaleQrExpirationSeconds = settings.SaleQrExpirationSeconds,
         ReferenceTerminalFeeRate = Percent(settings.ReferenceTerminalFeeRate),
+        MaxAdditionalSellers = settings.MaxAdditionalSellers,
     };
 
     /// <summary>Los valores como <see cref="SystemSettings"/> (ya pasó la validación del formulario).</summary>
@@ -152,6 +158,7 @@ public sealed class SettingsInput
         VatRate = ParseDecimal(VatRate) / 100m,
         SaleQrExpirationSeconds = SaleQrExpirationSeconds ?? 0,
         ReferenceTerminalFeeRate = ParseDecimal(ReferenceTerminalFeeRate) / 100m,
+        MaxAdditionalSellers = MaxAdditionalSellers ?? 0,
     };
 
     private static string Price(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
@@ -204,6 +211,7 @@ public static class SettingsLabels
         nameof(SystemSettings.VatRate) => "Sirve para desglosar el IVA incluido; los precios no cambian.",
         nameof(SystemSettings.SaleQrExpirationSeconds) => "Para los QR nuevos. Pey exige al menos 360 segundos.",
         nameof(SystemSettings.ReferenceTerminalFeeRate) => "Sin IVA. Para la estimación del resumen mensual.",
+        nameof(SystemSettings.MaxAdditionalSellers) => "Básico y vencido: 0. Las invitaciones pendientes cuentan. Bajarlo no desactiva a nadie: el dueño no podrá invitar ni reactivar hasta quedar dentro del límite.",
         _ => string.Empty,
     };
 

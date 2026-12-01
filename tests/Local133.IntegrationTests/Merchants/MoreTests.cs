@@ -21,6 +21,7 @@ public class MoreTests(Local133WebFactory factory) : SaleFlowTestBase(factory)
         { "data-more-storefront", "/app/tienda" },
         { "data-more-bank-account", "/app/cuenta-bancaria" },
         { "data-more-invite", "/app/invita" },
+        { "data-more-sellers", "/app/vendedores" },
         { "data-more-account", "/Identity/Account/Manage/ChangePassword" },
     };
 

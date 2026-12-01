@@ -263,6 +263,9 @@ public static class PlanLabels
         AuditAction.SellerInvited => "Vendedor adicional invitado",
         AuditAction.SellerInvitationResent => "Vendedor adicional: invitación reenviada",
         AuditAction.SellerInvitationRevoked => "Vendedor adicional: invitación revocada",
+        AuditAction.SellerDeactivated => "Vendedor adicional desactivado",
+        AuditAction.SellerReactivated => "Vendedor adicional reactivado",
+        AuditAction.SellerRenamed => "Vendedor adicional: nombre cambiado",
         _ => action.ToString(),
     };
 }

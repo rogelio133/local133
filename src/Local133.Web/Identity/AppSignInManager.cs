@@ -56,6 +56,16 @@ public sealed class AppSignInManager(
             additionalClaims.Append(new Claim(AppClaimTypes.SessionId, sessionId.ToString())));
     }
 
+    /// <summary>
+    /// Un vendedor adicional desactivado por el dueño (8.4) no inicia sesión: con contraseña o con Google/Facebook queda
+    /// en <c>NotAllowed</c>, y Login/ExternalLogin muestran <see cref="SellerAccess.DeactivatedMessage"/>.
+    /// </summary>
+    public override async Task<bool> CanSignInAsync(ApplicationUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return await base.CanSignInAsync(user) && !await SellerAccess.IsDeactivatedAsync(db, user.Id);
+    }
+
     public override async Task SignOutAsync()
     {
         var userId = UserManager.GetUserId(Context.User);

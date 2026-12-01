@@ -7,6 +7,7 @@ using Local133.IntegrationTests.Infrastructure;
 using Local133.IntegrationTests.Products;
 using Local133.IntegrationTests.Sales;
 using Local133.Infrastructure.Persistence;
+using Local133.Web.Identity;
 using Local133.Web.Tenancy;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -117,11 +118,14 @@ public class SellerAccessTests(Local133WebFactory factory) : SaleFlowTestBase(fa
         await CreateSellerAsync(SellerEmail, Email, active: false);
         var client = CreateClient();
 
-        Assert.Equal("/app/cobrar", Location(await LoginAsync(client, SellerEmail)));
+        // 8.4: el desactivado ni siquiera inicia sesión (AppSignInManager.CanSignInAsync).
+        var login = await LoginAsync(client, SellerEmail);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.Contains(SellerAccess.DeactivatedMessage, WebUtility.HtmlDecode(await login.Content.ReadAsStringAsync()));
 
         var response = await client.GetAsync("/app/cobrar");
-        Assert.StartsWith("/Identity/Account/AccessDenied", Location(response));
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/sales/1")).StatusCode);
+        Assert.StartsWith("/Identity/Account/Login", Location(response));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/sales/1")).StatusCode);
     }
 
     [Fact]

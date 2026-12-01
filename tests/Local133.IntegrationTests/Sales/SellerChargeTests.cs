@@ -1,9 +1,11 @@
 using System.Net;
+using Local133.Application.Merchants;
 using Local133.Application.Sales;
 using Local133.Domain.Merchants;
 using Local133.Domain.Sales;
 using Local133.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Local133.IntegrationTests.Sales;
 
@@ -40,6 +42,28 @@ public class SellerChargeTests(Local133WebFactory factory) : SaleFlowTestBase(fa
         var request = Factory.Gateway.CodiQrRequests.Last();
         Assert.Equal($"01PEY{merchantId:D10}", request.BankAccountId);
         Assert.Equal(merchantId.ToString(System.Globalization.CultureInfo.InvariantCulture), request.Metadata![SaleMetadata.MerchantIdKey]);
+    }
+
+    [Fact]
+    public async Task Renombrarlo_no_cambia_el_nombre_de_las_ventas_que_ya_cobro()
+    {
+        await ActiveMerchantAsync(Email);
+        await SeedTrialAsync(Email);
+        var memberId = await CreateSellerAsync(SellerEmail, Email);
+        var merchantId = await MerchantIdAsync(Email);
+        var seller = await SellerClientAsync(SellerEmail);
+        var before = await ChargeAsync(seller, "10.00");
+
+        using (var scope = Factory.Services.CreateScope())
+        {
+            Assert.IsType<SellerActionResult.Done>(await scope.ServiceProvider.GetRequiredService<ISellerMemberActions>()
+                .RenameAsync(merchantId, memberId, "Ana Ruiz", new OwnerActor("duena-id", Email)));
+        }
+
+        var after = await ChargeAsync(seller, "12.00");
+        var kept = await WithSellerDbAsync(db => db.Sales.IgnoreQueryFilters().AsNoTracking().SingleAsync(s => s.Id == before.Id));
+        Assert.Equal(SellerDisplayName, kept.SellerName);
+        Assert.Equal("Ana Ruiz", after.SellerName);
     }
 
     [Fact]

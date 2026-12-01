@@ -197,6 +197,12 @@ public class Local133WebFactory : WebApplicationFactory<Program>, IAsyncLifetime
         if (_respawner is not null)
         {
             await _respawner.ResetAsync(ConnectionString);
+
+            // SystemSettings no se borra (lo siembra la migración): el tope de vendedores adicionales lo cambian varias
+            // pruebas con SetMaxAdditionalSellersAsync y vuelve al de fábrica aquí (8.4).
+            using var scope = Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<AppDbContext>().SystemSettings.ExecuteUpdateAsync(
+                s => s.SetProperty(x => x.MaxAdditionalSellers, Local133.Domain.Settings.SystemSettings.DefaultMaxAdditionalSellers));
         }
     }
 

@@ -28,7 +28,7 @@ public class SellerInvitationTests(Local133WebFactory factory) : WebTestBase(fac
         await SeedTrialAsync(OwnerEmail);
         await UpdateBusinessNameAsync("Tacos Doña Mary");
 
-        var result = Assert.IsType<SellerInvitationResult.Done>(await TryInviteSellerAsync(OwnerEmail, " Juan@Prueba.MX "));
+        var result = Assert.IsType<SellerActionResult.Done>(await TryInviteSellerAsync(OwnerEmail, " Juan@Prueba.MX "));
 
         var mail = Factory.Emails.Last(SellerEmail);
         Assert.Equal("Tacos Doña Mary te invitó a cobrar con Local133", mail.Subject);
@@ -76,8 +76,8 @@ public class SellerInvitationTests(Local133WebFactory factory) : WebTestBase(fac
 
         var result = await RevokeAsync(invitation.Id);
 
-        Assert.IsType<SellerInvitationResult.Done>(result);
-        Assert.IsType<SellerInvitationResult.Rejected>(await RevokeAsync(invitation.Id));
+        Assert.IsType<SellerActionResult.Done>(result);
+        Assert.IsType<SellerActionResult.Rejected>(await RevokeAsync(invitation.Id));
         Assert.Equal(1, await WithSellerDbAsync(db => db.AuditLogs.CountAsync(a => a.Action == AuditAction.SellerInvitationRevoked)));
         await AssertUnusableAsync(CreateInviteOnlyClient(), token);
     }
@@ -87,10 +87,10 @@ public class SellerInvitationTests(Local133WebFactory factory) : WebTestBase(fac
     {
         await CreateMerchantAsync(OwnerEmail);
         await SeedBasicPlanAsync(OwnerEmail);
-        Assert.IsType<SellerInvitationResult.Rejected>(await TryInviteSellerAsync(OwnerEmail, SellerEmail));
+        Assert.IsType<SellerActionResult.Rejected>(await TryInviteSellerAsync(OwnerEmail, SellerEmail));
 
         await SeedExpiredPlanAsync(OwnerEmail);
-        Assert.IsType<SellerInvitationResult.Rejected>(await TryInviteSellerAsync(OwnerEmail, SellerEmail));
+        Assert.IsType<SellerActionResult.Rejected>(await TryInviteSellerAsync(OwnerEmail, SellerEmail));
 
         Assert.Empty(await InvitationsAsync());
         Assert.Empty(Factory.Emails.Sent);
@@ -102,7 +102,7 @@ public class SellerInvitationTests(Local133WebFactory factory) : WebTestBase(fac
         await CreateMerchantAsync(OwnerEmail);
         await CreateMerchantAsync(SellerEmail);
 
-        var result = Assert.IsType<SellerInvitationResult.Rejected>(await TryInviteSellerAsync(OwnerEmail, SellerEmail));
+        var result = Assert.IsType<SellerActionResult.Rejected>(await TryInviteSellerAsync(OwnerEmail, SellerEmail));
 
         Assert.Contains("ya tiene una cuenta", result.Message);
         Assert.Empty(await InvitationsAsync());
@@ -116,11 +116,11 @@ public class SellerInvitationTests(Local133WebFactory factory) : WebTestBase(fac
         await CreateSellerAsync("activo@prueba.mx", OwnerEmail);
         await InviteSellerAsync(OwnerEmail, "pendiente@prueba.mx");
 
-        var result = Assert.IsType<SellerInvitationResult.Rejected>(await TryInviteSellerAsync(OwnerEmail, SellerEmail));
+        var result = Assert.IsType<SellerActionResult.Rejected>(await TryInviteSellerAsync(OwnerEmail, SellerEmail));
 
         Assert.Contains("máximo de 2", result.Message);
         // Reenviar a una pendiente no suma: se revoca la anterior antes de contar.
-        Assert.IsType<SellerInvitationResult.Done>(await TryInviteSellerAsync(OwnerEmail, "pendiente@prueba.mx"));
+        Assert.IsType<SellerActionResult.Done>(await TryInviteSellerAsync(OwnerEmail, "pendiente@prueba.mx"));
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public class SellerInvitationTests(Local133WebFactory factory) : WebTestBase(fac
         await CreateMerchantAsync(OwnerEmail);
         Factory.Emails.FailWith = new InvalidOperationException("Resend caído");
 
-        var result = Assert.IsType<SellerInvitationResult.Rejected>(await TryInviteSellerAsync(OwnerEmail, SellerEmail));
+        var result = Assert.IsType<SellerActionResult.Rejected>(await TryInviteSellerAsync(OwnerEmail, SellerEmail));
 
         Assert.Contains("no salió el correo", result.Message);
         Assert.Contains(SellerInvitationEmails.LinkPathPrefix, result.Link);
@@ -198,7 +198,7 @@ public class SellerInvitationTests(Local133WebFactory factory) : WebTestBase(fac
     private Task<List<MerchantInvitation>> InvitationsAsync() =>
         WithSellerDbAsync(db => db.MerchantInvitations.IgnoreQueryFilters().AsNoTracking().OrderBy(i => i.Id).ToListAsync());
 
-    private async Task<SellerInvitationResult> RevokeAsync(int invitationId)
+    private async Task<SellerActionResult> RevokeAsync(int invitationId)
     {
         var merchantId = await MerchantIdOfAsync(OwnerEmail);
         using var scope = Factory.Services.CreateScope();

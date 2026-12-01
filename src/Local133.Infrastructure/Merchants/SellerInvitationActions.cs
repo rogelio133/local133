@@ -5,7 +5,6 @@ using Local133.Application.Subscriptions;
 using Local133.Domain.Audit;
 using Local133.Domain.Common;
 using Local133.Domain.Merchants;
-using Local133.Domain.Settings;
 using Local133.Domain.Waitlist;
 using Local133.Infrastructure.Email;
 using Local133.Infrastructure.Persistence;
@@ -17,9 +16,9 @@ using Microsoft.Extensions.Logging;
 namespace Local133.Infrastructure.Merchants;
 
 /// <summary>
-/// Invitaciones a vendedores adicionales (8.3). Cada acción toma el candado del renglón del negocio (<c>UPDLOCK</c>)
-/// antes de contar e insertar, en el mismo orden que el alta (<c>AccountRegistration.CreateSellerAsync</c>): así dos
-/// invitaciones o dos altas a la vez no rebasan el límite.
+/// Invitaciones a vendedores adicionales (8.3; pantalla del dueño en la 8.4). Cada acción toma el candado del renglón
+/// del negocio (<c>UPDLOCK</c>) antes de contar e insertar, en el mismo orden que el alta
+/// (<c>AccountRegistration.CreateSellerAsync</c>): así dos invitaciones o dos altas a la vez no rebasan el límite.
 /// </summary>
 internal sealed class SellerInvitationActions(
     AppDbContext db,
@@ -28,13 +27,10 @@ internal sealed class SellerInvitationActions(
     TimeProvider clock,
     ILogger<SellerInvitationActions> logger) : ISellerInvitationActions
 {
-    public const string PlanNotIncluded = "Tu plan no incluye vendedores adicionales. Están en Pro.";
-    public const string EmailTaken = "{0} ya tiene una cuenta en Local133. Usa otro correo.";
-    public const string LimitReached = "Ya tienes el máximo de {0} vendedores adicionales (contando las invitaciones pendientes).";
 
     private static readonly CultureInfo Mexico = CultureInfo.GetCultureInfo("es-MX");
 
-    public async Task<SellerInvitationResult> InviteAsync(
+    public async Task<SellerActionResult> InviteAsync(
         int merchantId, string email, string displayName, string portalBaseUrl, OwnerActor actor,
         CancellationToken cancellationToken = default)
     {
@@ -44,24 +40,24 @@ internal sealed class SellerInvitationActions(
         var normalized = WaitlistEmail.Normalize(email);
         if (!MerchantInvitation.IsValidEmail(normalized))
         {
-            return new SellerInvitationResult.Rejected("Escribe un correo válido.");
+            return new SellerActionResult.Rejected("Escribe un correo válido.");
         }
         if (!PersonName.IsValid(displayName))
         {
-            return new SellerInvitationResult.Rejected("Escribe el nombre solo con letras y espacios.");
+            return new SellerActionResult.Rejected(SellerMessages.InvalidName);
         }
 
         // Antes del candado (como en 7.1): el alta bloquea su renglón de AspNetUsers y luego el del negocio; leer los
         // usuarios con el negocio bloqueado podría cruzarse con ella.
         if (await HasAccountAsync(normalized, cancellationToken))
         {
-            return new SellerInvitationResult.Rejected(string.Format(Mexico, EmailTaken, normalized));
+            return new SellerActionResult.Rejected(string.Format(Mexico, SellerMessages.EmailTaken, normalized));
         }
 
         var plan = await plans.GetForMerchantAsync(merchantId, cancellationToken);
         if (!plan.Entitlements.AllowsAdditionalSellers)
         {
-            return new SellerInvitationResult.Rejected(PlanNotIncluded);
+            return new SellerActionResult.Rejected(SellerMessages.PlanNotIncluded);
         }
 
         var now = clock.GetUtcNow();
@@ -74,7 +70,12 @@ internal sealed class SellerInvitationActions(
             var merchant = await LockMerchantAsync(merchantId, cancellationToken);
             if (merchant is null)
             {
-                return new SellerInvitationResult.NotFound();
+                return new SellerActionResult.NotFound();
+            }
+
+            if (merchant.IsDisabled)
+            {
+                return new SellerActionResult.Rejected(SellerMessages.MerchantDisabled);
             }
 
             businessLabel = SellerInvitationEmails.BusinessLabel(merchant.BusinessName, merchant.OwnerName);
@@ -85,16 +86,11 @@ internal sealed class SellerInvitationActions(
                 .ExecuteUpdateAsync(s => s.SetProperty(i => i.RevokedAt, now), cancellationToken);
             resent = revoked > 0;
 
-            var max = await MaxAdditionalSellersAsync(cancellationToken);
-            var active = await db.MerchantMembers.IgnoreQueryFilters()
-                .CountAsync(m => m.MerchantId == merchantId && m.IsActive, cancellationToken);
-            var pending = await db.MerchantInvitations.IgnoreQueryFilters()
-                .CountAsync(i => i.MerchantId == merchantId && i.UsedAt == null && i.RevokedAt == null && i.ExpiresAt > now,
-                    cancellationToken);
-            if (active + pending >= max)
+            var max = await SellerLimit.MaxAsync(db, cancellationToken);
+            if (await SellerLimit.UsedAsync(db, merchantId, now, cancellationToken) >= max)
             {
                 await transaction.RollbackAsync(cancellationToken);
-                return new SellerInvitationResult.Rejected(string.Format(Mexico, LimitReached, max));
+                return new SellerActionResult.Rejected(string.Format(Mexico, SellerMessages.LimitReached, max));
             }
 
             (invitation, token) = MerchantInvitation.Issue(merchantId, normalized, displayName, actor.UserId, now);
@@ -114,7 +110,7 @@ internal sealed class SellerInvitationActions(
             }
             catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
             {
-                return new SellerInvitationResult.Rejected("Alguien más acaba de invitar a ese correo. Recarga la página.");
+                return new SellerActionResult.Rejected("Alguien más acaba de invitar a ese correo. Recarga la página.");
             }
 
             await transaction.CommitAsync(cancellationToken);
@@ -134,15 +130,39 @@ internal sealed class SellerInvitationActions(
         catch (Exception ex)
         {
             logger.LogError(ex, "No salió el correo de la invitación de vendedor adicional {InvitationId}", invitation.Id);
-            return new SellerInvitationResult.Rejected(
+            return new SellerActionResult.Rejected(
                 $"Se creó la invitación para {invitation.Email}, pero no salió el correo. Copia la liga o usa «Reenviar».", link);
         }
 
-        return new SellerInvitationResult.Done(
-            $"Listo: invitamos a {invitation.Email}. La invitación vence el {Date(invitation.ExpiresAt)}.", link);
+        return new SellerActionResult.Done(
+            resent
+                ? $"Listo: reenviamos la invitación a {invitation.Email}. La anterior ya no sirve; la nueva vence el {Date(invitation.ExpiresAt)}."
+                : $"Listo: invitamos a {invitation.Email}. La invitación vence el {Date(invitation.ExpiresAt)}.",
+            link);
     }
 
-    public async Task<SellerInvitationResult> RevokeAsync(
+    public async Task<SellerActionResult> ResendAsync(
+        int merchantId, int invitationId, string portalBaseUrl, OwnerActor actor,
+        CancellationToken cancellationToken = default)
+    {
+        var invitation = await db.MerchantInvitations.IgnoreQueryFilters().AsNoTracking()
+            .Where(i => i.Id == invitationId && i.MerchantId == merchantId)
+            .Select(i => new { i.Email, i.DisplayName, i.UsedAt, i.RevokedAt })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (invitation is null)
+        {
+            return new SellerActionResult.NotFound();
+        }
+        if (invitation.UsedAt is not null || invitation.RevokedAt is not null)
+        {
+            return new SellerActionResult.Rejected(SellerMessages.InvitationNotOpen);
+        }
+
+        // InviteAsync revoca la abierta del mismo correo dentro del candado y deja la auditoría de reenvío.
+        return await InviteAsync(merchantId, invitation.Email, invitation.DisplayName, portalBaseUrl, actor, cancellationToken);
+    }
+
+    public async Task<SellerActionResult> RevokeAsync(
         int merchantId, int invitationId, OwnerActor actor, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
@@ -150,19 +170,19 @@ internal sealed class SellerInvitationActions(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (await LockMerchantAsync(merchantId, cancellationToken) is null)
         {
-            return new SellerInvitationResult.NotFound();
+            return new SellerActionResult.NotFound();
         }
 
         var invitation = await db.MerchantInvitations.IgnoreQueryFilters()
             .SingleOrDefaultAsync(i => i.Id == invitationId && i.MerchantId == merchantId, cancellationToken);
         if (invitation is null)
         {
-            return new SellerInvitationResult.NotFound();
+            return new SellerActionResult.NotFound();
         }
 
         if (!invitation.Revoke(now))
         {
-            return new SellerInvitationResult.Rejected("Esa invitación ya se usó o ya estaba revocada.");
+            return new SellerActionResult.Rejected(SellerMessages.InvitationNotOpen);
         }
 
         db.AuditLogs.Add(AuditLog.Create(
@@ -173,17 +193,11 @@ internal sealed class SellerInvitationActions(
         await transaction.CommitAsync(cancellationToken);
         logger.LogInformation("Dueño {ActorUserId} revocó la invitación {InvitationId} del vendedor {MerchantId}",
             actor.UserId, invitation.Id, merchantId);
-        return new SellerInvitationResult.Done($"Listo: revocamos la invitación de {invitation.Email}.");
+        return new SellerActionResult.Done($"Listo: revocamos la invitación de {invitation.Email}.");
     }
 
     private Task<LockedMerchant?> LockMerchantAsync(int merchantId, CancellationToken cancellationToken) =>
         MerchantRowLock.LockAsync(db, merchantId, cancellationToken);
-
-    private Task<int> MaxAdditionalSellersAsync(CancellationToken cancellationToken) =>
-        db.SystemSettings.AsNoTracking()
-            .Where(s => s.Id == SystemSettings.SingletonId)
-            .Select(s => s.MaxAdditionalSellers)
-            .SingleAsync(cancellationToken);
 
     private Task<bool> HasAccountAsync(string normalizedEmail, CancellationToken cancellationToken)
     {

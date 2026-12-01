@@ -114,8 +114,9 @@ public static class DependencyInjection
         // Lista de espera e invitaciones (7.1): alta pública y acciones del admin (con auditoría y correo).
         services.AddScoped<IWaitlistSignup, WaitlistSignup>();
         services.AddScoped<IAdminWaitlistActions, AdminWaitlistActions>();
-        // Invitaciones a vendedores adicionales (8.3; la pantalla del dueño llega en la 8.4).
+        // Vendedores adicionales: invitaciones (8.3) y acciones del dueño sobre ellos (8.4, /app/vendedores).
         services.AddScoped<ISellerInvitationActions, SellerInvitationActions>();
+        services.AddScoped<ISellerMemberActions, SellerMemberActions>();
         // Tiempo real: el sitio registra el de SignalR antes; aquí solo el vacío para jobs y dotnet ef.
         services.TryAddSingleton<ISaleNotifier, NullSaleNotifier>();
 

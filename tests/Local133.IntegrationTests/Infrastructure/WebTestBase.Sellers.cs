@@ -49,7 +49,7 @@ public abstract partial class WebTestBase
         return member.Id;
     }
 
-    /// <summary>Activa o desactiva al vendedor adicional directo en la base (la pantalla del dueño llega en la 8.4).</summary>
+    /// <summary>Activa o desactiva al vendedor adicional directo en la base (sin pasar por la pantalla del dueño ni cerrar su sesión).</summary>
     protected async Task SetSellerActiveAsync(int memberId, bool active)
     {
         using var scope = Factory.Services.CreateScope();
@@ -85,9 +85,9 @@ public abstract partial class WebTestBase
     }
 
     /// <summary>
-    /// Invitación del dueño a un vendedor adicional con el servicio (la pantalla llega en la 8.4). Devuelve el resultado.
+    /// Invitación del dueño a un vendedor adicional con el servicio (sin la pantalla de la 8.4). Devuelve el resultado.
     /// </summary>
-    protected async Task<SellerInvitationResult> TryInviteSellerAsync(
+    protected async Task<SellerActionResult> TryInviteSellerAsync(
         string ownerEmail, string sellerEmail, string displayName = SellerDisplayName)
     {
         var merchantId = await MerchantIdOfAsync(ownerEmail);
@@ -101,7 +101,7 @@ public abstract partial class WebTestBase
     /// <summary>Invita y regresa el token de la liga del correo (como en producción, solo sale del correo).</summary>
     protected async Task<string> InviteSellerAsync(string ownerEmail, string sellerEmail, string displayName = SellerDisplayName)
     {
-        Assert.IsType<SellerInvitationResult.Done>(await TryInviteSellerAsync(ownerEmail, sellerEmail, displayName));
+        Assert.IsType<SellerActionResult.Done>(await TryInviteSellerAsync(ownerEmail, sellerEmail, displayName));
         return SellerTokenFromEmail(sellerEmail);
     }
 

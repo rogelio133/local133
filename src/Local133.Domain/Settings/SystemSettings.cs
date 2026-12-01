@@ -86,8 +86,9 @@ public class SystemSettings : Entity
     public decimal ReferenceTerminalFeeRate { get; set; } = DefaultReferenceTerminalFeeRate;
 
     /// <summary>
-    /// Vendedores adicionales por negocio con Prueba o Pro (D5; Básico y vencido: 0). Tope duro al aceptar una
-    /// invitación (8.3); en Parámetros desde la 8.4.
+    /// Vendedores adicionales por negocio con Prueba o Pro (D5; Básico y vencido: 0). Al invitar y al reactivar cuentan
+    /// los activos más las invitaciones pendientes (P5); al aceptar una invitación es un tope duro sobre los activos
+    /// (8.3). Bajarlo no desactiva a nadie (P7). En Parámetros desde la 8.4.
     /// </summary>
     public int MaxAdditionalSellers { get; set; } = DefaultMaxAdditionalSellers;
 }

@@ -9,6 +9,7 @@ using Local133.Domain.Merchants;
 using Local133.Domain.Waitlist;
 using Local133.Web.Controllers;
 using Local133.Infrastructure.Identity;
+using Local133.Infrastructure.Persistence;
 using Local133.Web.Hosting;
 using Local133.Web.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -37,6 +38,7 @@ public class ExternalLoginModel(
     SellerInvitations sellerInvitations,
     IOptions<RegistrationOptions> registrationOptions,
     TimeProvider clock,
+    AppDbContext db,
     ILogger<ExternalLoginModel> logger,
     IEmailSender emailSender) : PageModel
 {
@@ -109,7 +111,11 @@ public class ExternalLoginModel(
         }
         if (result.IsNotAllowed)
         {
-            ErrorMessage = "Confirma tu correo antes de entrar. Revisa tu bandeja o reenvía la confirmación.";
+            // Vendedor adicional desactivado por el dueño (8.4) o correo sin confirmar.
+            var blocked = await userManager.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
+            ErrorMessage = blocked is not null && await SellerAccess.IsDeactivatedAsync(db, blocked.Id)
+                ? SellerAccess.DeactivatedMessage
+                : "Confirma tu correo antes de entrar. Revisa tu bandeja o reenvía la confirmación.";
             return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
         }
 

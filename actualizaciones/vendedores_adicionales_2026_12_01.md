@@ -2,7 +2,7 @@
 
 Diseño para que un negocio tenga **vendedores adicionales**: personas que cobran con su propio celular y su propia
 cuenta, dentro del negocio del dueño. Incluye la regla de **una sola sesión por usuario**, que aplica a todos.
-Las subfases están en la Fase 8 de `PLAN_DESARROLLO.md` (la 8.1, la 8.2 y la 8.3 están hechas desde el 2026-12-01), y la bitácora de
+Las subfases están en la Fase 8 de `PLAN_DESARROLLO.md` (la 8.1, la 8.2, la 8.3 y la 8.4 están hechas desde el 2026-12-01), y la bitácora de
 cada una va en `log_plan/`.
 
 ## 1. Idea general
@@ -46,14 +46,14 @@ siempre «vendedor adicional».
 | P1 (confirmada 2026-12-01, 8.3) | Vigencia de la invitación | 7 días, un solo uso. Reenviar revoca la anterior. |
 | P2 (confirmada 2026-12-01, 8.3) | Invitación ligada al correo | El dueño escribe nombre y correo; solo ese correo puede aceptarla (también con Google/Facebook). La cuenta nace con `EmailConfirmed = true`. |
 | P4 (confirmada 2026-12-01, 8.3) | Correo que ya tiene cuenta | No puede aceptar. Mensaje: «Ese correo ya tiene una cuenta en Local133. Pídele a quien te invitó que use otro correo.». |
+| P3 (confirmada 2026-12-01, 8.4) | Cómo llega | Correo del sistema (Resend) **y**, solo justo después de invitar o reenviar, la liga en pantalla con «Copiar liga», «Mandar por WhatsApp» y «Compartir» (en la base queda el hash). La liga solo sirve para ese correo. |
+| P5 (confirmada 2026-12-01, 8.4) | Invitaciones pendientes | Cuentan contra el límite (3 = activos + pendientes vigentes) al invitar, al reenviar una vencida y al reactivar. |
+| P7 (confirmada 2026-12-01, 8.4) | Más vendedores que el límite | Ninguno se desactiva solo; el dueño no puede invitar ni reactivar hasta quedar dentro del límite. Los que ya existen siguen cobrando. |
 
 ### Propuestas (confirmar antes de empezar la subfase que las usa)
 
 | # | Tema | Propuesta |
 |---|---|---|
-| P3 | Cómo llega | Correo del sistema (Resend) **y** botón «Copiar liga» para mandarla por WhatsApp. La liga solo sirve para ese correo. |
-| P5 | Invitaciones pendientes | Cuentan contra el límite (3 = activos + pendientes). *(8.3: el servicio de invitar ya lo aplica; se confirma en la 8.4.)* |
-| P7 | Más vendedores que el límite (p. ej. se bajó el parámetro) | Ninguno se desactiva solo; el dueño no puede invitar más hasta quedar dentro del límite. Los que ya existen siguen cobrando. |
 | P9 | Recibo público | Sin «Te atendió» en esta versión. |
 | P10 | Uso justo | Se sigue contando por negocio (`FairUse`) e incluye las ventas de los vendedores adicionales. |
 
@@ -213,6 +213,14 @@ Hoy hay unos 20 `[Authorize(Roles = Roles.Merchant)]` en 13 archivos. Se reempla
 - Sin el plan (Básico o vencido): `_ProRequired`.
 - Cada acción queda en `AuditLogs`. Avisos con `TempData.NotifySuccess/NotifyError`.
 
+*(8.4, confirmado: sin el plan (Básico o vencido) se muestra `_ProRequired` **y la lista**: el dueño puede desactivar,
+revocar y cambiar nombres, pero no invitar, reenviar ni reactivar; dado de baja, solo desactivar y revocar. Un
+desactivado **no inicia sesión** (`AppSignInManager.CanSignInAsync`, mensaje «Tu acceso a este negocio está
+desactivado…» en Login y ExternalLogin) y desactivarlo limpia su `CurrentSessionId`. Reenviar una invitación vigente no
+ocupa lugar nuevo; una vencida sí. El resultado de los servicios pasó a `SellerActionResult` (invitaciones y miembros),
+con `ISellerMemberActions` para desactivar, reactivar y renombrar; mensajes en `SellerMessages`. «Renombrar» no cambia
+las ventas ya cobradas.)*
+
 ### Liga: `GET /equipo/invitacion/{token}`
 
 Controlador anónimo como `InvitationLinksController` (7.1), con `noindex` y `private, no-store`:
@@ -294,7 +302,7 @@ con Local133», botón a la liga y vigencia.
 - Admin:
   - Detalle del cliente: sección con sus vendedores adicionales (nombre, correo, estado, alta) y sus invitaciones.
     Solo lectura.
-  - Parámetros: `MaxAdditionalSellers`, con auditoría como los demás.
+  - Parámetros: `MaxAdditionalSellers`, con auditoría como los demás. *(8.4: de 0 a 20, fuera de los Términos.)*
   - Transacciones: columna «Vendedor» opcional.
 
 ## 11. Pruebas exigidas
@@ -338,7 +346,7 @@ Integración (`[Trait("Category","SqlServer")]`, con `Local133WebFactory`):
 | 8.1 Sesión única | Sección 4: `CurrentSessionId`, `AppSignInManager`, validación por petición, aviso en el login, `SessionEnded`. Aplica a todos. | — |
 | 8.2 Modelo y acceso | `MerchantMember`, `Sale.SellerMemberId`/`SellerName`, rol `Seller`, claims, tenant, políticas `MerchantArea`/`MerchantOwner`, `CurrentMerchant`, `PostLoginRedirect`. | 8.1 |
 | 8.3 Invitación y alta ✅ | `MerchantInvitation`, liga, correo, `CreateSellerAsync`, `Register` y `ExternalLogin`. Servicio `ISellerInvitationActions` sin pantalla. | 8.2 |
-| 8.4 Pantalla del dueño | «Vendedores adicionales»: invitar, reenviar, revocar, desactivar, reactivar; límite por plan; `MaxAdditionalSellers` en Parámetros. | 8.3 |
+| 8.4 Pantalla del dueño ✅ | «Vendedores adicionales»: invitar, reenviar, revocar, desactivar, reactivar; límite por plan; `MaxAdditionalSellers` en Parámetros. | 8.3 |
 | 8.5 Ventas por vendedor | Atribución, historial, corte, detalle y API filtrados; filtro y columna del dueño; Excel; grupos del hub. | 8.2 |
 | 8.6 Experiencia y cierre | Barra y Más del vendedor adicional, aviso de P6, admin, auditoría, tabla de planes y portada sin «Próximamente», docs de `docs/claude/`. | 8.4, 8.5 |
 

@@ -41,6 +41,17 @@
             <span class="more-card-text">La CLABE donde recibes tus cobros.</span>
         </a>
     </li>
+    @if (User.IsInRole(Local133.Application.Auth.Roles.Merchant))
+    {
+        @* Vendedores adicionales (8.4): solo el dueño. El «Más» del vendedor adicional se arma en la 8.6. *@
+        <li class="col">
+            <a class="more-card more-card-sellers" href="~/app/vendedores" data-more-sellers>
+                <i class="bi bi-people more-card-art" aria-hidden="true"></i>
+                <span class="more-card-title">Vendedores adicionales</span>
+                <span class="more-card-text">Quien te ayuda cobra desde su celular.</span>
+            </a>
+        </li>
+    }
     <li class="col">
         <a class="more-card more-card-invite" href="~/app/invita" data-more-invite>
             <i class="bi bi-gift more-card-art" aria-hidden="true"></i>

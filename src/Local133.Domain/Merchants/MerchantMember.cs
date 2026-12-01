@@ -65,7 +65,30 @@ public class MerchantMember : Entity
     }
 
     /// <summary>
-    /// Lo reactiva; regresa <c>false</c> si ya estaba activo. El límite del plan lo revisa quien llama (8.4).
+    /// Le cambia el nombre (8.4); regresa <c>false</c> si es el mismo. Las ventas que ya cobró conservan el anterior
+    /// (<c>Sale.SellerName</c> es una copia).
+    /// </summary>
+    /// <exception cref="ArgumentException">El nombre no es válido (<see cref="PersonName"/>).</exception>
+    public bool Rename(string displayName)
+    {
+        if (!PersonName.IsValid(displayName))
+        {
+            throw new ArgumentException("El nombre del vendedor adicional no es válido.", nameof(displayName));
+        }
+
+        var normalized = PersonName.Normalize(displayName);
+        if (string.Equals(normalized, DisplayName, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        DisplayName = normalized;
+        return true;
+    }
+
+    /// <summary>
+    /// Lo reactiva; regresa <c>false</c> si ya estaba activo. El límite del plan lo revisa quien llama
+    /// (<c>SellerMemberActions</c>, 8.4).
     /// </summary>
     public bool Reactivate()
     {

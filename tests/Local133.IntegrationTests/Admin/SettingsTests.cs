@@ -89,6 +89,26 @@ public partial class SettingsTests(Local133WebFactory factory) : SubscriptionPay
     }
 
     [Fact]
+    public async Task Vendedores_adicionales_se_guardan_y_auditan_sin_advertir_de_los_terminos()
+    {
+        await WithSettingsAsync(_ => { }, async () =>
+        {
+            var admin = await AdminAsync();
+            var values = await CurrentAsync();
+            values.MaxAdditionalSellers = 5;
+
+            await PostFormAsync(admin, Url, Fields(values));
+
+            Assert.Equal(5, (await CurrentAsync()).MaxAdditionalSellers);
+            var audit = Assert.Single(await WithDbAsync(db => db.AuditLogs.AsNoTracking().ToListAsync()));
+            Assert.Contains("MaxAdditionalSellers 3 → 5", audit.Summary);
+            var html = await GetHtmlAsync(admin, Url);
+            Assert.Contains("data-settings-sellers", html);
+            Assert.DoesNotContain("data-settings-terms-warning", html);
+        });
+    }
+
+    [Fact]
     public async Task Sin_cambios_no_audita()
     {
         var admin = await AdminAsync();
@@ -108,6 +128,7 @@ public partial class SettingsTests(Local133WebFactory factory) : SubscriptionPay
     [InlineData(nameof(SystemSettings.BasicMonthlyPrice), "199", "Básico debe costar menos que Pro")]
     [InlineData(nameof(SystemSettings.BasicFounderMonthlyPrice), "120", "no puede ser mayor que el normal")]
     [InlineData(nameof(SystemSettings.BasicAnnualPrice), "abc", "Escribe un precio")]
+    [InlineData(nameof(SystemSettings.MaxAdditionalSellers), "21", "Escribe un número entre 0 y 20")]
     public async Task Valores_invalidos_no_se_guardan(string field, string value, string message)
     {
         var admin = await AdminAsync();

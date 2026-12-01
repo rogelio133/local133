@@ -397,3 +397,9 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 - **Aviso de privacidad `2026-12-01`** (`LegalDocuments.CurrentPrivacyNoticeVersion`, compartido): publicar la portada y el portal desde el mismo commit, la portada antes o junto con el portal.
 - El alta del vendedor adicional no depende de `Registration__Mode`: con `InviteOnly` entra igual con la invitación del dueño.
 - Mientras no haya pantalla del dueño (8.4) no se emiten invitaciones en producción: publicar la 8.3 no cambia nada visible para los vendedores.
+
+### Fase 8.4 — Pantalla del dueño «Vendedores adicionales»
+- Sin cambios para Azure: sin migración (la columna `SystemSettings.MaxAdditionalSellers` llegó en la 8.3 y las acciones nuevas de `AuditLogs` se guardan como texto), sin recursos, App Settings, secretos, jobs ni webhooks.
+- Desde esta subfase los dueños **sí emiten invitaciones** en producción (`/app/vendedores`): la liga del correo se arma con `App:PublicBaseUrl` (`App__PublicBaseUrl`), que tiene que ser el dominio público del portal, y el correo sale por Resend (`Resend__ApiKey`).
+- Publicar la 8.5 antes o junto con la 8.4 (ver la 8.2): hasta la 8.5 el vendedor adicional ve todas las ventas del negocio.
+- Desactivar a un vendedor adicional limpia su `CurrentSessionId`: su cookie deja de servir en la siguiente petición en cualquier instancia (la validación es contra la base).

@@ -52,6 +52,15 @@ public enum AuditAction
 
     /// <summary>El dueño revocó la invitación de un vendedor adicional.</summary>
     SellerInvitationRevoked,
+
+    /// <summary>El dueño desactivó a un vendedor adicional (8.4): ya no entra ni cobra.</summary>
+    SellerDeactivated,
+
+    /// <summary>El dueño reactivó a un vendedor adicional.</summary>
+    SellerReactivated,
+
+    /// <summary>El dueño le cambió el nombre a un vendedor adicional.</summary>
+    SellerRenamed,
 }
 
 /// <summary>

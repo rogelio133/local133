@@ -18,7 +18,7 @@ namespace Local133.Domain.Subscriptions;
 /// <param name="CanCharge">Genera cobros nuevos (monto, celular o carrito). Lo ya generado se abona siempre.</param>
 /// <param name="AllowsAdditionalSellers">
 /// Sus vendedores adicionales cobran (Fase 8, P6): Prueba, Pro y Onboarding sí; Básico y Vencido no (entran y ven su
-/// historial, pero no cobran). Cuántos puede tener sale de la configuración (8.4), no de aquí.
+/// historial, pero no cobran). Cuántos puede tener sale de <c>SystemSettings.MaxAdditionalSellers</c> (8.4), no de aquí.
 /// </param>
 public sealed record PlanEntitlements(
     bool CanCharge,
