@@ -16,6 +16,10 @@ namespace Local133.Domain.Subscriptions;
 /// <see cref="HasBrandedReceipt"/> (5.10): el recibo público lleva el logo del negocio; sin él dice «Cobrado con Local133».
 /// </summary>
 /// <param name="CanCharge">Genera cobros nuevos (monto, celular o carrito). Lo ya generado se abona siempre.</param>
+/// <param name="AllowsAdditionalSellers">
+/// Sus vendedores adicionales cobran (Fase 8, P6): Prueba, Pro y Onboarding sí; Básico y Vencido no (entran y ven su
+/// historial, pero no cobran). Cuántos puede tener sale de la configuración (8.4), no de aquí.
+/// </param>
 public sealed record PlanEntitlements(
     bool CanCharge,
     bool CanEditCatalog,
@@ -23,7 +27,8 @@ public sealed record PlanEntitlements(
     bool CanExportHistory,
     bool HasDailyCashCut,
     bool CanPublishCatalog,
-    bool HasBrandedReceipt)
+    bool HasBrandedReceipt,
+    bool AllowsAdditionalSellers)
 {
     private static readonly PlanEntitlements ProSet = new(
         CanCharge: true,
@@ -32,7 +37,8 @@ public sealed record PlanEntitlements(
         CanExportHistory: true,
         HasDailyCashCut: true,
         CanPublishCatalog: true,
-        HasBrandedReceipt: true);
+        HasBrandedReceipt: true,
+        AllowsAdditionalSellers: true);
 
     private static readonly PlanEntitlements OnboardingSet = ProSet with { CanPublishCatalog = false };
 
@@ -43,7 +49,8 @@ public sealed record PlanEntitlements(
         CanExportHistory: false,
         HasDailyCashCut: true,
         CanPublishCatalog: false,
-        HasBrandedReceipt: false);
+        HasBrandedReceipt: false,
+        AllowsAdditionalSellers: false);
 
     private static readonly PlanEntitlements ExpiredSet = BasicSet with { CanCharge = false, HasDailyCashCut = false };
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Local133.Application.Auth;
 using Local133.Application.Sales;
+using Local133.Web.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
@@ -13,7 +14,7 @@ namespace Local133.Web.Hubs;
 /// sesión en otro dispositivo. La sesión ya se validó con la cookie en la petición del hub (negociación, conexión y
 /// cada long poll), así que aquí no se vuelve a consultar. El cliente no invoca nada: solo escucha.
 /// </summary>
-[Authorize(Roles = Roles.Merchant)]
+[Authorize(Policy = AuthorizationPolicies.MerchantArea)]
 public sealed class SalesHub : Hub
 {
     public const string Path = "/hubs/ventas";

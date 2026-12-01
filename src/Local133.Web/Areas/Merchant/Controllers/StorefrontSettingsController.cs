@@ -1,4 +1,3 @@
-using Local133.Application.Auth;
 using Local133.Application.Merchants;
 using Local133.Application.Subscriptions;
 using Local133.Domain.Merchants;
@@ -7,6 +6,7 @@ using Local133.Domain.Subscriptions;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Models;
 using Local133.Web.Hosting;
+using Local133.Web.Identity;
 using Local133.Web.Models;
 using Local133.Web.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -22,7 +22,7 @@ namespace Local133.Web.Areas.Merchant.Controllers;
 /// aviso de Pro. Un vendedor dado de baja solo puede leer.
 /// </summary>
 [Area("Merchant")]
-[Authorize(Roles = Roles.Merchant)]
+[Authorize(Policy = AuthorizationPolicies.MerchantOwner)]
 [Route("app/tienda")]
 [ApiExplorerSettings(IgnoreApi = true)]
 public class StorefrontSettingsController(

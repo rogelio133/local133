@@ -23,9 +23,10 @@ Notas de implementación que estaban en `CLAUDE.md` (movidas sin cambios el 2026
   - `MarkPaid`: el pago manda, también desde `Expired` y `Cancelled`.
   - `Cancel`: solo `Pending`. Cancelar es local, porque CoDi no anula el QR.
   - `ExpireIfDue` y `EffectiveStatus(now)`: una pendiente vencida se reporta `Expired`.
+- **Quién cobró** (8.2): `Sale.SellerMemberId` (FK a `MerchantMembers`) y `Sale.SellerName` (copia del nombre, como `SaleItems`); los dos nulos = el dueño. Los llena `SaleCharging` con `Sale.StartDirect/StartPush(..., seller)`. El webhook, la conciliación y la metadata no cambian: el dinero siempre va a la cuenta del negocio.
   - En Infrastructure, la cancelación (`ISaleCharging.CancelSaleAsync`) y la expiración (`ISaleExpiration`) usan `ExecuteUpdateAsync` condicionado a `Status == Pending`: nunca pisan un pago que llegó en paralelo.
 - Tiempo real:
-  - hub `Web/Hubs/SalesHub` en `/hubs/ventas` (`[Authorize(Roles=Merchant)]`, grupo `merchant-{id}` por el claim). Evento `ISaleNotifier.PaymentReceivedEvent` con `{saleId}`;
+  - hub `Web/Hubs/SalesHub` en `/hubs/ventas` (política `MerchantArea`, grupo `merchant-{id}` por el claim; desde la 8.2 también entra el vendedor adicional a ese grupo, hasta que la 8.5 lo pase a `member-{id}`). Evento `ISaleNotifier.PaymentReceivedEvent` con `{saleId}`;
   - `SignalRSaleNotifier` en el sitio; `NullSaleNotifier` fuera de él;
   - `GET /api/sales/{id}` (`SalesApiController`) devuelve `{id, status (efectivo), paidAt, paidAtText}`;
   - `wwwroot/js/sale-qr.js` escucha SignalR (`wwwroot/lib/microsoft-signalr/dist/browser/signalr.min.js`) y confirma con la API. Si SignalR no está conectado, hace polling cada 3 s, hasta 2 min después de la expiración, y se detiene con 404/401/403;

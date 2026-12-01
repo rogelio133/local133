@@ -42,6 +42,9 @@ public static class IdentitySetup
             .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>()
             .AddSignInManager<AppSignInManager>();
 
+        // Políticas del área del vendedor (8.2): MerchantArea (dueño o vendedor adicional) y MerchantOwner.
+        services.AddAppAuthorization();
+
         // Sesión única (8.1): al revalidar el security stamp, el principal nuevo conserva el id de la sesión.
         services.Configure<SecurityStampValidatorOptions>(options => options.OnRefreshingPrincipal = SingleSession.KeepSessionId);
 

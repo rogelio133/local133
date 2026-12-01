@@ -1,10 +1,10 @@
 using System.Security.Claims;
-using Local133.Application.Auth;
 using Local133.Application.Products;
 using Local133.Application.Subscriptions;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Models;
 using Local133.Web.Areas.Merchant.Services;
+using Local133.Web.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +17,7 @@ namespace Local133.Web.Areas.Merchant.Controllers;
 /// a <c>POST orden</c>) o con ↑/↓ (formularios que también funcionan sin JS). Mismos permisos que los productos.
 /// </summary>
 [Area("Merchant")]
-[Authorize(Roles = Roles.Merchant)]
+[Authorize(Policy = AuthorizationPolicies.MerchantOwner)]
 [Route("app/productos/categorias")]
 [ApiExplorerSettings(IgnoreApi = true)]
 public class ProductCategoriesController(AppDbContext db, IProductCategories categories, IPlanAccess plans) : Controller

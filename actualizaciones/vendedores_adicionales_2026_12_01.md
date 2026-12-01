@@ -40,6 +40,9 @@ siempre «vendedor adicional».
 | D4 | Qué hace | Cobra por monto, por celular y **con carrito** (si el plan lo permite). Ve el catálogo para armar el carrito, pero no lo edita. |
 | D5 | Límite y precio | Básico: 0. Prueba y Pro: **3**, sin costo extra (como ya anuncia la tabla de planes). Configurable en Parámetros (`SystemSettings.MaxAdditionalSellers`), con auditoría. |
 | D6 | Sesión única | Aplica a **todos los usuarios** (dueño, vendedor adicional y admin). **La sesión nueva cierra la anterior**; el dispositivo viejo ve «Tu sesión se abrió en otro dispositivo». |
+| P6 (confirmada 2026-12-01, 8.2) | El plan baja a Básico o vence | Los vendedores adicionales conservan su cuenta, entran y ven su historial, pero **no cobran** (aviso «El plan del negocio no incluye vendedores adicionales»). Al volver a Pro recuperan todo, sin volver a invitarlos. |
+| P8 (confirmada 2026-12-01, 8.2) | Negocio suspendido o dado de baja | `MerchantStatus` manda sobre todo, como hoy: sus vendedores adicionales tampoco cobran. |
+| P11 (confirmada 2026-12-01, 8.2) | Folio | Sigue consecutivo por negocio (compartido); `numRef` no cambia. |
 
 ### Propuestas (confirmar antes de empezar la subfase que las usa)
 
@@ -50,12 +53,9 @@ siempre «vendedor adicional».
 | P3 | Cómo llega | Correo del sistema (Resend) **y** botón «Copiar liga» para mandarla por WhatsApp. La liga solo sirve para ese correo. |
 | P4 | Correo que ya tiene cuenta | No puede aceptar (un usuario pertenece a un solo negocio, sea como dueño o como vendedor adicional). Mensaje: «Ese correo ya tiene una cuenta en Local133. Pídele a quien te invitó que use otro correo.». |
 | P5 | Invitaciones pendientes | Cuentan contra el límite (3 = activos + pendientes). |
-| P6 | El plan baja a Básico o vence | Los vendedores adicionales conservan su cuenta, entran y ven su historial, pero **no cobran** (aviso «El plan del negocio no incluye vendedores adicionales»). Al volver a Pro recuperan todo, sin volver a invitarlos. |
 | P7 | Más vendedores que el límite (p. ej. se bajó el parámetro) | Ninguno se desactiva solo; el dueño no puede invitar más hasta quedar dentro del límite. Los que ya existen siguen cobrando. |
-| P8 | Negocio suspendido o dado de baja | `MerchantStatus` manda sobre todo, como hoy: sus vendedores adicionales tampoco cobran. |
 | P9 | Recibo público | Sin «Te atendió» en esta versión. |
 | P10 | Uso justo | Se sigue contando por negocio (`FairUse`) e incluye las ventas de los vendedores adicionales. |
-| P11 | Folio | Sigue consecutivo por negocio (compartido); `numRef` no cambia. |
 
 ## 3. Dominio (`Local133.Domain/Merchants`)
 
@@ -105,6 +105,8 @@ Mismo patrón que `Domain/Waitlist/Invitation.cs` (7.1). Para no duplicar la ló
 - `PlanEntitlements.MaxAdditionalSellers`: 0 en Básico y Vencido; el de `SystemSettings` en Prueba, Pro y Onboarding
   (en Gracia, lo del plan que pagó). Como el valor sale de la configuración, `PlanEntitlements.For` lo recibe como
   parámetro (o queda un `bool AllowsAdditionalSellers` y el número se lee aparte; decidir al implementar).
+  *(8.2: se eligió `PlanEntitlements.AllowsAdditionalSellers` (bool); el número llega con `SystemSettings` en la 8.4.
+  `MerchantMember.Reactivate()` no recibe la fecha: solo limpia `DeactivatedAt`.)*
 
 ### Pruebas unitarias
 
@@ -185,7 +187,11 @@ Hoy hay unos 20 `[Authorize(Roles = Roles.Merchant)]` en 13 archivos. Se reempla
 - En el cobro (`ChargeController` y los casos de uso `CreateDirectSale` / `CreateCartSale`), para un `Seller` se
   revisa además, en el servidor, que el plan tenga `MaxAdditionalSellers > 0` (P6) y que el miembro esté activo.
 - El catálogo de solo lectura del carrito (`_CartCatalogResults`) ya está en `ChargeController`, así que el
-  vendedor adicional lo ve sin entrar a Productos.
+  vendedor adicional lo ve sin entrar a Productos. *(8.2: las fotos `/app/productos/{id}/foto` y `/foto/miniatura`
+  vivían en `ProductsController`; se movieron a `ProductPhotosController` con `MerchantArea`, mismas rutas.)*
+- *(8.2: la revisión del cobro usa `AllowsAdditionalSellers` y resuelve al miembro por el `UserId`, no por el claim:
+  desactivado ⇒ no cobra aunque su cookie siga viva. Resultado `CreateSaleResult.SellersNotIncluded`, con un toast;
+  el aviso fijo en la pantalla queda para la 8.6. Las dos políticas exigen además el claim `merchant_id`.)*
 
 ## 7. Invitación y alta
 
@@ -242,7 +248,9 @@ con Local133», botón a la liga y vigencia.
 ## 8. Ventas, tiempo real y API
 
 - `CreateDirectSale` / `CreateCartSale`: llenan `SellerMemberId` y `SellerName` desde `ITenantContext.MemberId`.
-  Nada más cambia en la petición a Pey.
+  Nada más cambia en la petición a Pey. *(Adelantado a la 8.2: `SaleCharging` resuelve al miembro por el `UserId`
+  y lo pasa a `Sale.StartDirect/StartPush(..., seller)`. También en la 8.2, al cancelar, un vendedor adicional solo
+  encuentra sus propias ventas.)*
 - `SalesHistoryQuery` y `CashCutQuery` (`Areas/Merchant/Services`):
   - `Seller`: filtran por `SellerMemberId` (D3). El corte muestra solo lo suyo.
   - Dueño: ve todo, con filtro «Vendedor» (Todos · Yo · cada vendedor adicional) y la columna o etiqueta en cada

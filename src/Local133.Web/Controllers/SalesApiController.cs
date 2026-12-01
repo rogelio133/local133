@@ -1,6 +1,6 @@
-using Local133.Application.Auth;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Models;
+using Local133.Web.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +12,7 @@ namespace Local133.Web.Controllers;
 /// de EF Core hace que la venta de otro vendedor dé 404; sin sesión responde 401.
 /// </summary>
 [ApiController]
-[Authorize(Roles = Roles.Merchant)]
+[Authorize(Policy = AuthorizationPolicies.MerchantArea)]
 [Route("api/sales")]
 [ApiExplorerSettings(IgnoreApi = true)]
 public class SalesApiController(AppDbContext db, TimeProvider clock) : ControllerBase

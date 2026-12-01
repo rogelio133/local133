@@ -336,5 +336,7 @@ public class TrialTests(Local133WebFactory factory) : SaleFlowTestBase(factory)
         public bool IsMerchantScoped => true;
 
         public int? MerchantId => merchantId;
+
+        public int? MemberId => null;
     }
 }

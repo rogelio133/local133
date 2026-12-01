@@ -1,4 +1,3 @@
-using Local133.Application.Auth;
 using Local133.Application.Subscriptions;
 using Local133.Domain.Common;
 using Local133.Domain.Merchants;
@@ -7,6 +6,7 @@ using Local133.Domain.Subscriptions;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Models;
 using Local133.Web.Areas.Merchant.Services;
+using Local133.Web.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +15,7 @@ namespace Local133.Web.Areas.Merchant.Controllers;
 
 /// <summary>Portal del vendedor (/app): solo rol Merchant.</summary>
 [Area("Merchant")]
-[Authorize(Roles = Roles.Merchant)]
+[Authorize(Policy = AuthorizationPolicies.MerchantArea)]
 [Route("app")]
 [ApiExplorerSettings(IgnoreApi = true)]
 public class HomeController(AppDbContext db, IPlanAccess plans, TimeProvider clock) : Controller

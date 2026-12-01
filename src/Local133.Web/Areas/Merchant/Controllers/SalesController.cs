@@ -1,10 +1,10 @@
-using Local133.Application.Auth;
 using Local133.Application.Subscriptions;
 using Local133.Domain.Common;
 using Local133.Domain.Sales;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Models;
 using Local133.Web.Areas.Merchant.Services;
+using Local133.Web.Identity;
 using Local133.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,7 +18,7 @@ namespace Local133.Web.Areas.Merchant.Controllers;
 /// lectura: lo ve cualquier vendedor, también suspendido, dado de baja o con el plan vencido.
 /// </summary>
 [Area("Merchant")]
-[Authorize(Roles = Roles.Merchant)]
+[Authorize(Policy = AuthorizationPolicies.MerchantArea)]
 [Route("app/ventas")]
 [ApiExplorerSettings(IgnoreApi = true)]
 public class SalesController(AppDbContext db, IPlanAccess plans, ReceiptLinks receiptLinks, TimeProvider clock) : Controller
@@ -43,11 +43,12 @@ public class SalesController(AppDbContext db, IPlanAccess plans, ReceiptLinks re
     }
 
     /// <summary>
-    /// Exportación a Excel (5.9, Pro) con los mismos filtros que la lista, sin paginar. En Básico o vencido ⇒ 403 (el botón
+    /// Exportación a Excel (5.9, Pro; solo el dueño, 8.2) con los mismos filtros que la lista, sin paginar. En Básico o vencido ⇒ 403 (el botón
     /// no aparece; la regla se aplica aquí). Más de <see cref="SalesWorkbook.MaxRows"/> ventas ⇒ regresa a la lista
     /// con un aviso para acotar las fechas.
     /// </summary>
     [HttpGet("exportar")]
+    [Authorize(Policy = AuthorizationPolicies.MerchantOwner)]
     public async Task<IActionResult> Export(
         [FromQuery(Name = SaleStatusFilters.QueryKey)] string? status,
         [FromQuery(Name = "desde")] string? from,

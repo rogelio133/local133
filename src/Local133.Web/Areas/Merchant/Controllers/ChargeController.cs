@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Security.Claims;
-using Local133.Application.Auth;
 using Local133.Application.Sales;
 using Local133.Application.Subscriptions;
 using Local133.Domain.BankAccounts;
@@ -8,7 +7,9 @@ using Local133.Domain.Sales;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Models;
 using Local133.Web.Areas.Merchant.Services;
+using Local133.Web.Identity;
 using Local133.Web.Models;
+using Local133.Web.Notifications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +21,7 @@ namespace Local133.Web.Areas.Merchant.Controllers;
 /// dinámico o con notificación push al celular.
 /// </summary>
 [Area("Merchant")]
-[Authorize(Roles = Roles.Merchant)]
+[Authorize(Policy = AuthorizationPolicies.MerchantArea)]
 [Route("app/cobrar")]
 [ApiExplorerSettings(IgnoreApi = true)]
 public class ChargeController(
@@ -220,6 +221,11 @@ public class ChargeController(
             case CreateSaleResult.PlanRequired:
             case CreateSaleResult.PlanExpired:
                 // El formulario vuelve a calcular el estatus y el plan, y muestra el aviso correspondiente.
+                return RedirectToAction(formAction);
+
+            case CreateSaleResult.SellersNotIncluded:
+                // Vendedor adicional con el negocio en Básico o vencido (8.2, P6). El aviso fijo en la pantalla es de la 8.6.
+                TempData.NotifyError(CreateSaleResult.SellersNotIncluded.Message);
                 return RedirectToAction(formAction);
 
             case CreateSaleResult.Invalid invalid:

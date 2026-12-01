@@ -21,6 +21,8 @@ public class SaleConfiguration : IEntityTypeConfiguration<Sale>
         builder.Property(s => s.PeyCodiId).HasMaxLength(Sale.PeyCodiIdMaxLength).IsUnicode(false);
         builder.Property(s => s.PhoneNumber).HasMaxLength(PhoneNumber.Length).IsUnicode(false);
         builder.Property(s => s.ReceiptToken).HasMaxLength(Sale.ReceiptTokenLength).IsUnicode(false).IsFixedLength();
+        // Vendedor adicional que cobró (8.2): copia del nombre, como SaleItems.
+        builder.Property(s => s.SellerName).HasMaxLength(PersonName.MaxLength);
         builder.Ignore(s => s.NumRef);
         builder.Ignore(s => s.HasPaymentRequest);
         builder.Ignore(s => s.HasReceipt);
@@ -29,6 +31,10 @@ public class SaleConfiguration : IEntityTypeConfiguration<Sale>
         builder.HasOne<Merchant>()
             .WithMany()
             .HasForeignKey(s => s.MerchantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MerchantMember>()
+            .WithMany()
+            .HasForeignKey(s => s.SellerMemberId)
             .OnDelete(DeleteBehavior.Restrict);
 
         // Folio consecutivo por vendedor; el índice frena dos ventas simultáneas con el mismo folio.

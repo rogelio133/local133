@@ -726,5 +726,7 @@ public class BankAccountTests(Local133WebFactory factory) : WebTestBase(factory)
         public bool IsMerchantScoped => true;
 
         public int? MerchantId => merchantId;
+
+        public int? MemberId => null;
     }
 }

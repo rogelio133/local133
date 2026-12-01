@@ -107,5 +107,7 @@ public class NotificationServiceTests(Local133WebFactory factory) : SaleFlowTest
         public bool IsMerchantScoped => true;
 
         public int? MerchantId => merchantId;
+
+        public int? MemberId => null;
     }
 }
