@@ -1,0 +1,12 @@
+@using Local133.Domain.Common
+@model Local133.Web.Identity.UsableSellerInvitation
+@{
+    var expires = MexicoTime.ToLocal(Model.ExpiresAt).ToString("d 'de' MMMM", System.Globalization.CultureInfo.GetCultureInfo("es-MX"));
+}
+@* Aviso del alta de un vendedor adicional (8.3): el correo queda fijo porque la invitación solo sirve para él (P2). *@
+<div class="alert alert-success small" role="status" data-seller-invitation>
+    <i class="bi bi-people-fill me-1" aria-hidden="true"></i>
+    <strong>@Model.BusinessLabel</strong> te invitó a cobrar con Local133. La invitación es para
+    <strong>@Model.Email</strong> y está vigente hasta el @expires.
+    <span id="invitation-email-help" class="d-block mt-1">La cuenta se crea con ese correo. El dinero de tus cobros llega a la cuenta del negocio.</span>
+</div>

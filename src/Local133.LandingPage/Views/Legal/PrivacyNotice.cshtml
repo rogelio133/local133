@@ -4,7 +4,8 @@
     ViewData["Description"] = "Aviso de privacidad de Local133: qué datos recabamos, para qué los usamos, con quién los compartimos y cómo ejercer tus derechos ARCO.";
     ViewData["Title"] = "Aviso de privacidad";
     // Al cambiar el texto, subir LegalDocuments.CurrentPrivacyNoticeVersion. Las cookies y sus días: ReferralCookie e
-    // InvitationCookie (Web/Identity); la invitación dura Invitation.Lifetime (Domain/Waitlist).
+    // InvitationCookie (Web/Identity); la invitación dura Invitation.Lifetime (Domain/Waitlist) y la de vendedor
+    // adicional MerchantInvitation.Lifetime (Domain/Merchants), las dos de 7 días.
 }
 <partial name="_Header" />
 
@@ -44,6 +45,8 @@
             recomendó, si llegaste con uno, y la fecha y versión de este aviso que aceptaste.</li>
         <li>Identificación y negocio: tu nombre, correo electrónico y celular; el nombre, la dirección, el logo y la foto de
             tu negocio.</li>
+        <li>Vendedores adicionales: si el dueño de un negocio te invita a cobrar con su cuenta, el nombre y el correo que
+            escribe al invitarte y qué negocio te invitó; ya con tu cuenta, las ventas que cobras.</li>
         <li>Datos financieros: nombre del titular, tipo de titular (persona o empresa) y CLABE de la cuenta bancaria donde
             recibes tus cobros.</li>
         <li>Datos de operación: ventas, conceptos, productos y los pagos que recibes, con su clave de rastreo y el banco del
@@ -63,6 +66,7 @@
         <li>Lista de espera: avisarte y mandarte por correo tu invitación para crear tu cuenta. No te mandamos publicidad
             con estos datos.</li>
         <li>Crear y administrar tu cuenta.</li>
+        <li>Mandarte por correo la invitación de un negocio para cobrar como su vendedor adicional.</li>
         <li>Registrar tu cuenta bancaria ante el proveedor de pagos y el sistema CoDi para que recibas tus cobros.</li>
         <li>Generar cobros y recibos, y mostrarte tu historial y tu corte de caja.</li>
         <li>Cobrar y abonar tu suscripción: recordatorios, días de gracia y vencimiento de tu plan.</li>
@@ -90,6 +94,8 @@
         <li>El proveedor de pagos (Pey) y, a través de él, Banxico y las instituciones bancarias que participan en CoDi: tu nombre,
             tu CLABE y los datos de cada cobro y de cada pago de tu suscripción, únicamente para procesarlos.</li>
         <li>Proveedores que trabajan por cuenta nuestra: el envío de correo (Resend) y el hospedaje del sitio (Microsoft Azure).</li>
+        <li>Si eres vendedor adicional: el dueño del negocio que te invitó ve tu nombre, tu correo y las ventas que
+            cobras.</li>
         <li>Google o Facebook, si entras con ellos.</li>
         <li>Google Fonts, que recibe la dirección IP de tu navegador al cargar las tipografías del sitio.</li>
     </ul>
@@ -100,8 +106,8 @@
         <li>De sesión y de seguridad, para mantenerte dentro de tu cuenta y proteger los formularios.</li>
         <li><code>l133_ref</code>, que guarda por 30 días el código de invitación de la liga con la que llegaste, para
             aplicarlo al registrarte. Se borra al crear tu cuenta.</li>
-        <li><code>l133_inv</code>, que guarda tu invitación de la lista de espera mientras creas tu cuenta (como máximo los
-            7 días que dura). Se borra al crear tu cuenta.</li>
+        <li><code>l133_inv</code>, que guarda tu invitación (de la lista de espera o de un negocio que te invitó como vendedor
+            adicional) mientras creas tu cuenta (como máximo los 7 días que dura). Se borra al crear tu cuenta.</li>
         <li>El carrito de cobro se guarda en tu navegador solo mientras la pestaña está abierta.</li>
     </ul>
     <p>No usamos cookies de publicidad ni de analítica.</p>

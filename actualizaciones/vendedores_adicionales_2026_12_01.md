@@ -2,7 +2,7 @@
 
 Diseño para que un negocio tenga **vendedores adicionales**: personas que cobran con su propio celular y su propia
 cuenta, dentro del negocio del dueño. Incluye la regla de **una sola sesión por usuario**, que aplica a todos.
-Las subfases están en la Fase 8 de `PLAN_DESARROLLO.md` (la 8.1 está hecha desde el 2026-12-01), y la bitácora de
+Las subfases están en la Fase 8 de `PLAN_DESARROLLO.md` (la 8.1, la 8.2 y la 8.3 están hechas desde el 2026-12-01), y la bitácora de
 cada una va en `log_plan/`.
 
 ## 1. Idea general
@@ -43,16 +43,16 @@ siempre «vendedor adicional».
 | P6 (confirmada 2026-12-01, 8.2) | El plan baja a Básico o vence | Los vendedores adicionales conservan su cuenta, entran y ven su historial, pero **no cobran** (aviso «El plan del negocio no incluye vendedores adicionales»). Al volver a Pro recuperan todo, sin volver a invitarlos. |
 | P8 (confirmada 2026-12-01, 8.2) | Negocio suspendido o dado de baja | `MerchantStatus` manda sobre todo, como hoy: sus vendedores adicionales tampoco cobran. |
 | P11 (confirmada 2026-12-01, 8.2) | Folio | Sigue consecutivo por negocio (compartido); `numRef` no cambia. |
+| P1 (confirmada 2026-12-01, 8.3) | Vigencia de la invitación | 7 días, un solo uso. Reenviar revoca la anterior. |
+| P2 (confirmada 2026-12-01, 8.3) | Invitación ligada al correo | El dueño escribe nombre y correo; solo ese correo puede aceptarla (también con Google/Facebook). La cuenta nace con `EmailConfirmed = true`. |
+| P4 (confirmada 2026-12-01, 8.3) | Correo que ya tiene cuenta | No puede aceptar. Mensaje: «Ese correo ya tiene una cuenta en Local133. Pídele a quien te invitó que use otro correo.». |
 
 ### Propuestas (confirmar antes de empezar la subfase que las usa)
 
 | # | Tema | Propuesta |
 |---|---|---|
-| P1 | Vigencia de la invitación | 7 días, un solo uso, como la de 7.1. Reenviar revoca la anterior. |
-| P2 | Invitación ligada al correo | Sí. El dueño escribe nombre y correo; solo ese correo puede aceptarla (también con Google/Facebook). La cuenta nace con `EmailConfirmed = true`. |
 | P3 | Cómo llega | Correo del sistema (Resend) **y** botón «Copiar liga» para mandarla por WhatsApp. La liga solo sirve para ese correo. |
-| P4 | Correo que ya tiene cuenta | No puede aceptar (un usuario pertenece a un solo negocio, sea como dueño o como vendedor adicional). Mensaje: «Ese correo ya tiene una cuenta en Local133. Pídele a quien te invitó que use otro correo.». |
-| P5 | Invitaciones pendientes | Cuentan contra el límite (3 = activos + pendientes). |
+| P5 | Invitaciones pendientes | Cuentan contra el límite (3 = activos + pendientes). *(8.3: el servicio de invitar ya lo aplica; se confirma en la 8.4.)* |
 | P7 | Más vendedores que el límite (p. ej. se bajó el parámetro) | Ninguno se desactiva solo; el dueño no puede invitar más hasta quedar dentro del límite. Los que ya existen siguen cobrando. |
 | P9 | Recibo público | Sin «Te atendió» en esta versión. |
 | P10 | Uso justo | Se sigue contando por negocio (`FairUse`) e incluye las ventas de los vendedores adicionales. |
@@ -95,6 +95,11 @@ Mismo patrón que `Domain/Waitlist/Invitation.cs` (7.1). Para no duplicar la ló
 | `MerchantMemberId` | Nulo hasta que se acepta. |
 
 `IsUsable(now)`, `Revoke(now)`, `Issue(...)` como en 7.1.
+
+*(8.3: el token se extrajo a `Domain/Common/InvitationToken` (`New`, `Hash`, `HasShape`) y `Invitation` delega en él.
+Se agregó `MarkUsed(memberId, now)`, aunque el alta usa la actualización condicional equivalente en la base. Índice
+único filtrado `(MerchantId, Email)` de las abiertas. `SystemSettings.MaxAdditionalSellers` llegó en la 8.3, sin
+pantalla: el alta lo necesita como tope.)*
 
 ### Cambios a entidades que ya existen
 
@@ -214,7 +219,8 @@ Controlador anónimo como `InvitationLinksController` (7.1), con `noindex` y `pr
 
 - Invitación utilizable: guarda el token en una cookie (la de 7.1 con un tipo, o una aparte, `SellerInvitationCookie`)
   y redirige a `Register` con el correo ya escrito y de solo lectura, y el texto «{Negocio} te invitó a cobrar con
-  Local133».
+  Local133». *(8.3: se reusa `l133_inv` (`InvitationCookie`) sin tipo; el token se busca en las dos tablas
+  (`Web/Identity/SellerInvitations`). El aviso de privacidad pasó a la versión `2026-12-01`.)*
 - Vencida, usada, revocada o inexistente: vista «Tu invitación venció o ya se usó. Pídele una nueva a quien te
   invitó.».
 - Con sesión iniciada: al inicio de su rol (no se mezcla una cuenta existente con la invitación).
@@ -231,13 +237,19 @@ Puerta única del alta del vendedor adicional (no crea `Merchant`):
 3. Revisa el límite del plan dentro de la transacción.
 4. Errores con mensajes en una clase como `InvitationMessages`.
 
+*(8.3, confirmado: el límite en el alta es un **tope duro** sobre los activos (`SystemSettings.MaxAdditionalSellers`),
+con el renglón del negocio bloqueado (`MerchantRowLock`, mismo orden que el servicio de invitar). El plan no se revisa
+al aceptar: con Básico o vencido la cuenta se crea y no cobra (P6). El nombre llega prellenado con el del dueño y la
+persona puede corregirlo; se guarda en `MerchantMember.DisplayName`. Mensajes en `SellerInvitationMessages`.)*
+
 ### `Register.cshtml.cs` y `ExternalLogin.cshtml.cs`
 
 - Con una invitación de vendedor adicional: llaman a `CreateSellerAsync` en vez de `CreateMerchantAsync`, y **brincan
   el candado** de `Registration:Mode=InviteOnly` y la lista de espera.
 - El formulario no pide nombre del negocio ni código de referido; sí pide aceptar términos.
 - Google/Facebook: la cookie de la invitación sobrevive el viaje al proveedor (igual que en 7.1). Si el correo del
-  proveedor no coincide con el de la invitación, falla con el mensaje de P2.
+  proveedor no coincide con el de la invitación, falla con el mensaje de P2. *(8.3: sin correo del proveedor también
+  falla, porque la liga se puede copiar y abrirla no prueba el correo. Regresa a Register con el aviso; P4 igual.)*
 - Al terminar: borra la cookie de la invitación e inicia sesión (sesión única: genera `sid`).
 
 ### Correo de invitación
@@ -325,7 +337,7 @@ Integración (`[Trait("Category","SqlServer")]`, con `Local133WebFactory`):
 |---|---|---|
 | 8.1 Sesión única | Sección 4: `CurrentSessionId`, `AppSignInManager`, validación por petición, aviso en el login, `SessionEnded`. Aplica a todos. | — |
 | 8.2 Modelo y acceso | `MerchantMember`, `Sale.SellerMemberId`/`SellerName`, rol `Seller`, claims, tenant, políticas `MerchantArea`/`MerchantOwner`, `CurrentMerchant`, `PostLoginRedirect`. | 8.1 |
-| 8.3 Invitación y alta | `MerchantInvitation`, liga, correo, `CreateSellerAsync`, `Register` y `ExternalLogin`. | 8.2 |
+| 8.3 Invitación y alta ✅ | `MerchantInvitation`, liga, correo, `CreateSellerAsync`, `Register` y `ExternalLogin`. Servicio `ISellerInvitationActions` sin pantalla. | 8.2 |
 | 8.4 Pantalla del dueño | «Vendedores adicionales»: invitar, reenviar, revocar, desactivar, reactivar; límite por plan; `MaxAdditionalSellers` en Parámetros. | 8.3 |
 | 8.5 Ventas por vendedor | Atribución, historial, corte, detalle y API filtrados; filtro y columna del dueño; Excel; grupos del hub. | 8.2 |
 | 8.6 Experiencia y cierre | Barra y Más del vendedor adicional, aviso de P6, admin, auditoría, tabla de planes y portada sin «Próximamente», docs de `docs/claude/`. | 8.4, 8.5 |

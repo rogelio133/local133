@@ -88,6 +88,7 @@ public static class IdentitySetup
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<Invitations>();
+        services.AddScoped<SellerInvitations>();
         services.AddScoped<AccountRegistration>();
         services.AddScoped<AdminSeeder>();
 

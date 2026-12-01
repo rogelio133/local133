@@ -29,6 +29,7 @@ public class SystemSettings : Entity
     public const int DefaultReferralRewardsPerYear = 12;
     public const decimal DefaultReferralWelcomeDiscountRate = 0.30m;
     public const decimal DefaultReferenceTerminalFeeRate = 0.035m;
+    public const int DefaultMaxAdditionalSellers = 3;
 
     /// <summary>Tasa de IVA incluida en los precios (0.16 = 16 %), para desglosarlo.</summary>
     public decimal VatRate { get; set; } = DefaultVatRate;
@@ -83,4 +84,10 @@ public class SystemSettings : Entity
 
     /// <summary>Comisión de referencia de una terminal (sin IVA) para el resumen mensual; es una estimación.</summary>
     public decimal ReferenceTerminalFeeRate { get; set; } = DefaultReferenceTerminalFeeRate;
+
+    /// <summary>
+    /// Vendedores adicionales por negocio con Prueba o Pro (D5; Básico y vencido: 0). Tope duro al aceptar una
+    /// invitación (8.3); en Parámetros desde la 8.4.
+    /// </summary>
+    public int MaxAdditionalSellers { get; set; } = DefaultMaxAdditionalSellers;
 }

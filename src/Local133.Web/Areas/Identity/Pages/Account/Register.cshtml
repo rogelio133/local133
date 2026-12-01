@@ -2,13 +2,23 @@
 @model RegisterModel
 @{
     ViewData["Title"] = "Crear cuenta";
+    var isSeller = Model.SellerInvitation is not null;
+    var fixedEmail = isSeller || Model.Invitation is not null;
 }
 <div class="row justify-content-center">
     <div class="col-sm-10 col-md-7 col-lg-5">
         <h1 class="h3 mb-1">@ViewData["Title"]</h1>
         <p class="text-body-secondary">Regístrate para poder cobrar con CoDi®</p>
 
-        @if (Model.Invitation is not null)
+        @if (!string.IsNullOrEmpty(Model.SellerNotice))
+        {
+            <div class="alert alert-danger small" role="alert" data-seller-notice>@Model.SellerNotice</div>
+        }
+        @if (isSeller)
+        {
+            <partial name="_SellerInvitationNotice" model="Model.SellerInvitation" />
+        }
+        else if (Model.Invitation is not null)
         {
             <partial name="_InvitationNotice" model="Model.Invitation" />
         }
@@ -17,7 +27,7 @@
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
             <partial name="_OwnerNameField" for="Input" />
             <div class="form-floating mb-3">
-                @if (Model.Invitation is not null)
+                @if (fixedEmail)
                 {
                     <input asp-for="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="nombre@ejemplo.com" readonly aria-describedby="invitation-email-help" />
                 }
@@ -39,7 +49,10 @@
                 <label asp-for="Input.ConfirmPassword"></label>
                 <span asp-validation-for="Input.ConfirmPassword" class="text-danger small"></span>
             </div>
-            <partial name="_ReferralCodeField" for="Input" />
+            @if (!isSeller)
+            {
+                <partial name="_ReferralCodeField" for="Input" />
+            }
             <partial name="_AcceptLegalCheckbox" for="Input" />
             <button id="registerSubmit" type="submit" class="w-100 btn btn-lg btn-primary">Crear cuenta</button>
         </form>

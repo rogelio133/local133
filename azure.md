@@ -390,3 +390,10 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 - **Migración** `AdditionalSellersModel`: tabla `MerchantMembers`, columnas `Sales.SellerMemberId` y `Sales.SellerName`, y el rol `Seller` sembrado en `AspNetRoles`. Se aplica sola al arrancar (`DatabaseMigrationSetup`). Sin recursos, App Settings, secretos, jobs ni webhooks nuevos.
 - Las sesiones abiertas siguen sirviendo: los claims del dueño no cambian (el vendedor adicional solo existe desde la 8.3/8.4, con su invitación).
 - Pey, la metadata del cobro y el webhook no cambian: el cobro de un vendedor adicional va con el `bankAccountId` del negocio.
+
+### Fase 8.3 — Invitación y alta del vendedor adicional
+- **Migración** `SellerInvitations`: tabla `MerchantInvitations` y columna `SystemSettings.MaxAdditionalSellers` (3). Se aplica sola al arrancar (`DatabaseMigrationSetup`). Sin recursos, secretos, jobs ni webhooks nuevos.
+- **Liga del correo** `/equipo/invitacion/{token}`: se arma con `App:PublicBaseUrl` (`App__PublicBaseUrl`) como la de la lista de espera; en producción tiene que ser el dominio público del portal o el correo llevará `localhost`. El correo sale por Resend (`Resend__ApiKey`), como los demás.
+- **Aviso de privacidad `2026-12-01`** (`LegalDocuments.CurrentPrivacyNoticeVersion`, compartido): publicar la portada y el portal desde el mismo commit, la portada antes o junto con el portal.
+- El alta del vendedor adicional no depende de `Registration__Mode`: con `InviteOnly` entra igual con la invitación del dueño.
+- Mientras no haya pantalla del dueño (8.4) no se emiten invitaciones en producción: publicar la 8.3 no cambia nada visible para los vendedores.

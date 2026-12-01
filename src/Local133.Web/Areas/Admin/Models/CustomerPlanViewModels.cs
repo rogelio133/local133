@@ -260,6 +260,9 @@ public static class PlanLabels
         AuditAction.WaitlistInvitationResent => "Invitación reenviada",
         AuditAction.WaitlistInvitationRevoked => "Invitación revocada",
         AuditAction.WaitlistDiscarded => "Lista de espera: descartada",
+        AuditAction.SellerInvited => "Vendedor adicional invitado",
+        AuditAction.SellerInvitationResent => "Vendedor adicional: invitación reenviada",
+        AuditAction.SellerInvitationRevoked => "Vendedor adicional: invitación revocada",
         _ => action.ToString(),
     };
 }

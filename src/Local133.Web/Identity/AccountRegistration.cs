@@ -3,10 +3,13 @@ using Local133.Domain.Legal;
 using Local133.Domain.Merchants;
 using Local133.Domain.Subscriptions;
 using Local133.Domain.Waitlist;
+using Local133.Domain.Settings;
 using Local133.Infrastructure.Identity;
+using Local133.Infrastructure.Merchants;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Hosting;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -15,13 +18,15 @@ namespace Local133.Web.Identity;
 /// <summary>
 /// Alta de vendedores: usuario + rol <c>Merchant</c> + (cuenta externa) + <see cref="Merchant"/> en
 /// <see cref="MerchantStatus.PendingBankAccount"/>, todo en una transacción. Toda alta de vendedor pasa por aquí
-/// (Register, ExternalLogin, pruebas) para que nunca quede un usuario sin su Merchant.
+/// (Register, ExternalLogin, pruebas) para que nunca quede un usuario sin su Merchant. También el alta del vendedor
+/// adicional por invitación del dueño (<see cref="CreateSellerAsync"/>, 8.3).
 /// </summary>
 public class AccountRegistration(
     UserManager<ApplicationUser> userManager,
     AppDbContext db,
     TimeProvider clock,
     Invitations invitations,
+    SellerInvitations sellerInvitations,
     IOptions<RegistrationOptions> registrationOptions)
 {
     /// <summary>Intentos de generar un código de invitación que no exista (32⁶ ≈ mil millones de códigos).</summary>
@@ -128,6 +133,108 @@ public class AccountRegistration(
             // Otro registro la usó, o el admin la revocó, entre la revisión y aquí.
             await transaction.RollbackAsync();
             return Failed(InvitationMessages.InvalidError, InvitationMessages.Invalid);
+        }
+
+        await transaction.CommitAsync();
+        return result;
+    }
+
+    /// <summary>
+    /// Alta de un vendedor adicional (8.3): usuario + rol <c>Seller</c> + (cuenta externa) + <see cref="MerchantMember"/>
+    /// activo, y la invitación usada, en una transacción. No crea <see cref="Merchant"/>. No depende de
+    /// <c>Registration:Mode</c>: la invitación del dueño basta. El llamador crea <paramref name="user"/> con
+    /// <c>EmailConfirmed = true</c> (P2) y los documentos legales aceptados.
+    /// </summary>
+    /// <param name="displayName">Nombre de la persona (<see cref="PersonName"/>); se guarda en el miembro.</param>
+    /// <param name="invitationToken">Token de la cookie <see cref="InvitationCookie"/>.</param>
+    public async Task<IdentityResult> CreateSellerAsync(
+        ApplicationUser user, string? displayName, string? password, UserLoginInfo? login, string? invitationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        if (!PersonName.IsValid(displayName))
+        {
+            return Failed("InvalidOwnerName", string.IsNullOrWhiteSpace(displayName) ? OwnerNameMessages.Required : OwnerNameMessages.Invalid);
+        }
+
+        var invitation = await sellerInvitations.FindUsableAsync(invitationToken);
+        if (invitation is null)
+        {
+            return Failed(SellerInvitationMessages.InvalidError, SellerInvitationMessages.Invalid);
+        }
+        if (!WaitlistEmail.AreSame(invitation.Email, user.Email))
+        {
+            return Failed(SellerInvitationMessages.EmailMismatchError, string.Format(SellerInvitationMessages.EmailMismatch, invitation.Email));
+        }
+        if (await userManager.FindByEmailAsync(invitation.Email) is not null)
+        {
+            // P4: un usuario pertenece a un solo negocio, como dueño o como vendedor adicional.
+            return Failed(SellerInvitationMessages.EmailTakenError, SellerInvitationMessages.EmailTaken);
+        }
+
+        // UserManager guarda en cada llamada sobre el mismo DbContext (scoped): la transacción las abarca todas.
+        await using var transaction = await db.Database.BeginTransactionAsync();
+
+        IdentityResult result;
+        try
+        {
+            result = password is null ? await userManager.CreateAsync(user) : await userManager.CreateAsync(user, password);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            // Otra alta con el mismo correo (la misma liga en dos pestañas) insertó primero: la ganadora usa la invitación.
+            await transaction.RollbackAsync();
+            return Failed(SellerInvitationMessages.InvalidError, SellerInvitationMessages.Invalid);
+        }
+        if (result.Succeeded)
+        {
+            result = await userManager.AddToRoleAsync(user, Roles.Seller);
+        }
+        if (result.Succeeded && login is not null)
+        {
+            result = await userManager.AddLoginAsync(user, login);
+        }
+        if (!result.Succeeded)
+        {
+            await transaction.RollbackAsync();
+            // El correo es también el nombre de usuario: otra alta con el mismo correo pudo ganar la carrera.
+            return result.Errors.Any(e => e.Code is nameof(IdentityErrorDescriber.DuplicateEmail) or nameof(IdentityErrorDescriber.DuplicateUserName))
+                ? Failed(SellerInvitationMessages.EmailTakenError, SellerInvitationMessages.EmailTaken)
+                : result;
+        }
+
+        // Candado del negocio (mismo orden que las invitaciones del dueño) y tope duro: dos altas a la vez con
+        // invitaciones distintas no rebasan el límite.
+        if (await MerchantRowLock.LockAsync(db, invitation.MerchantId) is null)
+        {
+            await transaction.RollbackAsync();
+            return Failed(SellerInvitationMessages.InvalidError, SellerInvitationMessages.Invalid);
+        }
+
+        var max = await db.SystemSettings.AsNoTracking()
+            .Where(s => s.Id == SystemSettings.SingletonId).Select(s => s.MaxAdditionalSellers).SingleAsync();
+        var active = await db.MerchantMembers.IgnoreQueryFilters()
+            .CountAsync(m => m.MerchantId == invitation.MerchantId && m.IsActive);
+        if (active >= max)
+        {
+            await transaction.RollbackAsync();
+            return Failed(SellerInvitationMessages.LimitReachedError, SellerInvitationMessages.LimitReached);
+        }
+
+        var now = clock.GetUtcNow();
+        var member = MerchantMember.Create(invitation.MerchantId, user.Id, displayName!, invitation.CreatedByUserId, now);
+        db.MerchantMembers.Add(member);
+        await db.SaveChangesAsync();
+
+        // Si dos altas llegan con el mismo token, solo a una le afecta una fila.
+        var used = await db.MerchantInvitations.IgnoreQueryFilters()
+            .Where(i => i.Id == invitation.Id && i.UsedAt == null && i.RevokedAt == null && i.ExpiresAt > now)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(i => i.UsedAt, now)
+                .SetProperty(i => i.MerchantMemberId, member.Id));
+        if (used != 1)
+        {
+            await transaction.RollbackAsync();
+            return Failed(SellerInvitationMessages.InvalidError, SellerInvitationMessages.Invalid);
         }
 
         await transaction.CommitAsync();

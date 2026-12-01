@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Local133.Domain.Common;
 
 namespace Local133.Domain.Waitlist;
@@ -13,12 +11,10 @@ public class Invitation : Entity
     public static readonly TimeSpan Lifetime = TimeSpan.FromDays(7);
 
     /// <summary>SHA-256 en hexadecimal.</summary>
-    public const int TokenHashLength = 64;
+    public const int TokenHashLength = InvitationToken.HashLength;
 
     /// <summary>Token en base64url de 32 bytes, sin relleno: 43 caracteres.</summary>
-    public const int TokenLength = 43;
-
-    private const int TokenBytes = 32;
+    public const int TokenLength = InvitationToken.Length;
 
     public int WaitlistEntryId { get; private set; }
 
@@ -44,7 +40,7 @@ public class Invitation : Entity
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentException.ThrowIfNullOrWhiteSpace(createdByUserId);
 
-        var token = Base64UrlEncode(RandomNumberGenerator.GetBytes(TokenBytes));
+        var token = InvitationToken.New();
         var invitation = new Invitation
         {
             WaitlistEntryId = entry.Id,
@@ -73,16 +69,8 @@ public class Invitation : Entity
     }
 
     /// <summary>Hash con el que se guarda y se busca el token.</summary>
-    public static string HashToken(string token)
-    {
-        ArgumentNullException.ThrowIfNull(token);
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token))).ToLowerInvariant();
-    }
+    public static string HashToken(string token) => InvitationToken.Hash(token);
 
     /// <summary>Forma de un token emitido (43 caracteres base64url): las ligas con otra forma ni se buscan.</summary>
-    public static bool HasTokenShape(string? token) =>
-        token is { Length: TokenLength } && token.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
-
-    private static string Base64UrlEncode(byte[] bytes) =>
-        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    public static bool HasTokenShape(string? token) => InvitationToken.HasShape(token);
 }

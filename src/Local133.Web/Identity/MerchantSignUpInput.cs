@@ -59,3 +59,27 @@ public static class InvitationMessages
     /// <summary>TempData que Login pinta como alerta con la liga a la lista de espera.</summary>
     public const string LoginNoticeKey = "invitation-required";
 }
+
+/// <summary>Errores y avisos del alta de un vendedor adicional por invitación del dueño (8.3).</summary>
+public static class SellerInvitationMessages
+{
+    /// <summary><c>IdentityError.Code</c>: la invitación venció, ya se usó, se revocó o no existe.</summary>
+    public const string InvalidError = "SellerInvitationInvalid";
+
+    /// <summary><c>IdentityError.Code</c>: el correo no es el de la invitación (P2).</summary>
+    public const string EmailMismatchError = "SellerInvitationEmailMismatch";
+
+    /// <summary><c>IdentityError.Code</c>: el correo ya tiene una cuenta (P4).</summary>
+    public const string EmailTakenError = "SellerInvitationEmailTaken";
+
+    /// <summary><c>IdentityError.Code</c>: el negocio ya tiene el máximo de vendedores adicionales activos.</summary>
+    public const string LimitReachedError = "SellerInvitationLimitReached";
+
+    public const string Invalid = "Tu invitación venció o ya se usó. Pídele una nueva a quien te invitó.";
+    public const string EmailMismatch = "Tu invitación es para {0}. Entra con la cuenta de Google o Facebook de ese correo, o crea tu cuenta con contraseña.";
+    public const string EmailTaken = "Ese correo ya tiene una cuenta en Local133. Pídele a quien te invitó que use otro correo.";
+    public const string LimitReached = "El negocio ya tiene el máximo de vendedores adicionales. Pídele a quien te invitó que revise su lista.";
+
+    /// <summary>TempData con el aviso que ExternalLogin deja para Register (correo distinto o con cuenta).</summary>
+    public const string RegisterNoticeKey = "seller-invitation-notice";
+}

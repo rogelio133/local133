@@ -26,6 +26,7 @@ public class RegisterModel(
     SignInManager<ApplicationUser> signInManager,
     AccountRegistration registration,
     Invitations invitations,
+    SellerInvitations sellerInvitations,
     IOptions<RegistrationOptions> registrationOptions,
     TimeProvider clock,
     ILogger<RegisterModel> logger,
@@ -40,6 +41,15 @@ public class RegisterModel(
 
     /// <summary>Invitación vigente de la cookie (7.1): fija el correo y crea la cuenta ya confirmada.</summary>
     public UsableInvitation Invitation { get; set; }
+
+    /// <summary>
+    /// Invitación del dueño a un vendedor adicional (8.3), de la misma cookie: fija el correo, crea la cuenta confirmada
+    /// con el rol <c>Seller</c> y no depende de <c>Registration:Mode</c>.
+    /// </summary>
+    public UsableSellerInvitation SellerInvitation { get; set; }
+
+    /// <summary>Aviso que deja ExternalLogin cuando el correo del proveedor no sirve para la invitación.</summary>
+    public string SellerNotice { get; set; }
 
     public class InputModel : MerchantSignUpInput
     {
@@ -63,6 +73,21 @@ public class RegisterModel(
     /// <param name="codigo">Código de invitación de la liga <c>/r/{código}</c>; sin él, el de la cookie.</param>
     public async Task<IActionResult> OnGetAsync(string returnUrl = null, string codigo = null)
     {
+        // Vendedor adicional (8.3): la invitación del dueño manda sobre el candado del registro.
+        SellerInvitation = await sellerInvitations.FromCookieAsync(Request);
+        if (SellerInvitation is not null)
+        {
+            ReturnUrl = returnUrl;
+            SellerNotice = TempData[SellerInvitationMessages.RegisterNoticeKey] as string;
+            ExternalLogins = (await signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
+            Input = new InputModel { Email = SellerInvitation.Email, OwnerName = SellerInvitation.DisplayName };
+            return Page();
+        }
+        if (await sellerInvitations.CookieHasSellerTokenAsync(Request))
+        {
+            return SellerInvitationUnusable();
+        }
+
         // Registro cerrado (7.1): sin una invitación vigente, a la lista de espera (con el código, si lo trae).
         Invitation = await invitations.FromCookieAsync(Request);
         if (Invitation is null && !registrationOptions.Value.IsOpen)
@@ -83,6 +108,17 @@ public class RegisterModel(
 
     public async Task<IActionResult> OnPostAsync(string returnUrl = null)
     {
+        SellerInvitation = await sellerInvitations.FromCookieAsync(Request);
+        if (SellerInvitation is not null)
+        {
+            return await RegisterSellerAsync(returnUrl);
+        }
+        if (await sellerInvitations.CookieHasSellerTokenAsync(Request))
+        {
+            // Venció, se usó o se revocó desde que abrió la página.
+            return SellerInvitationUnusable();
+        }
+
         Invitation = await invitations.FromCookieAsync(Request);
         if (Invitation is null && !registrationOptions.Value.IsOpen)
         {
@@ -142,5 +178,49 @@ public class RegisterModel(
         await emailSender.SendEmailAsync(Input.Email, AccountEmails.ConfirmSubject, AccountEmails.ConfirmBody(callbackUrl, PersonName.FirstName(Input.OwnerName)));
 
         return RedirectToPage("RegisterConfirmation", new { email = Input.Email, returnUrl });
+    }
+
+    /// <summary>Alta del vendedor adicional (8.3) con la invitación de la cookie: correo fijo, sin código de referido.</summary>
+    private async Task<IActionResult> RegisterSellerAsync(string returnUrl)
+    {
+        // El correo de la invitación manda (P2): el campo es de solo lectura y no se confía en lo que llegue.
+        Input.Email = SellerInvitation.Email;
+        Input.ReferralCode = null;
+        ModelState.Remove($"{nameof(Input)}.{nameof(Input.Email)}");
+        ModelState.Remove($"{nameof(Input)}.{nameof(Input.ReferralCode)}");
+
+        ReturnUrl = returnUrl;
+        ExternalLogins = (await signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
+        if (!ModelState.IsValid)
+        {
+            return Page();
+        }
+
+        var user = new ApplicationUser { UserName = Input.Email, Email = Input.Email, EmailConfirmed = true }
+            .AcceptLegalDocuments(clock.GetUtcNow());
+        var result = await registration.CreateSellerAsync(
+            user, Input.OwnerName, Input.Password, login: null, InvitationCookie.Read(Request));
+        if (!result.Succeeded)
+        {
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(string.Empty, error.Description);
+            }
+            return Page();
+        }
+
+        InvitationCookie.Delete(Response);
+        logger.LogInformation("Vendedor adicional {UserId} registrado con correo y contraseña.", user.Id);
+
+        // Persistente, como el alta con proveedor: en la PWA de Android una cookie de sesión se pierde al cerrarla.
+        await signInManager.SignInAsync(user, isPersistent: true);
+        return LocalRedirect(await PostLoginRedirect.ResolveAsync(userManager, user, returnUrl, Url.IsLocalUrl));
+    }
+
+    /// <summary>La cookie trae una invitación de vendedor adicional que ya no sirve: se borra y se avisa.</summary>
+    private IActionResult SellerInvitationUnusable()
+    {
+        InvitationCookie.Delete(Response);
+        return Redirect(Url.Content("~" + InvitationLinksController.SellerUnusablePath));
     }
 }

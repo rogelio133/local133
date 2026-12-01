@@ -33,6 +33,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     /// <summary>Vendedores adicionales de cada negocio (8.2; con filtro de tenant).</summary>
     public DbSet<MerchantMember> MerchantMembers => Set<MerchantMember>();
 
+    /// <summary>Invitaciones a vendedores adicionales (8.3). La búsqueda anónima por token va con <c>IgnoreQueryFilters</c>.</summary>
+    public DbSet<MerchantInvitation> MerchantInvitations => Set<MerchantInvitation>();
+
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
 
     public DbSet<Sale> Sales => Set<Sale>();
@@ -91,6 +94,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
 
         // Filtros multi-tenant (referencian propiedades del contexto para que se parametricen por instancia).
         modelBuilder.Entity<MerchantMember>().HasQueryFilter(m => !IsMerchantScoped || m.MerchantId == CurrentMerchantId);
+        modelBuilder.Entity<MerchantInvitation>().HasQueryFilter(i => !IsMerchantScoped || i.MerchantId == CurrentMerchantId);
         modelBuilder.Entity<BankAccount>().HasQueryFilter(b => !IsMerchantScoped || b.MerchantId == CurrentMerchantId);
         modelBuilder.Entity<Sale>().HasQueryFilter(s => !IsMerchantScoped || s.MerchantId == CurrentMerchantId);
         modelBuilder.Entity<SaleItem>().HasQueryFilter(i => !IsMerchantScoped || i.MerchantId == CurrentMerchantId);
