@@ -72,6 +72,16 @@ public class LandingPageTests
     }
 
     [Fact]
+    public async Task El_pie_lleva_el_correo_de_contacto()
+    {
+        var html = await GetHomeAsync();
+
+        // 2026-12-02: contacto@ reenvía con ImprovMX (azure.md); el mismo correo de los textos legales.
+        Assert.Contains("<h2 id=\"pie-contacto\" class=\"footer-column-title\">Contacto</h2>", html);
+        Assert.Contains("<a class=\"footer-link\" href=\"mailto:contacto@local133.com.mx\" data-footer-contact>contacto@local133.com.mx</a>", html);
+    }
+
+    [Fact]
     public async Task Cada_CoDi_lleva_la_marca_registrada()
     {
         var text = TextOf(await GetHomeAsync());
@@ -263,11 +273,12 @@ public class LandingPageTests
     {
         var html = await GetHomeAsync();
 
-        // Lugares de fundador, correo y WhatsApp de contacto: pendientes (log_plan/portada-nueva.md).
+        // Lugares de fundador: pendientes (log_plan/portada-nueva.md). El contacto es contacto@ (2026-12-02), sin
+        // WhatsApp; hola@notificaciones solo envía y no recibe respuestas.
         Assert.DoesNotContain("Quedan", html);
         Assert.DoesNotContain("[N]", html);
         Assert.DoesNotContain("hola@notificaciones", html);
-        Assert.DoesNotContain("Contacto", html);
+        Assert.DoesNotContain("wa.me", html);
     }
 
     [Fact]
