@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Local133.IntegrationTests.Identity;
 
-/// <summary>Login y alta con proveedor externo (falso, en lugar de Google/Facebook) y ligado desde Manage.</summary>
+/// <summary>Login y alta con proveedor externo (falso, en lugar de Google) y ligado desde Manage.</summary>
 public class ExternalLoginTests(Local133WebFactory factory) : WebTestBase(factory)
 {
     private const string ProviderEmail = "externo@prueba.mx";

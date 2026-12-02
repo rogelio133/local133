@@ -30,6 +30,15 @@ public class LandingPageTests
         return await factory.CreateClient().GetStringAsync("/" + query);
     }
 
+    /// <summary>
+    /// Reemplaza Home:RotatingWords por <paramref name="words"/>. La configuración mezcla los arreglos por índice: hay que
+    /// vaciar también los índices que sobran del appsettings.json, sin depender de cuántas palabras tenga.
+    /// </summary>
+    private static (string Key, string Value)[] RotatingWords(params string[] words) =>
+        Enumerable.Range(0, Math.Max(words.Length, 50))
+            .Select(i => ($"Home:RotatingWords:{i}", i < words.Length ? words[i] : ""))
+            .ToArray();
+
     /// <summary>Texto de la página sin etiquetas, con entidades decodificadas y espacios juntados.</summary>
     private static string TextOf(string html) =>
         Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]*?>", " ")), @"\s+", " ");
@@ -168,13 +177,7 @@ public class LandingPageTests
     [Fact]
     public async Task Hero_cierre_y_hecho_para_salen_de_las_palabras_configuradas()
     {
-        var html = await GetHomeAsync("",
-            ("Home:RotatingWords:0", "puesto"),
-            ("Home:RotatingWords:1", "local"),
-            ("Home:RotatingWords:2", "consultorio"),
-            ("Home:RotatingWords:3", ""),
-            ("Home:RotatingWords:4", ""),
-            ("Home:RotatingWords:5", ""));
+        var html = await GetHomeAsync("", RotatingWords("puesto", "local", "consultorio"));
 
         const string rotating =
             "data-rotating-words=\"[&quot;puesto&quot;,&quot;local&quot;,&quot;consultorio&quot;]\">puesto</span>";
@@ -191,13 +194,7 @@ public class LandingPageTests
     [Fact]
     public async Task Con_una_sola_palabra_no_carga_la_animacion()
     {
-        var html = await GetHomeAsync("",
-            ("Home:RotatingWords:0", "puesto"),
-            ("Home:RotatingWords:1", ""),
-            ("Home:RotatingWords:2", ""),
-            ("Home:RotatingWords:3", ""),
-            ("Home:RotatingWords:4", ""),
-            ("Home:RotatingWords:5", ""));
+        var html = await GetHomeAsync("", RotatingWords("puesto"));
 
         Assert.Contains("<span class=\"rotating-word hero-word\">puesto</span>", html);
         Assert.Contains("<span class=\"rotating-word closing-rotating-word\">puesto</span>", html);
@@ -265,7 +262,9 @@ public class LandingPageTests
         Assert.Contains("Catálogo de productos Solo lectura ✓ Sí", text);
         Assert.Contains("Cobro con productos (carrito) — No ✓ Sí", text);
         Assert.Contains("Recibo por WhatsApp y «Compartir» «Cobrado con Local133» Con tu logo", text);
-        Assert.Equal(11, Regex.Matches(html, "<th scope=\"row\">").Count);
+        Assert.Equal(10, Regex.Matches(html, "<th scope=\"row\">").Count);
+        // «Próximamente» oculto (2026-12-01): ni en la tabla ni en Herramientas.
+        Assert.DoesNotContain("Próximamente", text);
     }
 
     [Fact]
@@ -286,8 +285,8 @@ public class LandingPageTests
     {
         var html = await GetHomeAsync();
 
-        // Títulos de sección, «Próximamente», tu dinero, tabla de planes, fundador, Invita y gana, preguntas y cierre.
-        Assert.Equal(11, Regex.Matches(html, @"\sdata-reveal[\s>]").Count);
+        // Títulos de sección, tu dinero, tabla de planes, fundador, Invita y gana, preguntas y cierre («Próximamente» está oculto).
+        Assert.Equal(10,Regex.Matches(html, @"\sdata-reveal[\s>]").Count);
         // Pasos, herramientas, tu dinero, precios e Invita y gana: sus tarjetas aparecen escalonadas.
         Assert.Equal(5, Regex.Matches(html, @"\sdata-reveal-stagger[\s>]").Count);
         Assert.Contains("data-carousel-track data-reveal-stagger>", html);
@@ -324,7 +323,6 @@ public class LandingPageTests
     [InlineData("/img/local133-logo-480.png")]
     [InlineData("/img/toldo-patron.svg")]
     [InlineData("/js/landing.js")]
-    [InlineData("/js/section-index.js")]
     [InlineData("/css/landing.css")]
     public async Task Sirve_los_archivos_de_la_portada(string path)
     {

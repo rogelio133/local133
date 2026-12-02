@@ -144,7 +144,7 @@ public class Local133WebFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
             services.AddTransient<IStartupFilter, ChallengeEndpointsStartupFilter>();
 
-            // Proveedor externo falso: las pruebas no dependen de Google/Facebook ni de sus secretos.
+            // Proveedor externo falso: las pruebas no dependen de Google ni de sus secretos.
             services.AddSingleton(ExternalUser);
             services.AddAuthentication()
                 .AddScheme<AuthenticationSchemeOptions, FakeExternalAuthHandler>(FakeExternalAuthHandler.SchemeName, "Proveedor", _ => { });

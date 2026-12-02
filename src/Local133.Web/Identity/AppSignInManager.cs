@@ -12,7 +12,7 @@ using Microsoft.Extensions.Options;
 namespace Local133.Web.Identity;
 
 /// <summary>
-/// Sesión única (8.1). Todo inicio de sesión (contraseña, Google/Facebook, alta, confirmación de correo) pasa por
+/// Sesión única (8.1). Todo inicio de sesión (contraseña, Google, alta, confirmación de correo) pasa por
 /// <see cref="SignInWithClaimsAsync"/>: genera una sesión nueva, la guarda en <c>CurrentSessionId</c>, la pone en el
 /// claim <see cref="AppClaimTypes.SessionId"/> y avisa a la sesión anterior (<see cref="SalesHub.SessionEndedEvent"/>).
 /// <see cref="RefreshSignInAsync"/> conserva la sesión de la cookie; <see cref="SignOutAsync"/> la limpia.
@@ -57,7 +57,7 @@ public sealed class AppSignInManager(
     }
 
     /// <summary>
-    /// Un vendedor adicional desactivado por el dueño (8.4) no inicia sesión: con contraseña o con Google/Facebook queda
+    /// Un vendedor adicional desactivado por el dueño (8.4) no inicia sesión: con contraseña o con Google queda
     /// en <c>NotAllowed</c>, y Login/ExternalLogin muestran <see cref="SellerAccess.DeactivatedMessage"/>.
     /// </summary>
     public override async Task<bool> CanSignInAsync(ApplicationUser user)

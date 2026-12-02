@@ -10,7 +10,7 @@ namespace Local133.Web.Controllers;
 /// <summary>
 /// Ligas de invitación: la de la lista de espera (7.1, <c>/invitacion/{token}</c>) y la del dueño a un vendedor adicional
 /// (8.3, <c>/equipo/invitacion/{token}</c>). Si la invitación sigue vigente, guarda el token en
-/// <see cref="InvitationCookie"/> (sobrevive el viaje a Google o Facebook) y manda a Register con el correo fijo.
+/// <see cref="InvitationCookie"/> (sobrevive el viaje a Google) y manda a Register con el correo fijo.
 /// </summary>
 [AllowAnonymous]
 [ApiExplorerSettings(IgnoreApi = true)]
