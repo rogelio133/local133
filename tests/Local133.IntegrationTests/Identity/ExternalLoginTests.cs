@@ -237,12 +237,14 @@ public class ExternalLoginTests(Local133WebFactory factory) : WebTestBase(factor
     }
 
     internal static Task<HttpResponseMessage> ConfirmExternalAsync(
-        HttpClient client, string callbackUrl, string email, bool acceptLegal = true, string ownerName = OwnerName) =>
+        HttpClient client, string callbackUrl, string email, bool acceptLegal = true, string ownerName = OwnerName,
+        bool acceptMarketing = false) =>
         PostFormAsync(client, callbackUrl, new Dictionary<string, string>
         {
             ["Input.OwnerName"] = ownerName,
             ["Input.Email"] = email,
             ["Input.AcceptLegal"] = acceptLegal ? "true" : "false",
+            ["Input.AcceptMarketing"] = acceptMarketing ? "true" : "false",
         }, "/Identity/Account/ExternalLogin?handler=Confirmation");
 
     /// <summary>

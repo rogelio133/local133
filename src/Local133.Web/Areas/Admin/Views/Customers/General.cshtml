@@ -37,6 +37,9 @@
                     <dt class="col-sm-4">Términos y aviso</dt>
                     <dd class="col-sm-8">@(Model.LegalAcceptedText ?? "Sin registro")</dd>
 
+                    <dt class="col-sm-4">Correos de promociones</dt>
+                    <dd class="col-sm-8">@(Model.MarketingEmailsAcceptedText is { } marketing ? $"Aceptó el {marketing}" : "No")</dd>
+
                     <dt class="col-sm-4">Estatus</dt>
                     <dd class="col-sm-8"><span class="badge @AdminLabels.StatusBadge(Model.Header.Status)">@AdminLabels.Status(Model.Header.Status)</span></dd>
 

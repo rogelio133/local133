@@ -17,6 +17,12 @@ public class ApplicationUser : IdentityUser
     public string? PrivacyNoticeVersion { get; set; }
 
     /// <summary>
+    /// Cuándo aceptó recibir correos de novedades y promociones (casilla opcional del alta, finalidad secundaria del
+    /// Aviso de privacidad). <c>null</c>: no lo aceptó o lo revocó; no se le mandan.
+    /// </summary>
+    public DateTimeOffset? MarketingEmailsAcceptedAt { get; set; }
+
+    /// <summary>
     /// Sesión vigente (8.1, sesión única): la cookie lleva el mismo valor en el claim <c>local133:sid</c>. Cada inicio
     /// de sesión lo cambia (la sesión anterior queda fuera en su siguiente petición) y cerrar sesión lo limpia.
     /// </summary>

@@ -25,7 +25,7 @@ public sealed class CustomerDetailQuery(AppDbContext db, IPlanAccess plans, Time
             from m in db.Merchants.AsNoTracking()
             join u in db.Users on m.UserId equals u.Id
             where m.Id == id
-            select new { Merchant = m, u.Email, u.EmailConfirmed, u.TermsAcceptedAt, u.TermsVersion, UserId = u.Id })
+            select new { Merchant = m, u.Email, u.EmailConfirmed, u.TermsAcceptedAt, u.TermsVersion, u.MarketingEmailsAcceptedAt, UserId = u.Id })
             .SingleOrDefaultAsync(cancellationToken);
         if (data is null)
         {
@@ -53,7 +53,8 @@ public sealed class CustomerDetailQuery(AppDbContext db, IPlanAccess plans, Time
                 : null,
             data.Merchant.ActivationEmailSentAt is { } sent ? SaleFormats.DateTime(sent, today) : null,
             sellers,
-            invitations);
+            invitations,
+            data.MarketingEmailsAcceptedAt is { } marketing ? SaleFormats.DateTime(marketing, today) : null);
     }
 
     /// <summary>Invitaciones sin aceptar que se listan (las más recientes).</summary>

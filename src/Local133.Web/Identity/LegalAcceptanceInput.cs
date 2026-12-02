@@ -16,4 +16,11 @@ public abstract class LegalAcceptanceInput
     [MustBeTrue(ErrorMessage = NotAcceptedMessage)]
     [Display(Name = "Acepto los Términos y condiciones y el Aviso de privacidad")]
     public bool AcceptLegal { get; set; }
+
+    /// <summary>
+    /// Casilla opcional, sin marcar por defecto: acepta recibir correos de novedades y promociones (finalidad secundaria
+    /// del Aviso de privacidad). No impide crear la cuenta.
+    /// </summary>
+    [Display(Name = "Quiero recibir correos con novedades y promociones de Local133 (opcional)")]
+    public bool AcceptMarketing { get; set; }
 }

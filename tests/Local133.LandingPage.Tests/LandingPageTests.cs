@@ -266,6 +266,10 @@ public class LandingPageTests
         Assert.Contains($"Vendedores adicionales con su propia cuenta — No Hasta {SystemSettings.DefaultMaxAdditionalSellers}", text);
         Assert.Contains($"Hasta {SystemSettings.DefaultMaxAdditionalSellers} vendedores adicionales", text);
         Assert.Equal(11, Regex.Matches(html, "<th scope=\"row\">").Count);
+        // La pregunta «¿Qué diferencia hay entre Básico y Pro?» también los menciona.
+        Assert.Contains($"invitar hasta {SystemSettings.DefaultMaxAdditionalSellers} vendedores adicionales", text);
+        // Y la tarjeta de Herramientas (2026-12-02).
+        Assert.Contains($"Con Pro, invita hasta {SystemSettings.DefaultMaxAdditionalSellers} vendedores", text);
         // «Próximamente» oculto (2026-12-01): ni en la tabla ni en Herramientas.
         Assert.DoesNotContain("Próximamente", text);
     }
