@@ -350,7 +350,7 @@ Pendientes abiertos de las subfases terminadas (el detalle sigue en cada bitáco
 - [5.10](log_plan/fase-5.10-valor-visible.md): resumen mensual enviado a Outlook el 2026-11-24 (falta revisar cómo se ve, Gmail, modo oscuro y el envío del job el día 1); catálogo y recibo con marca en un celular real y la vista previa de WhatsApp de la liga del catálogo; el aviso del resumen en la campana (5.4).
 - [5.11](log_plan/fase-5.11-textos-legales.md):
   - ~~sección «Planes» de la portada~~: hecha con la [portada nueva](log_plan/portada-nueva.md); sus pendientes van abajo;
-  - revisión legal de Términos y Aviso de privacidad, y razón social y domicilio en lugar del marcador (el correo de contacto ya está desde el 2026-12-02: [ajustes](log_plan/ajustes-2026-12-02-contacto-y-www.md));
+  - revisión legal de Términos y Aviso de privacidad (el correo de contacto, el responsable y su domicilio ya están desde el 2026-12-02: [ajustes](log_plan/ajustes-2026-12-02-contacto-y-www.md); los Términos ya no muestran el cuadro de borrador, el Aviso sí);
   - eliminación de cuentas tras 2 años sin actividad: el aviso lo promete y no hay job;
   - cambiar desde el admin un parámetro que aparece en los Términos exige publicar una versión nueva: la pantalla de la 6.2 lo advierte, pero no lo impide;
   - decidir si se pide reaceptar a quien tenga la versión `2026-11-18`.

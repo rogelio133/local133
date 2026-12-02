@@ -49,7 +49,25 @@ public partial class LegalPagesTests
         Assert.Contains($"<h1 class=\"legal-title\">{title}</h1>", html);
         Assert.Contains($"<title>{title} · Local133</title>", html);
         Assert.Contains($"Versión {version}", html);
-        Assert.Contains("Borrador pendiente de revisión legal.", html);
+    }
+
+    [Fact]
+    public async Task Ningun_documento_legal_muestra_el_aviso_de_borrador()
+    {
+        // 2026-12-02: ni los Términos ni el Aviso de privacidad muestran el cuadro de borrador.
+        var terms = WebUtility.HtmlDecode(await HtmlAsync("/terminos"));
+        var privacy = WebUtility.HtmlDecode(await HtmlAsync("/aviso-de-privacidad"));
+
+        Assert.DoesNotContain("Borrador pendiente de revisión legal.", terms);
+        Assert.DoesNotContain("Borrador pendiente de revisión legal.", privacy);
+    }
+
+    [Fact]
+    public async Task Los_terminos_no_muestran_el_renglon_del_comprobante_del_pedido()
+    {
+        var terms = WebUtility.HtmlDecode(await HtmlAsync("/terminos"));
+
+        Assert.DoesNotContain("Cada pedido pagado tiene un comprobante", terms);
     }
 
     [Theory]
@@ -169,14 +187,54 @@ public partial class LegalPagesTests
     [Theory]
     [InlineData("/terminos")]
     [InlineData("/aviso-de-privacidad")]
-    public async Task El_correo_de_contacto_ya_no_es_marcador_y_la_razon_social_si(string url)
+    public async Task El_correo_de_contacto_y_la_razon_social_ya_no_son_marcadores(string url)
     {
-        var html = await HtmlAsync(url);
+        var html = WebUtility.HtmlDecode(await HtmlAsync(url));
 
-        // 2026-12-02: el correo ya recibe (ImprovMX); la razón social y el domicilio esperan la revisión legal.
+        // 2026-12-02: el correo ya recibe (ImprovMX) y el Aviso trae al responsable y su domicilio.
         Assert.DoesNotContain("[correo de contacto]", html);
         Assert.Contains($"<a href=\"mailto:{LegalDocuments.ContactEmail}\">{LegalDocuments.ContactEmail}</a>", html);
-        Assert.Contains("<mark>[razón social y domicilio]</mark>", html);
+        Assert.DoesNotContain("[razón social y domicilio]", html);
+        Assert.DoesNotContain("<mark>", html);
+    }
+
+    [Fact]
+    public async Task El_aviso_de_privacidad_nombra_al_responsable_y_su_domicilio()
+    {
+        var text = await TextAsync("/aviso-de-privacidad");
+
+        Assert.Contains("Rogelio Pacheco Elorza, que opera Local133, con domicilio ubicado en G. Marconi 39D, El Oasis, "
+            + "55728 San Francisco Coacalco, Estado de México, México, es responsable", text);
+    }
+
+    [Fact]
+    public async Task Los_terminos_explican_la_lista_de_espera_y_la_mayoria_de_edad()
+    {
+        var text = await TextAsync("/terminos");
+        var days = Count((int)DomainAssembly::Local133.Domain.Waitlist.Invitation.Lifetime.TotalDays);
+
+        Assert.Contains("Anotarte no garantiza que te invitemos ni una fecha", text);
+        Assert.Contains($"vence a los {days} días", text);
+        Assert.Contains("no aparta el precio de fundador", text);
+        Assert.Contains("El código no te adelanta en la lista", text);
+        Assert.Contains("debes ser mayor de edad", text);
+    }
+
+    [Fact]
+    public async Task El_aviso_de_privacidad_cumple_el_contenido_minimo_de_la_ley()
+    {
+        var text = await TextAsync("/aviso-de-privacidad");
+
+        // LFPDPPP 2025, artículos 15 (contenido), 28 y 31 (solicitud y plazos ARCO) y 40 (autoridad).
+        Assert.Contains("No recabamos datos personales sensibles", text);
+        Assert.Contains("Finalidades adicionales, que requieren tu consentimiento", text);
+        Assert.Contains("novedades, promociones y ofertas", text);
+        Assert.Contains("no está marcada de antemano", text);
+        Assert.Contains("Cómo limitar el uso de tus datos", text);
+        Assert.Contains("un máximo de 20 días", text);
+        Assert.Contains("dentro de los 15 días siguientes", text);
+        Assert.Contains("Secretaría Anticorrupción y Buen Gobierno", text);
+        Assert.Contains("también te avisaremos por correo", text);
     }
 
     /// <summary>Texto visible de la página, sin etiquetas y con los espacios juntos.</summary>

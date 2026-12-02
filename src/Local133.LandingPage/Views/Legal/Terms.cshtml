@@ -4,7 +4,8 @@
     ViewData["Description"] = "Términos y condiciones de Local133: planes Básico y Pro, prueba gratis, precios, pago, cambio de plan, vencimiento, Invita y gana y cancelación.";
     ViewData["Title"] = "Términos y condiciones";
     // Los números van escritos (es un documento versionado): LegalPagesTests los compara con SystemSettings.Default*.
-    // Si cambia un número, un precio o una regla, subir LegalDocuments.CurrentTermsVersion.
+    // Si cambia un número, un precio o una regla, subir LegalDocuments.CurrentTermsVersion. Los 7 días de la invitación
+    // de la lista de espera son Invitation.Lifetime (Domain/Waitlist).
 }
 <partial name="_Header" />
 
@@ -14,17 +15,28 @@
     <h1 class="legal-title">@ViewData["Title"]</h1>
     <p class="legal-version">Versión @LegalDocuments.CurrentTermsVersion</p>
 
-    <div class="alert alert-warning" role="alert">
-        <strong>Borrador pendiente de revisión legal.</strong> Este texto es provisional y puede cambiar antes del lanzamiento.
-    </div>
-
     <h2 id="servicio" class="h5 mt-4">1. El servicio</h2>
     <p>Local133 es una plataforma que permite a vendedores (tianguis, mercados, bazares y puestos) generar cobros con CoDi®
         a través de un proveedor de pagos. Los pagos de tus clientes se depositan <strong>directamente en la cuenta bancaria
         (CLABE) que registres</strong>; Local133 no recibe ni retiene ese dinero.</p>
 
     <h2 id="cuenta" class="h5 mt-4">2. Registro y cuenta</h2>
-    <p>Para usar el servicio debes registrarte con datos verdaderos y mantenerlos actualizados. Eres responsable de la
+    <p id="lista-de-espera"><strong>Lista de espera</strong>: abrimos lugares poco a poco, así que por ahora necesitas una
+        invitación para crear tu cuenta. Anotarte en la lista es gratis y no te obliga a nada.</p>
+    <ul>
+        <li>Anotarte no garantiza que te invitemos ni una fecha. Invitamos según los lugares disponibles, no
+            necesariamente en el orden en que se anotaron.</li>
+        <li>La invitación te llega por correo. Es personal, sirve una sola vez, solo para crear la cuenta con ese correo,
+            y vence a los <strong>7 días</strong>. Si vence, escríbenos y podemos mandarte otra.</li>
+        <li>Estar en la lista no aparta el precio de fundador (sección 9) ni da días de prueba o descuentos adicionales.</li>
+        <li>Si te anotaste con el código de quien te recomendó, lo guardamos y se aplica al crear tu cuenta, salvo que
+            escribas otro al registrarte (sección 11). El código no te adelanta en la lista.</li>
+        <li>Podemos sacarte de la lista si tus datos son falsos o si detectamos registros automatizados o hechos a nombre
+            de otras personas. Puedes salir cuando quieras escribiendo a
+            <a href="mailto:@LegalDocuments.ContactEmail">@LegalDocuments.ContactEmail</a>. Tus datos se tratan como dice
+            el <a href="~/aviso-de-privacidad" target="_blank" rel="noopener">Aviso de privacidad</a>.</li>
+    </ul>
+    <p>Para usar el servicio debes ser <strong>mayor de edad</strong> y registrarte con datos verdaderos y mantenerlos actualizados. Eres responsable de la
         confidencialidad de tu contraseña y de las operaciones hechas con tu cuenta. La cuenta bancaria que registres debe
         estar a tu nombre o al de tu negocio; su activación depende de la validación del sistema CoDi de Banxico y puede
         tardar hasta 5 días hábiles.</p>
@@ -90,8 +102,10 @@
         <li>Un link pagado se abona aunque sea de días anteriores. Si pagas dos veces, abonamos los dos periodos.</li>
         <li>Un pago por menos del monto del link no se abona solo: lo revisamos y te contactamos.</li>
         <li>Podemos cambiar los precios; un cambio no afecta lo que ya pagaste, solo los pedidos siguientes.</li>
+        @* Oculto el 2026-12-02.
         <li>Cada pedido pagado tiene un comprobante, que no es una factura. Por ahora la plataforma no emite facturas. Si
             necesitas una, pídela a <a href="mailto:@LegalDocuments.ContactEmail">@LegalDocuments.ContactEmail</a>.</li>
+        *@
     </ul>
 
     <h2 id="cambio-de-plan" class="h5 mt-4">7. Cambio de plan</h2>

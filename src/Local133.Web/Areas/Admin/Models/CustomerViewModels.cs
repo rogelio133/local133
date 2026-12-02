@@ -296,7 +296,8 @@ public sealed record CustomerGeneralViewModel(
     string? LegalAcceptedText,
     string? ActivationEmailSentText,
     IReadOnlyList<CustomerSellerRow>? Sellers = null,
-    IReadOnlyList<CustomerSellerInvitationRow>? SellerInvitations = null)
+    IReadOnlyList<CustomerSellerInvitationRow>? SellerInvitations = null,
+    string? MarketingEmailsAcceptedText = null)
 {
     /// <summary>Vendedores adicionales del negocio (8.6), activos y desactivados.</summary>
     public IReadOnlyList<CustomerSellerRow> SellerRows => Sellers ?? [];

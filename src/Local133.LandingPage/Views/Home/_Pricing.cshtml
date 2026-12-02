@@ -4,7 +4,7 @@
    La tabla repite MyPlanViewModel.FeaturesFor del portal (la portada no referencia Web): si cambia una función, cambiar
    las dos. Pendiente: «Quedan [N] lugares» de fundador se oculta hasta que la portada tenga ese dato.
    «Hasta 3» vendedores adicionales (8.6) es SystemSettings.DefaultMaxAdditionalSellers: si el admin lo cambia en
-   Parámetros, cambiarlo aquí y en los Términos. *@
+   Parámetros, cambiarlo aquí, en las preguntas (_Faq) y en los Términos. *@
 @{
     (string Feature, string? Basic, string? Pro)[] features =
     [
@@ -19,7 +19,8 @@
         ("Catálogo en línea con liga", "—", null),
         ("Invita y gana días", null, null),
         ("Vendedores adicionales con su propia cuenta", "—", "Hasta 3"),
-        ("Próximamente: QR impreso del puesto y reportes", "—", null),
+        // «Próximamente» oculto (2026-12-01), igual que en _Tools.cshtml:
+        // ("Próximamente: QR impreso del puesto y reportes", "—", null),
     ];
 }
 <section id="precios" class="landing-section section-tint">
@@ -65,7 +66,7 @@
                         <li><span class="plan-check" aria-hidden="true">✓</span>Cobros ilimitados (uso justo)</li>
                         <li><span class="plan-check" aria-hidden="true">✓</span>Historial completo y corte de caja</li>
                         <li><span class="plan-check" aria-hidden="true">✓</span>Recibo por WhatsApp con «Cobrado con Local133»</li>
-                        <li class="plan-feature-off"><span class="plan-check" aria-hidden="true">–</span>Catálogo solo de lectura, sin carrito ni exportación aExcel</li>
+                        <li class="plan-feature-off"><span class="plan-check" aria-hidden="true">–</span>Catálogo solo de lectura, sin carrito ni exportación a Excel</li>
                     </ul>
                     <a class="btn btn-landing btn-landing-outline plan-btn" href="@Model.AppUrl">@Model.SignUpText("Empezar con 15 días gratis")</a>
                 </li>

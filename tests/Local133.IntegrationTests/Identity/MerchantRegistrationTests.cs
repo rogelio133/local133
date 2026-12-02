@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Local133.Domain.Legal;
 using Local133.Domain.Merchants;
 using Local133.IntegrationTests.Infrastructure;
@@ -78,7 +79,51 @@ public class MerchantRegistrationTests(Local133WebFactory factory) : WebTestBase
             Assert.Contains("data-val-mustbetrue=", html);
             Assert.Contains($"href=\"{site.TermsUrl}\" target=\"_blank\"", html);
             Assert.Contains($"href=\"{site.PrivacyNoticeUrl}\" target=\"_blank\"", html);
+
+            // Promociones: casilla opcional y sin marcar (finalidad secundaria del Aviso de privacidad).
+            var marketing = Regex.Match(html, "<input[^>]*name=\"Input.AcceptMarketing\"[^>]*>").Value;
+            Assert.NotEmpty(marketing);
+            Assert.DoesNotContain("checked", marketing);
+            Assert.DoesNotContain("data-val-mustbetrue", marketing);
         }
+    }
+
+    // ---- Correos de novedades y promociones (2026-12-02) ----
+
+    [Fact]
+    public async Task Registro_sin_la_casilla_de_promociones_no_guarda_el_consentimiento()
+    {
+        var response = await RegisterAsync(CreateClient(), Email);
+
+        Assert.StartsWith("/Identity/Account/RegisterConfirmation", Location(response));
+        Assert.Null((await UserAsync(Email)).MarketingEmailsAcceptedAt);
+    }
+
+    [Fact]
+    public async Task Registro_con_la_casilla_de_promociones_guarda_cuando_la_acepto()
+    {
+        var response = await RegisterAsync(CreateClient(), Email, acceptMarketing: true);
+
+        Assert.StartsWith("/Identity/Account/RegisterConfirmation", Location(response));
+        var user = await UserAsync(Email);
+        Assert.NotNull(user.MarketingEmailsAcceptedAt);
+        Assert.Equal(user.TermsAcceptedAt, user.MarketingEmailsAcceptedAt);
+    }
+
+    [Fact]
+    public async Task Alta_externa_con_la_casilla_de_promociones_guarda_cuando_la_acepto()
+    {
+        var client = CreateClient();
+        var callback = await StartExternalLoginAsync(client);
+
+        Assert.Equal("/app", Location(await ConfirmExternalAsync(client, callback, ProviderEmail, acceptMarketing: true)));
+        Assert.NotNull((await UserAsync(ProviderEmail)).MarketingEmailsAcceptedAt);
+    }
+
+    private async Task<Local133.Infrastructure.Identity.ApplicationUser> UserAsync(string email)
+    {
+        using var scope = Factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users.AsNoTracking().SingleAsync(u => u.Email == email);
     }
 
     // ---- Nombre en el registro (4.0) ----

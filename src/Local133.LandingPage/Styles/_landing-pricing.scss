@@ -65,7 +65,13 @@
   color: $white;
   background-color: $primary;
   border-color: $primary;
-  box-shadow: 0 24px 48px rgba($landing-pink-text, .25);
+  // En el carrusel la sombra debe caber en el relleno inferior de la pista (28 px): una más larga llegaba a los
+  // puntos y el desplazamiento de la pista la cortaba en seco. La grande queda para la fila de lg.
+  box-shadow: 0 8px 16px rgba($landing-pink-text, .2);
+
+  @include media-breakpoint-up(lg) {
+    box-shadow: 0 24px 48px rgba($landing-pink-text, .25);
+  }
 
   .plan-tagline,
   .plan-period,

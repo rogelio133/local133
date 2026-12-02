@@ -141,7 +141,7 @@ public class RegisterModel(
 
         // Con invitación, el correo ya se comprobó al abrir la liga (D4): la cuenta nace confirmada.
         var user = new ApplicationUser { UserName = Input.Email, Email = Input.Email, EmailConfirmed = Invitation is not null }
-            .AcceptLegalDocuments(clock.GetUtcNow());
+            .AcceptLegalDocuments(clock.GetUtcNow(), Input.AcceptMarketing);
         var result = await registration.CreateMerchantAsync(
             user, Input.OwnerName, Input.Password, referralCode: Input.ReferralCode, invitationToken: InvitationCookie.Read(Request));
         if (!result.Succeeded)
@@ -197,7 +197,7 @@ public class RegisterModel(
         }
 
         var user = new ApplicationUser { UserName = Input.Email, Email = Input.Email, EmailConfirmed = true }
-            .AcceptLegalDocuments(clock.GetUtcNow());
+            .AcceptLegalDocuments(clock.GetUtcNow(), Input.AcceptMarketing);
         var result = await registration.CreateSellerAsync(
             user, Input.OwnerName, Input.Password, login: null, InvitationCookie.Read(Request));
         if (!result.Succeeded)

@@ -281,6 +281,20 @@ public partial class CustomersTests(Local133WebFactory factory) : SaleFlowTestBa
     // --- Detalle ------------------------------------------------------------------------------------------------------
 
     [Fact]
+    public async Task La_pestana_general_dice_si_acepto_los_correos_de_promociones()
+    {
+        await RegisterAsync(CreateClient(), Email, acceptMarketing: true);
+        await RegisterAsync(CreateClient(), OtherEmail);
+        var admin = await AdminAsync();
+
+        var accepted = WebUtility.HtmlDecode(await GetHtmlAsync(admin, $"{ListUrl}/{await MerchantIdAsync(Email)}"));
+        var declined = WebUtility.HtmlDecode(await GetHtmlAsync(admin, $"{ListUrl}/{await MerchantIdAsync(OtherEmail)}"));
+
+        Assert.Matches(new Regex(@"Correos de promociones</dt>\s*<dd[^>]*>Aceptó el "), accepted);
+        Assert.Matches(new Regex(@"Correos de promociones</dt>\s*<dd[^>]*>No</dd>"), declined);
+    }
+
+    [Fact]
     public async Task Detalle_con_las_cuatro_pestanas_y_404_si_no_existe()
     {
         await ActiveMerchantAsync(Email);

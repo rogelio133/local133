@@ -2,13 +2,20 @@
 @using Local133.Web.Hosting
 @using Microsoft.Extensions.Options
 @inject IOptions<PublicSiteOptions> Site
-@* Casilla única de Términos y Aviso de privacidad (en la portada, App:LandingUrl).
+@* Casilla única de Términos y Aviso de privacidad (en la portada, App:LandingUrl), y la opcional de correos de
+   novedades y promociones (finalidad secundaria del Aviso: sin marcar por defecto).
    Uso: <partial name="_AcceptLegalCheckbox" for="Input" /> *@
-<div class="form-check mb-3">
+<div class="form-check mb-2">
     <input asp-for="AcceptLegal" class="form-check-input" aria-required="true" />
     <label asp-for="AcceptLegal" class="form-check-label">
         Acepto los <a href="@Site.Value.TermsUrl" target="_blank" rel="noopener">Términos y condiciones</a>
         y el <a href="@Site.Value.PrivacyNoticeUrl" target="_blank" rel="noopener">Aviso de privacidad</a>.
     </label>
     <span asp-validation-for="AcceptLegal" class="d-block text-danger small"></span>
+</div>
+<div class="form-check mb-3">
+    <input asp-for="AcceptMarketing" class="form-check-input" />
+    <label asp-for="AcceptMarketing" class="form-check-label">
+        Quiero recibir correos con novedades y promociones de Local133 (opcional).
+    </label>
 </div>

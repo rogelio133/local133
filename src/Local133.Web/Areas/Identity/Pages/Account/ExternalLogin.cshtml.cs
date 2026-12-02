@@ -208,7 +208,7 @@ public class ExternalLoginModel(
             var emailConfirmed = Invitation is not null
                 || string.Equals(Input.Email, ProviderEmail(info), StringComparison.OrdinalIgnoreCase);
             var user = new ApplicationUser { UserName = Input.Email, Email = Input.Email, EmailConfirmed = emailConfirmed }
-                .AcceptLegalDocuments(clock.GetUtcNow());
+                .AcceptLegalDocuments(clock.GetUtcNow(), Input.AcceptMarketing);
             var result = await registration.CreateMerchantAsync(
                 user, Input.OwnerName, password: null, info, Input.ReferralCode, InvitationCookie.Read(Request));
             if (result.Succeeded)
@@ -294,7 +294,7 @@ public class ExternalLoginModel(
         if (ModelState.IsValid)
         {
             var user = new ApplicationUser { UserName = Input.Email, Email = Input.Email, EmailConfirmed = true }
-                .AcceptLegalDocuments(clock.GetUtcNow());
+                .AcceptLegalDocuments(clock.GetUtcNow(), Input.AcceptMarketing);
             var result = await registration.CreateSellerAsync(user, Input.OwnerName, password: null, info, InvitationCookie.Read(Request));
             if (result.Succeeded)
             {

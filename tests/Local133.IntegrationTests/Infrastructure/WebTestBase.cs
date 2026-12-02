@@ -99,7 +99,8 @@ public abstract partial class WebTestBase(Local133WebFactory factory) : IAsyncLi
         });
 
     protected static Task<HttpResponseMessage> RegisterAsync(
-        HttpClient client, string email, string password = Password, bool acceptLegal = true, string ownerName = OwnerName) =>
+        HttpClient client, string email, string password = Password, bool acceptLegal = true, string ownerName = OwnerName,
+        bool acceptMarketing = false) =>
         PostFormAsync(client, "/Identity/Account/Register", new Dictionary<string, string>
         {
             ["Input.OwnerName"] = ownerName,
@@ -107,6 +108,7 @@ public abstract partial class WebTestBase(Local133WebFactory factory) : IAsyncLi
             ["Input.Password"] = password,
             ["Input.ConfirmPassword"] = password,
             ["Input.AcceptLegal"] = acceptLegal ? "true" : "false",
+            ["Input.AcceptMarketing"] = acceptMarketing ? "true" : "false",
         });
 
     /// <summary>

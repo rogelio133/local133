@@ -312,13 +312,17 @@ public class AccountRegistration(
 
 public static class LegalAcceptanceExtensions
 {
-    /// <summary>Marca que el usuario aceptó las versiones vigentes de Términos y Aviso de privacidad (una sola casilla).</summary>
-    public static ApplicationUser AcceptLegalDocuments(this ApplicationUser user, DateTimeOffset now)
+    /// <summary>
+    /// Marca que el usuario aceptó las versiones vigentes de Términos y Aviso de privacidad (una sola casilla) y, si
+    /// marcó la casilla opcional, los correos de novedades y promociones.
+    /// </summary>
+    public static ApplicationUser AcceptLegalDocuments(this ApplicationUser user, DateTimeOffset now, bool acceptMarketing = false)
     {
         user.TermsAcceptedAt = now;
         user.TermsVersion = LegalDocuments.CurrentTermsVersion;
         user.PrivacyNoticeAcceptedAt = now;
         user.PrivacyNoticeVersion = LegalDocuments.CurrentPrivacyNoticeVersion;
+        user.MarketingEmailsAcceptedAt = acceptMarketing ? now : null;
         return user;
     }
 }
