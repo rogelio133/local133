@@ -75,6 +75,22 @@ public class PlanEntitlementsTests
         Assert.False(e.HasBrandedReceipt);
     }
 
+    /// <summary>Vendedores adicionales (8.2, P6): solo con lo de Pro (prueba, Pro, onboarding y la gracia de Pro).</summary>
+    [Theory]
+    [InlineData(PlanTier.Onboarding, null, true)]
+    [InlineData(PlanTier.Trial, SubscriptionPlan.Pro, true)]
+    [InlineData(PlanTier.Pro, SubscriptionPlan.Pro, true)]
+    [InlineData(PlanTier.Grace, SubscriptionPlan.Pro, true)]
+    [InlineData(PlanTier.Basic, SubscriptionPlan.Basic, false)]
+    [InlineData(PlanTier.Grace, SubscriptionPlan.Basic, false)]
+    [InlineData(PlanTier.Expired, null, false)]
+    public void Vendedores_adicionales_solo_con_lo_de_Pro(PlanTier tier, SubscriptionPlan? plan, bool allowed)
+    {
+        var status = tier == PlanTier.Onboarding ? PlanStatus.Onboarding : Status(tier, plan);
+
+        Assert.Equal(allowed, PlanEntitlements.For(status).AllowsAdditionalSellers);
+    }
+
     [Fact]
     public void La_gracia_sin_plan_se_rechaza() =>
         Assert.Throws<ArgumentException>(() => PlanEntitlements.For(Status(PlanTier.Grace, null)));

@@ -308,6 +308,11 @@ body {
   min-width: 0;
 }
 
+/* Vendedores adicionales (8.4): el nombre y el correo largos se parten dentro de la fila flex sin empujar el menú. */
+.seller-info {
+  min-width: 0;
+}
+
 .product-photo {
   width: 100%;
   max-width: 16rem;
@@ -840,6 +845,7 @@ $more-card-colors: (
   "invite":       #C2410C,   // naranja
   "account":      #0E7C86,   // turquesa
   "install":      #0369A1,   // azul cielo
+  "sellers":      #9D174D,   // vino
 );
 
 .more-card {

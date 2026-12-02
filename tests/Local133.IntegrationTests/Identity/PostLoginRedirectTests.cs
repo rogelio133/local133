@@ -38,6 +38,27 @@ public class PostLoginRedirectRulesTests
     public void Admin(string returnUrl, bool allowed) =>
         Assert.Equal(allowed, PostLoginRedirect.IsAllowed(returnUrl, isAdmin: true, isMerchant: false));
 
+    /// <summary>Vendedor adicional (8.2): solo las pantallas de <c>MerchantArea</c>.</summary>
+    [Theory]
+    [InlineData("/app", true)]
+    [InlineData("/app/", true)]
+    [InlineData("/app/cobrar", true)]
+    [InlineData("/app/cobrar/productos", true)]
+    [InlineData("/app/cobrar/venta/12", true)]
+    [InlineData("/app/ventas?estado=pagadas", true)]
+    [InlineData("/app/ventas/corte", true)]
+    [InlineData("/app/mas", true)]
+    [InlineData("/Identity/Account/Manage/ChangePassword", true)]
+    [InlineData("/app/productos", false)]
+    [InlineData("/app/plan", false)]
+    [InlineData("/app/mi-informacion", false)]
+    [InlineData("/app/masa", false)]
+    [InlineData("/app/cobrarx", false)]
+    [InlineData("/admin/tablero", false)]
+    [InlineData("/", false)]
+    public void Vendedor_adicional(string returnUrl, bool allowed) =>
+        Assert.Equal(allowed, PostLoginRedirect.IsAllowed(returnUrl, isAdmin: false, isMerchant: false, isSeller: true));
+
     [Fact]
     public void Sin_rol_no_respeta_ninguno() =>
         Assert.False(PostLoginRedirect.IsAllowed("/Identity/Account/Manage", isAdmin: false, isMerchant: false));

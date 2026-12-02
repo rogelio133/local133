@@ -19,6 +19,7 @@ public class SystemSettingsConfiguration : IEntityTypeConfiguration<SystemSettin
             t.HasCheckConstraint("CK_SystemSettings_TrialDays", "[TrialDays] > 0");
             t.HasCheckConstraint("CK_SystemSettings_Limits",
                 "[FounderSlots] >= 0 AND [FairUseMonthlyPaid] >= 0 AND [ReferralRewardDays] >= 0 AND [ReferralRewardsPerYear] >= 0");
+            t.HasCheckConstraint("CK_SystemSettings_MaxAdditionalSellers", "[MaxAdditionalSellers] >= 0");
             t.HasCheckConstraint("CK_SystemSettings_Rates",
                 "[ReferralWelcomeDiscountRate] >= 0 AND [ReferralWelcomeDiscountRate] < 1 " +
                 "AND [ReferenceTerminalFeeRate] >= 0 AND [ReferenceTerminalFeeRate] < 1");
@@ -58,6 +59,7 @@ public class SystemSettingsConfiguration : IEntityTypeConfiguration<SystemSettin
             ReferralRewardsPerYear = SystemSettings.DefaultReferralRewardsPerYear,
             ReferralWelcomeDiscountRate = SystemSettings.DefaultReferralWelcomeDiscountRate,
             ReferenceTerminalFeeRate = SystemSettings.DefaultReferenceTerminalFeeRate,
+            MaxAdditionalSellers = SystemSettings.DefaultMaxAdditionalSellers,
         });
     }
 }

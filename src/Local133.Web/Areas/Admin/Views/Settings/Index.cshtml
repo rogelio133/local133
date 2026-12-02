@@ -139,6 +139,15 @@
                 </div>
             </div>
 
+            <div class="card mb-3" data-settings-sellers>
+                <div class="card-body">
+                    <h2 class="h6 card-title">Vendedores adicionales</h2>
+                    <div class="row g-3">
+                        @{ Field(nameof(SystemSettings.MaxAdditionalSellers)); }
+                    </div>
+                </div>
+            </div>
+
             <div class="d-flex flex-wrap gap-2 align-items-center mb-4">
                 <button type="submit" class="btn btn-primary">Guardar parámetros</button>
                 <span class="small text-body-secondary">Los marcados «En los Términos» exigen publicar una versión nueva si cambian.</span>

@@ -272,7 +272,7 @@ public partial class PushSaleTests(Local133WebFactory factory) : SaleFlowTestBas
         var webhook = Assert.Single(await WebhookEventsAsync());
         Assert.Equal(PeyWebhookEventTypes.CodiPnPaymentReceived, webhook.EventType);
         Assert.Equal(WebhookEventStatus.Processed, webhook.Status);
-        Assert.Equal((sale.MerchantId, sale.Id), Assert.Single(Factory.Notifier.Notifications));
+        Assert.Equal((sale.MerchantId, sale.Id, (int?)null), Assert.Single(Factory.Notifier.Notifications));
 
         using var api = JsonDocument.Parse(await GetJsonAsync(client, $"/api/sales/{sale.Id}"));
         Assert.Equal("Paid", api.RootElement.GetProperty("status").GetString());

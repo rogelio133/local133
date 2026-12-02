@@ -81,6 +81,19 @@
                 }
             </nav>
 
+            @* Vendedor (8.5): solo el dueño con vendedores adicionales. Conserva estatus, fechas y búsqueda. *@
+            @if (Model.ShowSellers)
+            {
+                <nav class="filter-chips mb-2" aria-label="Filtrar por vendedor" data-filter-chips data-seller-filters>
+                    @foreach (var sellerFilter in SellerFilters.Options(Model.Sellers))
+                    {
+                        var active = sellerFilter == Model.Seller;
+                        <a class="filter-chip @(active ? "is-active" : null)" href="@Url.Content("~" + Model.UrlFor(seller: sellerFilter))"
+                           aria-current="@(active ? "true" : null)" data-seller-filter="@(SellerFilters.Slug(sellerFilter) ?? SellerFilters.AllSlug)"><i class="bi bi-person me-1" aria-hidden="true"></i>@Model.SellerChipLabel(sellerFilter)</a>
+                    }
+                </nav>
+            }
+
             @* Búsqueda (5.9; todos los planes): folio o concepto; conserva estatus y fechas. *@
             <form method="get" action="@Url.Content("~" + SalesUrls.List)" class="mb-2" role="search" data-sales-search>
                 @if (SaleStatusFilters.Slug(Model.Status) is { } searchSlug)
@@ -94,6 +107,10 @@
                 @if (Model.To is { } searchTo)
                 {
                     <input type="hidden" name="hasta" value="@SaleFormats.IsoDate(searchTo)" />
+                }
+                @if (SellerFilters.Slug(Model.Seller) is { } searchSeller)
+                {
+                    <input type="hidden" name="@SellerFilters.QueryKey" value="@searchSeller" />
                 }
                 <div class="input-group">
                     <input class="form-control" type="search" id="sales-search" name="@SaleSearch.QueryKey" value="@Model.Query"
@@ -119,6 +136,10 @@
                     @if (Model.Query is { } dateQuery)
                     {
                         <input type="hidden" name="@SaleSearch.QueryKey" value="@dateQuery" />
+                    }
+                    @if (SellerFilters.Slug(Model.Seller) is { } dateSeller)
+                    {
+                        <input type="hidden" name="@SellerFilters.QueryKey" value="@dateSeller" />
                     }
                     <div class="row g-2 mb-2">
                         <div class="col-6">
@@ -180,6 +201,11 @@
                                 <span class="sale-row-info flex-grow-1">
                                     <span class="d-block small text-body-secondary">Venta @row.Folio · @row.TimeText</span>
                                     <span class="d-block text-truncate">@(row.ConceptText ?? "Sin concepto")</span>
+                                    @if (row.SellerText is { } sellerText)
+                                    {
+                                        @* Quién la cobró (8.5): solo el dueño con vendedores adicionales; renglón propio para que no se corte. *@
+                                        <span class="d-block small text-body-secondary text-truncate" data-sale-seller><i class="bi bi-person me-1" aria-hidden="true"></i>@sellerText</span>
+                                    }
                                 </span>
                                 <span class="text-end">
                                     <span class="d-block fw-semibold text-nowrap">@row.AmountText</span>

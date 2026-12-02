@@ -1,4 +1,3 @@
-using Local133.Application.Auth;
 using Local133.Domain.Common;
 using Local133.Domain.Merchants;
 using Local133.Domain.Settings;
@@ -6,6 +5,7 @@ using Local133.Domain.Subscriptions;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Models;
 using Local133.Web.Hosting;
+using Local133.Web.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +19,7 @@ namespace Local133.Web.Areas.Merchant.Controllers;
 /// multi-tenant (los del vendedor de la sesión).
 /// </summary>
 [Area("Merchant")]
-[Authorize(Roles = Roles.Merchant)]
+[Authorize(Policy = AuthorizationPolicies.MerchantOwner)]
 [Route("app/invita")]
 [ApiExplorerSettings(IgnoreApi = true)]
 public class InviteController(AppDbContext db, IOptions<PublicSiteOptions> site, TimeProvider clock) : Controller

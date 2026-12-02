@@ -192,7 +192,7 @@ public class TrialTests(Local133WebFactory factory) : SaleFlowTestBase(factory)
         Assert.Equal("Processed", await WebhookStatusAsync(await PostWebhookAsync(QrPaymentBodyFor(sale, paidAt: paidAt))));
 
         Assert.Equal(SaleStatus.Paid, (await LoadSaleAsync(sale.Id)).Status);
-        Assert.Equal((sale.MerchantId, sale.Id), Assert.Single(Factory.Notifier.Notifications));
+        Assert.Equal((sale.MerchantId, sale.Id, (int?)null), Assert.Single(Factory.Notifier.Notifications));
         Assert.Null(await SubscriptionOfAsync(sale.MerchantId));
 
         Factory.TrialFaults.Reset();
@@ -336,5 +336,7 @@ public class TrialTests(Local133WebFactory factory) : SaleFlowTestBase(factory)
         public bool IsMerchantScoped => true;
 
         public int? MerchantId => merchantId;
+
+        public int? MemberId => null;
     }
 }

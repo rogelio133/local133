@@ -1,13 +1,12 @@
 using System.Globalization;
 using System.Security.Claims;
-using Local133.Application.Auth;
 using Local133.Application.Products;
-using Local133.Application.Storage;
 using Local133.Application.Subscriptions;
 using Local133.Domain.Products;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Models;
 using Local133.Web.Areas.Merchant.Services;
+using Local133.Web.Identity;
 using Local133.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,22 +16,20 @@ namespace Local133.Web.Areas.Merchant.Controllers;
 
 /// <summary>
 /// Productos del vendedor (/app/productos): lista paginada con búsqueda, alta y edición con foto (cámara o
-/// galería), y baja lógica. El filtro multi-tenant de EF Core hace que el producto de otro vendedor dé 404.
+/// galería), y baja lógica. El filtro multi-tenant de EF Core hace que el producto de otro vendedor dé 404. Solo el
+/// dueño (8.2); las fotos, que también usa el carrito del vendedor adicional, están en <see cref="ProductPhotosController"/>.
 /// </summary>
 [Area("Merchant")]
-[Authorize(Roles = Roles.Merchant)]
+[Authorize(Policy = AuthorizationPolicies.MerchantOwner)]
 [Route("app/productos")]
 [ApiExplorerSettings(IgnoreApi = true)]
-public class ProductsController(AppDbContext db, IProductCatalog catalog, IFileStorage storage, IPlanAccess plans) : Controller
+public class ProductsController(AppDbContext db, IProductCatalog catalog, IPlanAccess plans) : Controller
 {
     /// <summary>Mensaje de éxito (PRG) que muestra la lista.</summary>
     public const string NoticeKey = "ProductNotice";
 
     /// <summary>Aviso (p. ej. cuenta dada de baja) que muestra la lista.</summary>
     public const string WarningKey = "ProductWarning";
-
-    /// <summary>Las fotos no cambian: cada foto nueva tiene otra URL (<c>?v=</c>).</summary>
-    private const string PhotoCacheControl = "private, max-age=31536000, immutable";
 
     [HttpGet("")]
     public async Task<IActionResult> Index(
@@ -171,14 +168,6 @@ public class ProductsController(AppDbContext db, IProductCatalog catalog, IFileS
         }
     }
 
-    [HttpGet("{id:int}/foto")]
-    public Task<IActionResult> Photo(int id, CancellationToken cancellationToken) =>
-        PhotoFileAsync(id, ProductPhotoRules.PhotoFileKey, cancellationToken);
-
-    [HttpGet("{id:int}/foto/miniatura")]
-    public Task<IActionResult> Thumbnail(int id, CancellationToken cancellationToken) =>
-        PhotoFileAsync(id, ProductPhotoRules.ThumbnailFileKey, cancellationToken);
-
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
     private async Task<IActionResult> SaveAsync(int? id, ProductInput input, CancellationToken cancellationToken)
@@ -277,24 +266,6 @@ public class ProductsController(AppDbContext db, IProductCatalog catalog, IFileS
             : (null, null);
     }
 
-    private async Task<IActionResult> PhotoFileAsync(int id, Func<string, string> fileKey, CancellationToken cancellationToken)
-    {
-        var photoKey = await db.Products.AsNoTracking().Where(p => p.Id == id && !p.IsDeleted).Select(p => p.PhotoKey)
-            .SingleOrDefaultAsync(cancellationToken);
-        if (photoKey is null)
-        {
-            return NotFound();
-        }
-
-        var stream = await storage.OpenReadAsync(fileKey(photoKey), cancellationToken);
-        if (stream is null)
-        {
-            return NotFound();
-        }
-
-        Response.Headers.CacheControl = PhotoCacheControl;
-        return File(stream, ProductPhotoRules.StoredContentType);
-    }
 
     private string? PhotoUrl(int id, string? photoKey) =>
         photoKey is null ? null : Url.Content($"~{ProductUrls.Photo(id, photoKey)}");

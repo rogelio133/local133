@@ -1,9 +1,9 @@
-using Local133.Application.Auth;
 using Local133.Application.Subscriptions;
 using Local133.Domain.Subscriptions;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Controllers;
 using Local133.Web.Areas.Merchant.Models;
+using Local133.Web.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +16,7 @@ namespace Local133.Web.Controllers;
 /// webhook. El filtro multi-tenant hace que el cargo de otro vendedor dé 404; sin sesión responde 401.
 /// </summary>
 [ApiController]
-[Authorize(Roles = Roles.Merchant)]
+[Authorize(Policy = AuthorizationPolicies.MerchantOwner)]
 [Route("api/subscription-charges")]
 [ApiExplorerSettings(IgnoreApi = true)]
 public class SubscriptionChargesApiController(

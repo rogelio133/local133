@@ -5,6 +5,13 @@
 @{
     ViewData["Title"] = $"Venta {Model.Folio}";
     var notice = TempData[ChargeController.SaleNoticeKey] as string;
+    // Sesión única (8.1): si el usuario entra en otro dispositivo, esta pantalla lleva al login con el aviso.
+    var sessionEndedUrl = Url.Page("/Account/Login", new RouteValueDictionary
+    {
+        ["area"] = "Identity",
+        ["returnUrl"] = Context.Request.Path + Context.Request.QueryString,
+        [Local133.Web.Identity.SingleSession.QueryKey] = Local133.Web.Identity.SingleSession.QueryValue,
+    });
 }
 <div class="row justify-content-center">
     <div class="col-md-8 col-lg-6 text-center"
@@ -12,7 +19,8 @@
          data-sale-status="@Model.Status"
          data-expired="@(Model.IsExpired ? "true" : "false")"
          data-status-url="@Url.Content($"~/api/sales/{Model.Id}")"
-         data-hub-url="@Url.Content($"~{SalesHub.Path}")">
+         data-hub-url="@Url.Content($"~{SalesHub.Path}")"
+         data-session-ended-url="@sessionEndedUrl">
         @if (notice is not null)
         {
             <div class="alert alert-info text-start" role="status" data-sale-notice>@notice</div>

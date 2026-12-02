@@ -2,7 +2,7 @@ using Local133.Domain.Common;
 
 namespace Local133.Domain.Audit;
 
-/// <summary>Qué hizo el admin (6.2).</summary>
+/// <summary>Qué hizo el admin (6.2) o, con los vendedores adicionales (8.3), el dueño del negocio.</summary>
 public enum AuditAction
 {
     /// <summary>Cambió los parámetros globales (<c>SystemSettings</c>).</summary>
@@ -43,6 +43,24 @@ public enum AuditAction
 
     /// <summary>Descartó a una persona de la lista de espera.</summary>
     WaitlistDiscarded,
+
+    /// <summary>El dueño invitó a un vendedor adicional (8.3).</summary>
+    SellerInvited,
+
+    /// <summary>El dueño reenvió la invitación de un vendedor adicional: revocó la abierta y mandó otra.</summary>
+    SellerInvitationResent,
+
+    /// <summary>El dueño revocó la invitación de un vendedor adicional.</summary>
+    SellerInvitationRevoked,
+
+    /// <summary>El dueño desactivó a un vendedor adicional (8.4): ya no entra ni cobra.</summary>
+    SellerDeactivated,
+
+    /// <summary>El dueño reactivó a un vendedor adicional.</summary>
+    SellerReactivated,
+
+    /// <summary>El dueño le cambió el nombre a un vendedor adicional.</summary>
+    SellerRenamed,
 }
 
 /// <summary>

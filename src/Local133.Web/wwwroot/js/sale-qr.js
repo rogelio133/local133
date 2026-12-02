@@ -6,6 +6,8 @@
 // 3. Espera el pago: escucha "PaymentReceived" por SignalR (/hubs/ventas, grupo del vendedor) y lo confirma con
 //    GET /api/sales/{id}. Mientras SignalR no esté conectado consulta esa misma URL cada 3 s (respaldo), hasta
 //    2 minutos después de la expiración. Un pago tardío (venta vencida o cancelada) también cambia la pantalla.
+// 4. Sesión única (8.1): si el mismo usuario entra en otro dispositivo llega "SessionEnded" por SignalR (o el
+//    polling recibe 401 con el header X-Session-Ended) y la pantalla lleva al login con el aviso.
 (function () {
     'use strict';
 
@@ -21,6 +23,19 @@
     var statusUrl = root.getAttribute('data-status-url');
     var hubUrl = root.getAttribute('data-hub-url');
     var paid = root.getAttribute('data-sale-status') === 'Paid';
+    var sessionEndedUrl = root.getAttribute('data-session-ended-url');
+    var sessionEnded = false;
+
+    function endSession() {
+        sessionEnded = true;
+        stopPolling();
+        if (connection) {
+            connection.stop();
+        }
+        if (sessionEndedUrl) {
+            window.location.assign(sessionEndedUrl);
+        }
+    }
 
     function showAll(selector, visible) {
         root.querySelectorAll(selector).forEach(function (el) { el.classList.toggle('d-none', !visible); });
@@ -144,6 +159,10 @@
         checking = true;
         fetch(statusUrl, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
             .then(function (response) {
+                if (response.status === 401 && response.headers.get('X-Session-Ended')) {
+                    endSession();
+                    return null;
+                }
                 if (response.status === 404 || response.status === 401 || response.status === 403) {
                     // La venta ya no existe o la sesión terminó: no tiene caso seguir preguntando.
                     stopPolling();
@@ -204,13 +223,14 @@
                     checkStatus();
                 }
             });
+            connection.on('SessionEnded', endSession);
             connection.onreconnecting(startPolling);
             connection.onreconnected(function () {
                 stopPolling();
                 checkStatus(); // pudo llegar un pago mientras estaba desconectado
             });
             connection.onclose(function () {
-                if (!paid) {
+                if (!paid && !sessionEnded) {
                     startPolling();
                 }
             });

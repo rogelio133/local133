@@ -4,6 +4,7 @@
 
 using System.ComponentModel.DataAnnotations;
 using Local133.Infrastructure.Identity;
+using Local133.Infrastructure.Persistence;
 using Local133.Web.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -18,6 +19,7 @@ namespace Local133.Web.Areas.Identity.Pages.Account;
 public class LoginModel(
     SignInManager<ApplicationUser> signInManager,
     UserManager<ApplicationUser> userManager,
+    AppDbContext db,
     ILogger<LoginModel> logger) : PageModel
 {
     [BindProperty]
@@ -29,6 +31,9 @@ public class LoginModel(
 
     [TempData]
     public string ErrorMessage { get; set; }
+
+    /// <summary>La sesión anterior se cerró porque se abrió en otro dispositivo (8.1, <c>?sesion=otro-dispositivo</c>).</summary>
+    public bool SessionEnded { get; set; }
 
     public class InputModel
     {
@@ -46,8 +51,10 @@ public class LoginModel(
         public bool RememberMe { get; set; }
     }
 
-    public async Task OnGetAsync(string returnUrl = null)
+    public async Task OnGetAsync(string returnUrl = null, [FromQuery(Name = SingleSession.QueryKey)] string session = null)
     {
+        SessionEnded = session == SingleSession.QueryValue;
+
         if (!string.IsNullOrEmpty(ErrorMessage))
         {
             ModelState.AddModelError(string.Empty, ErrorMessage);
@@ -85,7 +92,17 @@ public class LoginModel(
         }
         if (result.IsNotAllowed)
         {
-            // Solo ocurre con la contraseña correcta y el correo sin confirmar.
+            // Vendedor adicional desactivado (8.4): el aviso solo con la contraseña correcta, para no revelar nada más.
+            var user = await userManager.FindByEmailAsync(Input.Email);
+            if (user is not null && await SellerAccess.IsDeactivatedAsync(db, user.Id))
+            {
+                ModelState.AddModelError(string.Empty, await userManager.CheckPasswordAsync(user, Input.Password)
+                    ? SellerAccess.DeactivatedMessage
+                    : "Correo o contraseña incorrectos.");
+                return Page();
+            }
+
+            // Correo sin confirmar.
             ModelState.AddModelError(string.Empty, "Confirma tu correo antes de entrar. Revisa tu bandeja o reenvía la confirmación.");
             return Page();
         }

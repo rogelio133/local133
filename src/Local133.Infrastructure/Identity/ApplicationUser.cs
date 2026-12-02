@@ -15,4 +15,10 @@ public class ApplicationUser : IdentityUser
     public DateTimeOffset? PrivacyNoticeAcceptedAt { get; set; }
 
     public string? PrivacyNoticeVersion { get; set; }
+
+    /// <summary>
+    /// Sesión vigente (8.1, sesión única): la cookie lleva el mismo valor en el claim <c>local133:sid</c>. Cada inicio
+    /// de sesión lo cambia (la sesión anterior queda fuera en su siguiente petición) y cerrar sesión lo limpia.
+    /// </summary>
+    public Guid? CurrentSessionId { get; set; }
 }

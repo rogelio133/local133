@@ -1,10 +1,10 @@
 using System.Security.Claims;
-using Local133.Application.Auth;
 using Local133.Application.BankAccounts;
 using Local133.Domain.BankAccounts;
 using Local133.Domain.Pey;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Models;
+using Local133.Web.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +13,7 @@ namespace Local133.Web.Areas.Merchant.Controllers;
 
 /// <summary>Cuenta bancaria del vendedor (/app/cuenta-bancaria): alta en Pey y estatus de la revisión de Banxico.</summary>
 [Area("Merchant")]
-[Authorize(Roles = Roles.Merchant)]
+[Authorize(Policy = AuthorizationPolicies.MerchantOwner)]
 [Route("app/cuenta-bancaria")]
 [ApiExplorerSettings(IgnoreApi = true)]
 public class BankAccountController(

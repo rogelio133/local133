@@ -121,6 +121,15 @@ public abstract record CreateSaleResult
     public sealed record PlanExpired : CreateSaleResult;
 
     /// <summary>
+    /// Cobra un vendedor adicional y el plan del negocio no los incluye (8.2, P6: Básico o vencido). No genera cobros
+    /// hasta que el negocio vuelva a Pro; conserva su cuenta y su historial.
+    /// </summary>
+    public sealed record SellersNotIncluded : CreateSaleResult
+    {
+        public const string Message = "El plan del negocio no incluye vendedores adicionales.";
+    }
+
+    /// <summary>
     /// Falla de la pasarela; <see cref="Message"/> se puede mostrar al vendedor. <see cref="SaleId"/> viene solo cuando
     /// la venta se conservó (cancelada) porque el resultado es incierto: un push sin respuesta de Pey pudo llegarle al
     /// cliente, y si lo paga el pago se registra en esa venta.

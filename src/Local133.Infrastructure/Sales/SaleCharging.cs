@@ -3,6 +3,7 @@ using FluentValidation;
 using Local133.Application.Payments;
 using Local133.Application.Sales;
 using Local133.Application.Subscriptions;
+using Local133.Domain.Merchants;
 using Local133.Domain.Pey;
 using Local133.Domain.Sales;
 using Local133.Domain.Settings;
@@ -18,6 +19,8 @@ namespace Local133.Infrastructure.Sales;
 /// la copia de sus productos) → <c>POST /codi/qr</c> (o <c>POST /codi/pn</c> al celular del pagador) hacia la cuenta
 /// del vendedor con <c>concept = "{negocio} · {concepto}"</c> → adjunta el QR (o la transacción del push). Si Pey
 /// falla, la venta se borra; un push sin respuesta de Pey se conserva cancelado (ver <see cref="SendPushAsync"/>).
+/// Cobra el dueño o un vendedor adicional activo (8.2): el dinero siempre va a la cuenta del negocio y la venta guarda
+/// quién la cobró (<see cref="Sale.SellerMemberId"/>, <see cref="Sale.SellerName"/>).
 /// </summary>
 internal sealed class SaleCharging(
     AppDbContext db,
@@ -62,7 +65,7 @@ internal sealed class SaleCharging(
             return new CreateSaleResult.NotAllowed();
         }
 
-        if (await PlanBlockAsync(charger.Merchant.Id, withCart: false, cancellationToken) is { } blocked)
+        if (await PlanBlockAsync(charger, withCart: false, cancellationToken) is { } blocked)
         {
             return blocked;
         }
@@ -85,7 +88,7 @@ internal sealed class SaleCharging(
             return new CreateSaleResult.NotAllowed();
         }
 
-        if (await PlanBlockAsync(charger.Merchant.Id, withCart: true, cancellationToken) is { } blocked)
+        if (await PlanBlockAsync(charger, withCart: true, cancellationToken) is { } blocked)
         {
             return blocked;
         }
@@ -126,11 +129,20 @@ internal sealed class SaleCharging(
     /// <summary>
     /// Lo que permite el plan (5.14): el vencido no genera cobros (monto, celular ni carrito) y el carrito es de Pro. Se
     /// revisa antes de insertar la venta y de llamar a Pey. Lo ya generado se paga siempre: el dinero va directo a la
-    /// CLABE del vendedor.
+    /// CLABE del vendedor. Un vendedor adicional solo cobra si el plan del negocio los incluye (8.2, P6: no en Básico
+    /// ni en vencido).
     /// </summary>
-    private async Task<CreateSaleResult?> PlanBlockAsync(int merchantId, bool withCart, CancellationToken cancellationToken)
+    private async Task<CreateSaleResult?> PlanBlockAsync(Charger charger, bool withCart, CancellationToken cancellationToken)
     {
+        var merchantId = charger.Merchant.Id;
         var plan = await plans.GetForMerchantAsync(merchantId, cancellationToken);
+        if (charger.Member is { } member && !plan.Entitlements.AllowsAdditionalSellers)
+        {
+            logger.LogInformation("Vendedor adicional {MemberId} del vendedor {MerchantId} (plan {Tier}) intentó cobrar sin que el plan lo incluya",
+                member.Id, merchantId, plan.Tier);
+            return new CreateSaleResult.SellersNotIncluded();
+        }
+
         if (!plan.Entitlements.CanCharge)
         {
             logger.LogInformation("Vendedor {MerchantId} (plan {Tier}) intentó cobrar con el plan vencido", merchantId, plan.Tier);
@@ -146,17 +158,52 @@ internal sealed class SaleCharging(
         return null;
     }
 
-    /// <summary>Vendedor y cuenta bancaria, solo si puede cobrar.</summary>
-    private sealed record Charger(Domain.Merchants.Merchant Merchant, string PeyBankAccountId);
+    /// <summary>
+    /// Negocio, cuenta bancaria y, si cobra un vendedor adicional, su <see cref="MerchantMember"/>; solo si puede cobrar.
+    /// </summary>
+    private sealed record Charger(Merchant Merchant, string PeyBankAccountId, MerchantMember? Member);
+
+    /// <summary>Quién es el usuario dentro de su negocio: el dueño (<c>Member</c> nulo) o un vendedor adicional.</summary>
+    private sealed record ChargerIdentity(Merchant Merchant, MerchantMember? Member);
 
     private async Task<Charger?> LoadChargerAsync(string userId, CancellationToken cancellationToken)
     {
-        var merchant = await db.Merchants.AsNoTracking().SingleOrDefaultAsync(m => m.UserId == userId, cancellationToken)
-            ?? throw new InvalidOperationException($"El usuario {userId} no tiene Merchant.");
-        // Explícito por MerchantId y sin filtro: la decisión no depende del claim de la sesión.
+        if (await ResolveIdentityAsync(userId, cancellationToken) is not { } identity)
+        {
+            return null;
+        }
+
+        var merchant = identity.Merchant;
+        // Explícito por MerchantId y sin filtro: la decisión no depende del claim de la sesión. MerchantStatus manda
+        // también sobre los vendedores adicionales (P8).
         var account = await db.BankAccounts.IgnoreQueryFilters().AsNoTracking()
             .SingleOrDefaultAsync(b => b.MerchantId == merchant.Id, cancellationToken);
-        return merchant.CanCharge(account) ? new Charger(merchant, account!.PeyBankAccountId) : null;
+        return merchant.CanCharge(account) ? new Charger(merchant, account!.PeyBankAccountId, identity.Member) : null;
+    }
+
+    /// <summary>
+    /// Por el usuario, no por el claim: un vendedor adicional desactivado después de iniciar sesión ya no cobra ni
+    /// cancela (<c>null</c>). Sin filtro de tenant y explícito por <c>UserId</c>.
+    /// </summary>
+    private async Task<ChargerIdentity?> ResolveIdentityAsync(string userId, CancellationToken cancellationToken)
+    {
+        var merchant = await db.Merchants.AsNoTracking().SingleOrDefaultAsync(m => m.UserId == userId, cancellationToken);
+        if (merchant is not null)
+        {
+            return new ChargerIdentity(merchant, null);
+        }
+
+        var member = await db.MerchantMembers.IgnoreQueryFilters().AsNoTracking()
+            .SingleOrDefaultAsync(m => m.UserId == userId, cancellationToken)
+            ?? throw new InvalidOperationException($"El usuario {userId} no tiene Merchant ni es vendedor adicional.");
+        if (!member.IsActive)
+        {
+            logger.LogInformation("Vendedor adicional {MemberId} desactivado intentó cobrar o cancelar", member.Id);
+            return null;
+        }
+
+        var owner = await db.Merchants.AsNoTracking().SingleAsync(m => m.Id == member.MerchantId, cancellationToken);
+        return new ChargerIdentity(owner, member);
     }
 
     /// <summary>
@@ -189,13 +236,15 @@ internal sealed class SaleCharging(
             var phone = PhoneNumber.Normalize(phoneNumber);
             var pushSale = await InsertWithNextFolioAsync(
                 merchant.Id,
-                folio => Sale.StartPush(merchant.Id, folio, amount, concept, phone, pushExpiresAt, now, items?.Invoke()),
+                folio => Sale.StartPush(
+                    merchant.Id, folio, amount, concept, phone, pushExpiresAt, now, items?.Invoke(), charger.Member),
                 cancellationToken);
             return await SendPushAsync(pushSale, merchant.Id, charger.PeyBankAccountId, expirationSeconds);
         }
 
         var sale = await InsertWithNextFolioAsync(
-            merchant.Id, folio => Sale.StartDirect(merchant.Id, folio, amount, concept, expiresAt, now, items?.Invoke()),
+            merchant.Id,
+            folio => Sale.StartDirect(merchant.Id, folio, amount, concept, expiresAt, now, items?.Invoke(), charger.Member),
             cancellationToken);
 
         CodiQr qr;
@@ -308,15 +357,19 @@ internal sealed class SaleCharging(
 
     public async Task<CancelSaleResult> CancelSaleAsync(CancelSaleCommand command, CancellationToken cancellationToken = default)
     {
-        var merchantId = await db.Merchants.AsNoTracking()
-            .Where(m => m.UserId == command.UserId)
-            .Select(m => (int?)m.Id)
-            .SingleOrDefaultAsync(cancellationToken)
-            ?? throw new InvalidOperationException($"El usuario {command.UserId} no tiene Merchant.");
+        if (await ResolveIdentityAsync(command.UserId, cancellationToken) is not { } identity)
+        {
+            return new CancelSaleResult.NotFound();
+        }
+
+        var merchantId = identity.Merchant.Id;
+        // Un vendedor adicional solo cancela lo que él cobró (8.2); el dueño, cualquier venta del negocio.
+        var memberId = identity.Member?.Id;
 
         // Explícito por MerchantId: la venta de otro vendedor no existe para este.
         var sale = await db.Sales.IgnoreQueryFilters().AsNoTracking()
-            .SingleOrDefaultAsync(s => s.Id == command.SaleId && s.MerchantId == merchantId, cancellationToken);
+            .SingleOrDefaultAsync(s => s.Id == command.SaleId && s.MerchantId == merchantId
+                && (memberId == null || s.SellerMemberId == memberId), cancellationToken);
         if (sale is null)
         {
             return new CancelSaleResult.NotFound();

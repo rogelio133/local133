@@ -2,8 +2,8 @@
 
 Diseño para que un negocio tenga **vendedores adicionales**: personas que cobran con su propio celular y su propia
 cuenta, dentro del negocio del dueño. Incluye la regla de **una sola sesión por usuario**, que aplica a todos.
-Todavía no se implementa; las subfases están en la Fase 8 de `PLAN_DESARROLLO.md`, y la bitácora de cada una irá en
-`log_plan/`.
+Las subfases están en la Fase 8 de `PLAN_DESARROLLO.md` (de la 8.1 a la 8.5 están hechas desde el 2026-12-01), y la bitácora de
+cada una va en `log_plan/`.
 
 ## 1. Idea general
 
@@ -40,22 +40,22 @@ siempre «vendedor adicional».
 | D4 | Qué hace | Cobra por monto, por celular y **con carrito** (si el plan lo permite). Ve el catálogo para armar el carrito, pero no lo edita. |
 | D5 | Límite y precio | Básico: 0. Prueba y Pro: **3**, sin costo extra (como ya anuncia la tabla de planes). Configurable en Parámetros (`SystemSettings.MaxAdditionalSellers`), con auditoría. |
 | D6 | Sesión única | Aplica a **todos los usuarios** (dueño, vendedor adicional y admin). **La sesión nueva cierra la anterior**; el dispositivo viejo ve «Tu sesión se abrió en otro dispositivo». |
+| P6 (confirmada 2026-12-01, 8.2) | El plan baja a Básico o vence | Los vendedores adicionales conservan su cuenta, entran y ven su historial, pero **no cobran** (aviso «El plan del negocio no incluye vendedores adicionales»). Al volver a Pro recuperan todo, sin volver a invitarlos. |
+| P8 (confirmada 2026-12-01, 8.2) | Negocio suspendido o dado de baja | `MerchantStatus` manda sobre todo, como hoy: sus vendedores adicionales tampoco cobran. |
+| P11 (confirmada 2026-12-01, 8.2) | Folio | Sigue consecutivo por negocio (compartido); `numRef` no cambia. |
+| P1 (confirmada 2026-12-01, 8.3) | Vigencia de la invitación | 7 días, un solo uso. Reenviar revoca la anterior. |
+| P2 (confirmada 2026-12-01, 8.3) | Invitación ligada al correo | El dueño escribe nombre y correo; solo ese correo puede aceptarla (también con Google/Facebook). La cuenta nace con `EmailConfirmed = true`. |
+| P4 (confirmada 2026-12-01, 8.3) | Correo que ya tiene cuenta | No puede aceptar. Mensaje: «Ese correo ya tiene una cuenta en Local133. Pídele a quien te invitó que use otro correo.». |
+| P3 (confirmada 2026-12-01, 8.4) | Cómo llega | Correo del sistema (Resend) **y**, solo justo después de invitar o reenviar, la liga en pantalla con «Copiar liga», «Mandar por WhatsApp» y «Compartir» (en la base queda el hash). La liga solo sirve para ese correo. |
+| P5 (confirmada 2026-12-01, 8.4) | Invitaciones pendientes | Cuentan contra el límite (3 = activos + pendientes vigentes) al invitar, al reenviar una vencida y al reactivar. |
+| P7 (confirmada 2026-12-01, 8.4) | Más vendedores que el límite | Ninguno se desactiva solo; el dueño no puede invitar ni reactivar hasta quedar dentro del límite. Los que ya existen siguen cobrando. |
 
 ### Propuestas (confirmar antes de empezar la subfase que las usa)
 
 | # | Tema | Propuesta |
 |---|---|---|
-| P1 | Vigencia de la invitación | 7 días, un solo uso, como la de 7.1. Reenviar revoca la anterior. |
-| P2 | Invitación ligada al correo | Sí. El dueño escribe nombre y correo; solo ese correo puede aceptarla (también con Google/Facebook). La cuenta nace con `EmailConfirmed = true`. |
-| P3 | Cómo llega | Correo del sistema (Resend) **y** botón «Copiar liga» para mandarla por WhatsApp. La liga solo sirve para ese correo. |
-| P4 | Correo que ya tiene cuenta | No puede aceptar (un usuario pertenece a un solo negocio, sea como dueño o como vendedor adicional). Mensaje: «Ese correo ya tiene una cuenta en Local133. Pídele a quien te invitó que use otro correo.». |
-| P5 | Invitaciones pendientes | Cuentan contra el límite (3 = activos + pendientes). |
-| P6 | El plan baja a Básico o vence | Los vendedores adicionales conservan su cuenta, entran y ven su historial, pero **no cobran** (aviso «El plan del negocio no incluye vendedores adicionales»). Al volver a Pro recuperan todo, sin volver a invitarlos. |
-| P7 | Más vendedores que el límite (p. ej. se bajó el parámetro) | Ninguno se desactiva solo; el dueño no puede invitar más hasta quedar dentro del límite. Los que ya existen siguen cobrando. |
-| P8 | Negocio suspendido o dado de baja | `MerchantStatus` manda sobre todo, como hoy: sus vendedores adicionales tampoco cobran. |
 | P9 | Recibo público | Sin «Te atendió» en esta versión. |
 | P10 | Uso justo | Se sigue contando por negocio (`FairUse`) e incluye las ventas de los vendedores adicionales. |
-| P11 | Folio | Sigue consecutivo por negocio (compartido); `numRef` no cambia. |
 
 ## 3. Dominio (`Local133.Domain/Merchants`)
 
@@ -96,6 +96,11 @@ Mismo patrón que `Domain/Waitlist/Invitation.cs` (7.1). Para no duplicar la ló
 
 `IsUsable(now)`, `Revoke(now)`, `Issue(...)` como en 7.1.
 
+*(8.3: el token se extrajo a `Domain/Common/InvitationToken` (`New`, `Hash`, `HasShape`) y `Invitation` delega en él.
+Se agregó `MarkUsed(memberId, now)`, aunque el alta usa la actualización condicional equivalente en la base. Índice
+único filtrado `(MerchantId, Email)` de las abiertas. `SystemSettings.MaxAdditionalSellers` llegó en la 8.3, sin
+pantalla: el alta lo necesita como tope.)*
+
 ### Cambios a entidades que ya existen
 
 - `Sale.SellerMemberId` (nullable): `null` = la cobró el dueño (y todas las ventas anteriores).
@@ -105,6 +110,8 @@ Mismo patrón que `Domain/Waitlist/Invitation.cs` (7.1). Para no duplicar la ló
 - `PlanEntitlements.MaxAdditionalSellers`: 0 en Básico y Vencido; el de `SystemSettings` en Prueba, Pro y Onboarding
   (en Gracia, lo del plan que pagó). Como el valor sale de la configuración, `PlanEntitlements.For` lo recibe como
   parámetro (o queda un `bool AllowsAdditionalSellers` y el número se lee aparte; decidir al implementar).
+  *(8.2: se eligió `PlanEntitlements.AllowsAdditionalSellers` (bool); el número llega con `SystemSettings` en la 8.4.
+  `MerchantMember.Reactivate()` no recibe la fecha: solo limpia `DeactivatedAt`.)*
 
 ### Pruebas unitarias
 
@@ -145,10 +152,12 @@ correo y de recuperación de contraseña pendientes, y solo surte efecto cuando 
 
 ### SignalR
 
-- Al conectar al `SalesHub`, la conexión también entra al grupo `session-{sid}` y se revisa que el `sid` siga
-  vigente (si no, `Context.Abort()`).
-- Al iniciar sesión en otro dispositivo se manda `SessionEnded` al grupo de la sesión anterior; el JS del layout del
-  vendedor lleva al login con el aviso. El polling de respaldo (`GET /api/sales/{id}`) recibe 401 y hace lo mismo.
+- Al conectar al `SalesHub`, la conexión también entra al grupo `session-{sid}`. *(8.1: sin revisión extra en el
+  hub; la cookie ya se valida en cada petición del hub: negociación, conexión y cada long poll.)*
+- Al iniciar sesión en otro dispositivo se manda `SessionEnded` al grupo de la sesión anterior y la pantalla lleva al
+  login con el aviso. El polling de respaldo (`GET /api/sales/{id}`) recibe 401 con `X-Session-Ended` y hace lo mismo.
+  *(8.1: solo la pantalla del QR, `sale-qr.js`, tiene conexión viva; no se agregó una conexión al layout: las demás
+  pantallas caen al login con el aviso en su siguiente petición.)*
 
 ### Comportamiento esperado y riesgos
 
@@ -183,7 +192,11 @@ Hoy hay unos 20 `[Authorize(Roles = Roles.Merchant)]` en 13 archivos. Se reempla
 - En el cobro (`ChargeController` y los casos de uso `CreateDirectSale` / `CreateCartSale`), para un `Seller` se
   revisa además, en el servidor, que el plan tenga `MaxAdditionalSellers > 0` (P6) y que el miembro esté activo.
 - El catálogo de solo lectura del carrito (`_CartCatalogResults`) ya está en `ChargeController`, así que el
-  vendedor adicional lo ve sin entrar a Productos.
+  vendedor adicional lo ve sin entrar a Productos. *(8.2: las fotos `/app/productos/{id}/foto` y `/foto/miniatura`
+  vivían en `ProductsController`; se movieron a `ProductPhotosController` con `MerchantArea`, mismas rutas.)*
+- *(8.2: la revisión del cobro usa `AllowsAdditionalSellers` y resuelve al miembro por el `UserId`, no por el claim:
+  desactivado ⇒ no cobra aunque su cookie siga viva. Resultado `CreateSaleResult.SellersNotIncluded`, con un toast;
+  el aviso fijo en la pantalla queda para la 8.6. Las dos políticas exigen además el claim `merchant_id`.)*
 
 ## 7. Invitación y alta
 
@@ -200,13 +213,22 @@ Hoy hay unos 20 `[Authorize(Roles = Roles.Merchant)]` en 13 archivos. Se reempla
 - Sin el plan (Básico o vencido): `_ProRequired`.
 - Cada acción queda en `AuditLogs`. Avisos con `TempData.NotifySuccess/NotifyError`.
 
+*(8.4, confirmado: sin el plan (Básico o vencido) se muestra `_ProRequired` **y la lista**: el dueño puede desactivar,
+revocar y cambiar nombres, pero no invitar, reenviar ni reactivar; dado de baja, solo desactivar y revocar. Un
+desactivado **no inicia sesión** (`AppSignInManager.CanSignInAsync`, mensaje «Tu acceso a este negocio está
+desactivado…» en Login y ExternalLogin) y desactivarlo limpia su `CurrentSessionId`. Reenviar una invitación vigente no
+ocupa lugar nuevo; una vencida sí. El resultado de los servicios pasó a `SellerActionResult` (invitaciones y miembros),
+con `ISellerMemberActions` para desactivar, reactivar y renombrar; mensajes en `SellerMessages`. «Renombrar» no cambia
+las ventas ya cobradas.)*
+
 ### Liga: `GET /equipo/invitacion/{token}`
 
 Controlador anónimo como `InvitationLinksController` (7.1), con `noindex` y `private, no-store`:
 
 - Invitación utilizable: guarda el token en una cookie (la de 7.1 con un tipo, o una aparte, `SellerInvitationCookie`)
   y redirige a `Register` con el correo ya escrito y de solo lectura, y el texto «{Negocio} te invitó a cobrar con
-  Local133».
+  Local133». *(8.3: se reusa `l133_inv` (`InvitationCookie`) sin tipo; el token se busca en las dos tablas
+  (`Web/Identity/SellerInvitations`). El aviso de privacidad pasó a la versión `2026-12-01`.)*
 - Vencida, usada, revocada o inexistente: vista «Tu invitación venció o ya se usó. Pídele una nueva a quien te
   invitó.».
 - Con sesión iniciada: al inicio de su rol (no se mezcla una cuenta existente con la invitación).
@@ -223,13 +245,19 @@ Puerta única del alta del vendedor adicional (no crea `Merchant`):
 3. Revisa el límite del plan dentro de la transacción.
 4. Errores con mensajes en una clase como `InvitationMessages`.
 
+*(8.3, confirmado: el límite en el alta es un **tope duro** sobre los activos (`SystemSettings.MaxAdditionalSellers`),
+con el renglón del negocio bloqueado (`MerchantRowLock`, mismo orden que el servicio de invitar). El plan no se revisa
+al aceptar: con Básico o vencido la cuenta se crea y no cobra (P6). El nombre llega prellenado con el del dueño y la
+persona puede corregirlo; se guarda en `MerchantMember.DisplayName`. Mensajes en `SellerInvitationMessages`.)*
+
 ### `Register.cshtml.cs` y `ExternalLogin.cshtml.cs`
 
 - Con una invitación de vendedor adicional: llaman a `CreateSellerAsync` en vez de `CreateMerchantAsync`, y **brincan
   el candado** de `Registration:Mode=InviteOnly` y la lista de espera.
 - El formulario no pide nombre del negocio ni código de referido; sí pide aceptar términos.
 - Google/Facebook: la cookie de la invitación sobrevive el viaje al proveedor (igual que en 7.1). Si el correo del
-  proveedor no coincide con el de la invitación, falla con el mensaje de P2.
+  proveedor no coincide con el de la invitación, falla con el mensaje de P2. *(8.3: sin correo del proveedor también
+  falla, porque la liga se puede copiar y abrirla no prueba el correo. Regresa a Register con el aviso; P4 igual.)*
 - Al terminar: borra la cookie de la invitación e inicia sesión (sesión única: genera `sid`).
 
 ### Correo de invitación
@@ -240,7 +268,9 @@ con Local133», botón a la liga y vigencia.
 ## 8. Ventas, tiempo real y API
 
 - `CreateDirectSale` / `CreateCartSale`: llenan `SellerMemberId` y `SellerName` desde `ITenantContext.MemberId`.
-  Nada más cambia en la petición a Pey.
+  Nada más cambia en la petición a Pey. *(Adelantado a la 8.2: `SaleCharging` resuelve al miembro por el `UserId`
+  y lo pasa a `Sale.StartDirect/StartPush(..., seller)`. También en la 8.2, al cancelar, un vendedor adicional solo
+  encuentra sus propias ventas.)*
 - `SalesHistoryQuery` y `CashCutQuery` (`Areas/Merchant/Services`):
   - `Seller`: filtran por `SellerMemberId` (D3). El corte muestra solo lo suyo.
   - Dueño: ve todo, con filtro «Vendedor» (Todos · Yo · cada vendedor adicional) y la columna o etiqueta en cada
@@ -252,6 +282,15 @@ con Local133», botón a la liga y vigencia.
 - `SalesHub`: el dueño entra a `merchant-{id}`; el vendedor adicional solo a `member-{id}` (no ve cobros de sus
   compañeros). Los dos entran a `session-{sid}` (sección 4).
 - Pruebas: `RecordingSaleNotifier` registra el `sellerMemberId`.
+
+*(8.5, confirmado: el alcance es un **filtro explícito** en Web (`Areas/Merchant/Services/SaleSellerScope`), no un
+filtro global de EF, porque el folio, el uso justo, las alertas y la prueba al primer cobro corren en la petición del
+vendedor adicional y deben ver todo el negocio. La pantalla del QR (`/app/cobrar/venta/{id}`) y `/whatsapp` también dan
+404 en una venta ajena, y el vendedor adicional no ve el botón de Excel. Dueño: los chips «Vendedor» (`?vendedor=todos|yo|{id}`)
+y el nombre de quien cobró solo aparecen si el negocio tiene vendedores adicionales (activos o desactivados), y las
+tarjetas «hoy» siguen siendo del negocio. Corte del dueño: total del negocio con «Por vendedor» y el mismo filtro para el
+corte de una persona («Vendedor: X» en el encabezado y el mensaje). Excel: columna «Vendedor» después de «Origen», con
+el nombre del dueño en sus ventas. El hub manda al vendedor adicional solo a `member-{id}`.)*
 
 ## 9. Experiencia del vendedor adicional
 
@@ -272,7 +311,7 @@ con Local133», botón a la liga y vigencia.
 - Admin:
   - Detalle del cliente: sección con sus vendedores adicionales (nombre, correo, estado, alta) y sus invitaciones.
     Solo lectura.
-  - Parámetros: `MaxAdditionalSellers`, con auditoría como los demás.
+  - Parámetros: `MaxAdditionalSellers`, con auditoría como los demás. *(8.4: de 0 a 20, fuera de los Términos.)*
   - Transacciones: columna «Vendedor» opcional.
 
 ## 11. Pruebas exigidas
@@ -315,9 +354,9 @@ Integración (`[Trait("Category","SqlServer")]`, con `Local133WebFactory`):
 |---|---|---|
 | 8.1 Sesión única | Sección 4: `CurrentSessionId`, `AppSignInManager`, validación por petición, aviso en el login, `SessionEnded`. Aplica a todos. | — |
 | 8.2 Modelo y acceso | `MerchantMember`, `Sale.SellerMemberId`/`SellerName`, rol `Seller`, claims, tenant, políticas `MerchantArea`/`MerchantOwner`, `CurrentMerchant`, `PostLoginRedirect`. | 8.1 |
-| 8.3 Invitación y alta | `MerchantInvitation`, liga, correo, `CreateSellerAsync`, `Register` y `ExternalLogin`. | 8.2 |
-| 8.4 Pantalla del dueño | «Vendedores adicionales»: invitar, reenviar, revocar, desactivar, reactivar; límite por plan; `MaxAdditionalSellers` en Parámetros. | 8.3 |
-| 8.5 Ventas por vendedor | Atribución, historial, corte, detalle y API filtrados; filtro y columna del dueño; Excel; grupos del hub. | 8.2 |
+| 8.3 Invitación y alta ✅ | `MerchantInvitation`, liga, correo, `CreateSellerAsync`, `Register` y `ExternalLogin`. Servicio `ISellerInvitationActions` sin pantalla. | 8.2 |
+| 8.4 Pantalla del dueño ✅ | «Vendedores adicionales»: invitar, reenviar, revocar, desactivar, reactivar; límite por plan; `MaxAdditionalSellers` en Parámetros. | 8.3 |
+| 8.5 Ventas por vendedor ✅ | Atribución, historial, corte, detalle y API filtrados; filtro y columna del dueño; Excel; grupos del hub. | 8.2 |
 | 8.6 Experiencia y cierre | Barra y Más del vendedor adicional, aviso de P6, admin, auditoría, tabla de planes y portada sin «Próximamente», docs de `docs/claude/`. | 8.4, 8.5 |
 
 Al terminar cada subfase: bitácora en `log_plan/fase-8.<N>-<slug>.md`, ✅ en el plan, `azure.md` actualizado y

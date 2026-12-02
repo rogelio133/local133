@@ -1,9 +1,9 @@
-using Local133.Application.Auth;
 using Local133.Application.Merchants;
 using Local133.Application.Storage;
 using Local133.Infrastructure.Identity;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Models;
+using Local133.Web.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -16,7 +16,7 @@ namespace Local133.Web.Areas.Merchant.Controllers;
 /// propio formulario. Todo es del vendedor de la sesión: no hay ids en las rutas.
 /// </summary>
 [Area("Merchant")]
-[Authorize(Roles = Roles.Merchant)]
+[Authorize(Policy = AuthorizationPolicies.MerchantOwner)]
 [Route("app/mi-informacion")]
 [ApiExplorerSettings(IgnoreApi = true)]
 public class ProfileController(

@@ -11,8 +11,19 @@ public static class PostLoginRedirect
     private const string MerchantArea = "/app";
     private const string AdminArea = "/admin";
     private const string AccountArea = "/Identity/Account/Manage";
+    private const string SellerHome = "~/app/cobrar";
 
-    /// <summary>Inicio de cada rol: el admin a Clientes, el vendedor a <c>/app</c>; sin rol, la home.</summary>
+    /// <summary>
+    /// Pantallas a las que puede volver el vendedor adicional (8.2): las de la política <c>MerchantArea</c>. Inicio y
+    /// Más solo con su ruta exacta; Cobrar y Ventas con todo lo que cuelga de ellas.
+    /// </summary>
+    private static readonly string[] SellerExactPaths = ["/app", "/app/mas"];
+    private static readonly string[] SellerAreas = ["/app/cobrar", "/app/ventas"];
+
+    /// <summary>
+    /// Inicio de cada rol: el admin a Clientes, el dueño a <c>/app</c> y el vendedor adicional a Cobrar; sin rol, la
+    /// home.
+    /// </summary>
     public static async Task<string> HomeUrlAsync(UserManager<ApplicationUser> userManager, ApplicationUser? user)
     {
         if (user is null)
@@ -23,7 +34,11 @@ public static class PostLoginRedirect
         {
             return "~/admin/clientes";
         }
-        return await userManager.IsInRoleAsync(user, Roles.Merchant) ? "~/app" : "~/";
+        if (await userManager.IsInRoleAsync(user, Roles.Merchant))
+        {
+            return "~/app";
+        }
+        return await userManager.IsInRoleAsync(user, Roles.Seller) ? SellerHome : "~/";
     }
 
     /// <summary>
@@ -33,12 +48,13 @@ public static class PostLoginRedirect
     public static string HomeUrlFor(ClaimsPrincipal user) =>
         user.IsInRole(Roles.Admin) ? "~/admin/clientes"
         : user.IsInRole(Roles.Merchant) ? "~/app"
+        : user.IsInRole(Roles.Seller) ? SellerHome
         : "~/";
 
     /// <summary>
     /// Respeta <paramref name="returnUrl"/> solo si es local (<paramref name="isLocalUrl"/>, normalmente
-    /// <c>Url.IsLocalUrl</c>) y pertenece al área del rol: <c>/app</c> para el vendedor, <c>/admin</c> para el admin y
-    /// <c>/Identity/Account/Manage</c> para los dos. Cualquier otro caso, incluido <c>/</c>, va a <see cref="HomeUrlAsync"/>.
+    /// <c>Url.IsLocalUrl</c>) y pertenece al área del rol: <c>/app</c> para el dueño, <c>/admin</c> para el admin, las
+    /// pantallas de <c>MerchantArea</c> para el vendedor adicional y <c>/Identity/Account/Manage</c> para todos. Cualquier otro caso, incluido <c>/</c>, va a <see cref="HomeUrlAsync"/>.
     /// Así un vendedor que llegó al login desde <c>/admin/...</c> no termina en «Acceso denegado», ni al revés.
     /// </summary>
     public static async Task<string> ResolveAsync(
@@ -48,7 +64,8 @@ public static class PostLoginRedirect
         {
             var isAdmin = await userManager.IsInRoleAsync(user, Roles.Admin);
             var isMerchant = !isAdmin && await userManager.IsInRoleAsync(user, Roles.Merchant);
-            if (IsAllowed(returnUrl, isAdmin, isMerchant))
+            var isSeller = !isAdmin && !isMerchant && await userManager.IsInRoleAsync(user, Roles.Seller);
+            if (IsAllowed(returnUrl, isAdmin, isMerchant, isSeller))
             {
                 return returnUrl;
             }
@@ -57,17 +74,23 @@ public static class PostLoginRedirect
     }
 
     /// <summary>¿<paramref name="returnUrl"/> (ya local) es del área del rol? Sin rol, ninguna.</summary>
-    public static bool IsAllowed(string returnUrl, bool isAdmin, bool isMerchant)
+    public static bool IsAllowed(string returnUrl, bool isAdmin, bool isMerchant, bool isSeller = false)
     {
-        if (!isAdmin && !isMerchant)
+        if (!isAdmin && !isMerchant && !isSeller)
         {
             return false;
         }
         var path = PathOf(returnUrl);
         return IsUnder(path, AccountArea)
             || (isAdmin && IsUnder(path, AdminArea))
-            || (isMerchant && IsUnder(path, MerchantArea));
+            || (isMerchant && IsUnder(path, MerchantArea))
+            || (isSeller && IsSellerPath(path));
     }
+
+    private static bool IsSellerPath(string path) =>
+        SellerExactPaths.Any(exact => path.Equals(exact, StringComparison.OrdinalIgnoreCase)
+            || path.Equals(exact + "/", StringComparison.OrdinalIgnoreCase))
+        || SellerAreas.Any(area => IsUnder(path, area));
 
     // "~/app?x=1#y" ⇒ "/app": sin query ni fragmento, y la tilde de las rutas virtuales se quita.
     private static string PathOf(string url)

@@ -378,3 +378,36 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 
 ### Ajuste 2026-12-01 — Horario del sondeo de cuentas bancarias
 - `sondeo-cuentas-bancarias` pasa de cada 30 min a las 9:00, 13:00 y 18:00 (`0 9,13,18 * * *`, `America/Mexico_City`). Sin cambios de recursos, App Settings, secretos ni webhooks; sin migración. El sitio actualiza el cron del job al arrancar (`AddOrUpdate`), no hay que tocar Hangfire a mano.
+
+### Ajuste 2026-12-01 — «Invitar» de vendedores adicionales en modal
+- Sin cambios para Azure: solo vista y controlador; sin migración, App Settings, secretos, jobs ni webhooks.
+
+### Fase 8.1 — Sesión única
+- **Migración** `SingleSession` (columna `AspNetUsers.CurrentSessionId`): se aplica sola al arrancar (`DatabaseMigrationSetup`). Sin recursos, App Settings, secretos, jobs ni webhooks nuevos.
+- **Al desplegar, todos vuelven a iniciar sesión una vez**: las cookies anteriores no traen el claim `local133:sid` y se rechazan. Avisarlo a los vendedores del piloto si ya hay.
+- **Varias instancias**: la validación de la sesión es por petición contra la base, así que funciona igual; el aviso en vivo `SessionEnded` (SignalR) solo llega si la sesión vieja está conectada a la misma instancia que atendió el login nuevo. Con más de una instancia, usar Azure SignalR Service (o un backplane) para el hub; sin él, la pantalla del QR se entera en su siguiente consulta (401).
+- **Data Protection**: igual que antes (ver «Sesión persistente con Google y Facebook»): si se pierden las llaves, todos salen; no cambia nada para la sesión única.
+- Una consulta extra por petición autenticada (`AspNetUsers` por llave primaria): sin impacto esperado en Azure SQL con el tráfico del piloto.
+
+### Fase 8.2 — Modelo y acceso de los vendedores adicionales
+- **Migración** `AdditionalSellersModel`: tabla `MerchantMembers`, columnas `Sales.SellerMemberId` y `Sales.SellerName`, y el rol `Seller` sembrado en `AspNetRoles`. Se aplica sola al arrancar (`DatabaseMigrationSetup`). Sin recursos, App Settings, secretos, jobs ni webhooks nuevos.
+- Las sesiones abiertas siguen sirviendo: los claims del dueño no cambian (el vendedor adicional solo existe desde la 8.3/8.4, con su invitación).
+- Pey, la metadata del cobro y el webhook no cambian: el cobro de un vendedor adicional va con el `bankAccountId` del negocio.
+
+### Fase 8.3 — Invitación y alta del vendedor adicional
+- **Migración** `SellerInvitations`: tabla `MerchantInvitations` y columna `SystemSettings.MaxAdditionalSellers` (3). Se aplica sola al arrancar (`DatabaseMigrationSetup`). Sin recursos, secretos, jobs ni webhooks nuevos.
+- **Liga del correo** `/equipo/invitacion/{token}`: se arma con `App:PublicBaseUrl` (`App__PublicBaseUrl`) como la de la lista de espera; en producción tiene que ser el dominio público del portal o el correo llevará `localhost`. El correo sale por Resend (`Resend__ApiKey`), como los demás.
+- **Aviso de privacidad `2026-12-01`** (`LegalDocuments.CurrentPrivacyNoticeVersion`, compartido): publicar la portada y el portal desde el mismo commit, la portada antes o junto con el portal.
+- El alta del vendedor adicional no depende de `Registration__Mode`: con `InviteOnly` entra igual con la invitación del dueño.
+- Mientras no haya pantalla del dueño (8.4) no se emiten invitaciones en producción: publicar la 8.3 no cambia nada visible para los vendedores.
+
+### Fase 8.4 — Pantalla del dueño «Vendedores adicionales»
+- Sin cambios para Azure: sin migración (la columna `SystemSettings.MaxAdditionalSellers` llegó en la 8.3 y las acciones nuevas de `AuditLogs` se guardan como texto), sin recursos, App Settings, secretos, jobs ni webhooks.
+- Desde esta subfase los dueños **sí emiten invitaciones** en producción (`/app/vendedores`): la liga del correo se arma con `App:PublicBaseUrl` (`App__PublicBaseUrl`), que tiene que ser el dominio público del portal, y el correo sale por Resend (`Resend__ApiKey`).
+- Publicar la 8.5 antes o junto con la 8.4 (ver la 8.2): hasta la 8.5 el vendedor adicional ve todas las ventas del negocio.
+- Desactivar a un vendedor adicional limpia su `CurrentSessionId`: su cookie deja de servir en la siguiente petición en cualquier instancia (la validación es contra la base).
+
+### Fase 8.5 — Ventas por vendedor
+- Sin cambios para Azure: sin migración (las columnas `Sales.SellerMemberId`/`SellerName` llegaron en la 8.2), sin recursos, App Settings, secretos, jobs ni webhooks.
+- **Publicarla junto con la 8.4** (o antes): con ella el vendedor adicional deja de ver las ventas de los demás.
+- SignalR: grupo nuevo `member-{id}` para el vendedor adicional. Con varias instancias aplica lo mismo que en la 8.1: los avisos `PaymentReceived` necesitan Azure SignalR Service (o un backplane) para llegar a una conexión de otra instancia; sin él, la pantalla del QR se entera por su polling de `/api/sales/{id}`.

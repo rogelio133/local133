@@ -226,6 +226,114 @@ namespace Local133.Infrastructure.Persistence.Migrations
                     b.ToTable("Merchants", (string)null);
                 });
 
+            modelBuilder.Entity("Local133.Domain.Merchants.MerchantInvitation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("MerchantId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MerchantMemberId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MerchantMemberId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("MerchantId", "Email")
+                        .IsUnique()
+                        .HasDatabaseName("IX_MerchantInvitations_MerchantId_Email_Open")
+                        .HasFilter("[UsedAt] IS NULL AND [RevokedAt] IS NULL");
+
+                    b.ToTable("MerchantInvitations", (string)null);
+                });
+
+            modelBuilder.Entity("Local133.Domain.Merchants.MerchantMember", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("DeactivatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("InvitedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("MerchantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.HasIndex("MerchantId", "IsActive");
+
+                    b.ToTable("MerchantMembers", (string)null);
+                });
+
             modelBuilder.Entity("Local133.Domain.Notifications.Notification", b =>
                 {
                     b.Property<int>("Id")
@@ -502,6 +610,13 @@ namespace Local133.Infrastructure.Persistence.Migrations
                         .HasColumnType("char(32)")
                         .IsFixedLength();
 
+                    b.Property<int?>("SellerMemberId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SellerName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -526,6 +641,8 @@ namespace Local133.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ReceiptToken")
                         .IsUnique();
+
+                    b.HasIndex("SellerMemberId");
 
                     b.HasIndex("MerchantId", "CreatedAt");
 
@@ -619,6 +736,9 @@ namespace Local133.Infrastructure.Persistence.Migrations
                     b.Property<int>("GraceDays")
                         .HasColumnType("int");
 
+                    b.Property<int>("MaxAdditionalSellers")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("ProAnnualPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -667,6 +787,8 @@ namespace Local133.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_SystemSettings_Limits", "[FounderSlots] >= 0 AND [FairUseMonthlyPaid] >= 0 AND [ReferralRewardDays] >= 0 AND [ReferralRewardsPerYear] >= 0");
 
+                            t.HasCheckConstraint("CK_SystemSettings_MaxAdditionalSellers", "[MaxAdditionalSellers] >= 0");
+
                             t.HasCheckConstraint("CK_SystemSettings_Prices", "[BasicMonthlyPrice] > 0 AND [BasicAnnualPrice] > 0 AND [BasicFounderMonthlyPrice] > 0 AND [BasicFounderAnnualPrice] > 0 AND [ProMonthlyPrice] > 0 AND [ProAnnualPrice] > 0 AND [ProFounderMonthlyPrice] > 0 AND [ProFounderAnnualPrice] > 0");
 
                             t.HasCheckConstraint("CK_SystemSettings_Rates", "[ReferralWelcomeDiscountRate] >= 0 AND [ReferralWelcomeDiscountRate] < 1 AND [ReferenceTerminalFeeRate] >= 0 AND [ReferenceTerminalFeeRate] < 1");
@@ -689,6 +811,7 @@ namespace Local133.Infrastructure.Persistence.Migrations
                             FairUseMonthlyPaid = 5000,
                             FounderSlots = 100,
                             GraceDays = 5,
+                            MaxAdditionalSellers = 3,
                             ProAnnualPrice = 1990m,
                             ProFounderAnnualPrice = 1490m,
                             ProFounderMonthlyPrice = 149m,
@@ -1224,6 +1347,9 @@ namespace Local133.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<Guid?>("CurrentSessionId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
@@ -1331,6 +1457,13 @@ namespace Local133.Infrastructure.Persistence.Migrations
                             ConcurrencyStamp = "b3f6a9d2-1c11-4a1e-8d0a-admin0000001",
                             Name = "Admin",
                             NormalizedName = "ADMIN"
+                        },
+                        new
+                        {
+                            Id = "6b0c3f0e-4f7e-4a5b-9a51-0d1f6f3e2a03",
+                            ConcurrencyStamp = "b3f6a9d2-1c11-4a1e-8d0a-seller000001",
+                            Name = "Seller",
+                            NormalizedName = "SELLER"
                         });
                 });
 
@@ -1466,6 +1599,35 @@ namespace Local133.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Local133.Domain.Merchants.MerchantInvitation", b =>
+                {
+                    b.HasOne("Local133.Domain.Merchants.Merchant", null)
+                        .WithMany()
+                        .HasForeignKey("MerchantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Local133.Domain.Merchants.MerchantMember", null)
+                        .WithMany()
+                        .HasForeignKey("MerchantMemberId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Local133.Domain.Merchants.MerchantMember", b =>
+                {
+                    b.HasOne("Local133.Domain.Merchants.Merchant", null)
+                        .WithMany()
+                        .HasForeignKey("MerchantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Local133.Infrastructure.Identity.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("Local133.Domain.Merchants.MerchantMember", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Local133.Domain.Notifications.Notification", b =>
                 {
                     b.HasOne("Local133.Domain.Merchants.Merchant", null)
@@ -1522,6 +1684,11 @@ namespace Local133.Infrastructure.Persistence.Migrations
                         .HasForeignKey("MerchantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Local133.Domain.Merchants.MerchantMember", null)
+                        .WithMany()
+                        .HasForeignKey("SellerMemberId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Local133.Domain.Sales.SaleItem", b =>

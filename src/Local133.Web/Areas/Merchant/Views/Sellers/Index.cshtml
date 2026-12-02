@@ -1,0 +1,341 @@
+@using Local133.Domain.Merchants
+@using Local133.Web.Areas.Merchant.Models
+@model SellersViewModel
+@{
+    ViewData["Title"] = "Vendedores adicionales";
+}
+@* «Vendedores adicionales» (8.4). Los avisos de cada acción salen como toast (TempData.NotifySuccess/NotifyError). La
+   liga de una invitación nueva solo se ve aquí, justo después de invitar o reenviar (P3). *@
+<div class="row justify-content-center">
+    <div class="col-md-10 col-lg-8" data-sellers>
+        <a class="d-inline-block mb-3" href="~/app/mas"><i class="bi bi-chevron-left" aria-hidden="true"></i> Más</a>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <h1 class="h4 mb-0 me-auto">Vendedores adicionales</h1>
+            @if (Model.PlanAllows)
+            {
+                <span class="badge text-bg-light border fs-6 fw-normal" data-sellers-counter>@Model.CounterText</span>
+            }
+            @if (Model.CanAdd)
+            {
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#invite-seller" data-sellers-invite-open>
+                    <i class="bi bi-person-plus me-1" aria-hidden="true"></i>Invitar
+                </button>
+            }
+        </div>
+        <p class="text-body-secondary mb-3">
+            Cobran con su propio celular y su cuenta. El dinero cae en tu CLABE y cada quien solo ve sus ventas.
+        </p>
+
+        @if (Model.ProRequired is not null)
+        {
+            <div class="mb-3"><partial name="_ProRequired" model="Model.ProRequired" /></div>
+        }
+        @if (Model.IsDisabled)
+        {
+            <div class="alert alert-secondary" role="status" data-sellers-disabled>
+                Tu cuenta está dada de baja: no puedes invitar ni reactivar vendedores adicionales.
+            </div>
+        }
+
+        @if (Model.SharedLink is { } shared)
+        {
+            <div class="card border-success mb-3" data-sellers-shared-link>
+                <div class="card-body">
+                    <h2 class="h6 card-title"><i class="bi bi-envelope-check text-success me-1" aria-hidden="true"></i> Invitación para @shared.Name</h2>
+                    <p class="small text-body-secondary mb-2">
+                        También puedes mandarle la liga tú. Solo la verás ahora; si la pierdes, usa «Reenviar».
+                        Solo sirve para su correo y vence en 7 días.
+                    </p>
+                    <div class="d-grid gap-2" data-receipt-share data-receipt-url="@shared.Url" data-receipt-message="@shared.Message"
+                         data-share-title="Invitación a Local133" data-copy-failed="No pudimos copiar la liga. Selecciónala en el campo y cópiala.">
+                        <label class="visually-hidden" for="seller-link">Liga de la invitación</label>
+                        <input class="form-control" type="text" readonly value="@shared.Url" id="seller-link" data-receipt-url-field data-sellers-link />
+                        <a class="btn btn-success" href="@shared.WhatsAppUrl" target="_blank" rel="noopener noreferrer"
+                           data-desktop-href="@shared.WhatsAppAppUrl" data-receipt-whatsapp data-sellers-whatsapp>
+                            <i class="bi bi-whatsapp me-1" aria-hidden="true"></i> Mandar por WhatsApp
+                        </a>
+                        <p class="small text-body-secondary mb-0 d-none" data-receipt-whatsapp-web>
+                            <span>¿No se abre la app de WhatsApp? Usa</span>
+                            <a class="text-nowrap" href="@shared.WhatsAppWebUrl" target="_blank" rel="noopener noreferrer" data-receipt-whatsapp-web-link>WhatsApp Web</a>
+                        </p>
+                        <div class="d-flex flex-wrap gap-2 justify-content-center">
+                            <button type="button" class="btn btn-outline-primary btn-sm d-none" data-receipt-native-share>
+                                <i class="bi bi-share me-1" aria-hidden="true"></i> Compartir
+                            </button>
+                            <button type="button" class="btn btn-outline-primary btn-sm d-none" data-receipt-copy>
+                                <i class="bi bi-link-45deg me-1" aria-hidden="true"></i> Copiar liga
+                            </button>
+                        </div>
+                        <p class="small text-success text-center mb-0 d-none" role="status" data-receipt-copied>Liga copiada.</p>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (!Model.CanAdd && Model.IsAtLimit)
+        {
+            <div class="alert alert-secondary" role="status" data-sellers-limit>
+                Ya tienes @Model.Max vendedores adicionales, contando las invitaciones pendientes. Para invitar a alguien
+                más, revoca una invitación o desactiva a un vendedor.
+            </div>
+        }
+
+        @if (Model.IsEmpty)
+        {
+            <div class="card text-center mb-3" data-sellers-empty>
+                <div class="card-body py-5">
+                    <i class="bi bi-people display-4 text-body-secondary" aria-hidden="true"></i>
+                    <h2 class="h5 mt-3">Aún no tienes vendedores adicionales</h2>
+                    <p class="text-body-secondary mb-0">Invita a quien te ayuda en tu puesto para que cobre desde su celular.</p>
+                </div>
+            </div>
+        }
+
+        @if (Model.Members.Count > 0)
+        {
+            <div class="card mb-3" data-sellers-members>
+                <div class="card-header fw-semibold">Tus vendedores</div>
+                <ul class="list-group list-group-flush">
+                    @foreach (var member in Model.Members)
+                    {
+                        <li class="list-group-item d-flex align-items-center gap-2" data-seller-member="@member.Id" data-name="@member.Name">
+                            <span class="flex-grow-1 seller-info">
+                                <span class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="fw-semibold text-break" data-seller-name>@member.Name</span>
+                                    <span class="badge @member.BadgeClass" data-seller-status>@member.BadgeText</span>
+                                </span>
+                                <span class="d-block small text-body-secondary text-break">@member.Email</span>
+                                <span class="d-block small text-body-secondary">@member.StatusText</span>
+                            </span>
+                            <div class="dropdown">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false"
+                                        aria-label="Opciones de @member.Name" data-seller-menu>
+                                    <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    @if (Model.CanRename)
+                                    {
+                                        <li>
+                                            <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#rename-seller"
+                                                    data-seller-rename data-action="@Url.Content("~" + SellerUrls.Rename(member.Id))">
+                                                <i class="bi bi-pencil me-2" aria-hidden="true"></i> Cambiar nombre
+                                            </button>
+                                        </li>
+                                    }
+                                    @if (member.IsActive)
+                                    {
+                                        <li>
+                                            <button type="button" class="dropdown-item text-danger" data-bs-toggle="modal" data-bs-target="#deactivate-seller"
+                                                    data-seller-deactivate data-action="@Url.Content("~" + SellerUrls.Deactivate(member.Id))">
+                                                <i class="bi bi-person-slash me-2" aria-hidden="true"></i> Desactivar
+                                            </button>
+                                        </li>
+                                    }
+                                    else if (Model.CanAdd)
+                                    {
+                                        <li>
+                                            <form method="post" action="@Url.Content("~" + SellerUrls.Reactivate(member.Id))" class="m-0" data-disable-on-submit>
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="dropdown-item" data-seller-reactivate>
+                                                    <i class="bi bi-person-check me-2" aria-hidden="true"></i> Reactivar
+                                                </button>
+                                            </form>
+                                        </li>
+                                    }
+                                    else
+                                    {
+                                        <li>
+                                            <span class="dropdown-item-text small text-body-secondary" data-seller-reactivate-unavailable>
+                                                @(Model.PlanAllows && !Model.IsDisabled ? "Para reactivarlo, libera un lugar." : "Reactivar requiere Pro.")
+                                            </span>
+                                        </li>
+                                    }
+                                </ul>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+
+        @if (Model.Invitations.Count > 0)
+        {
+            <div class="card mb-3" data-sellers-invitations>
+                <div class="card-header fw-semibold">Invitaciones pendientes</div>
+                <ul class="list-group list-group-flush">
+                    @foreach (var invitation in Model.Invitations)
+                    {
+                        var canResend = Model.CanResend(invitation);
+                        <li class="list-group-item d-flex align-items-center gap-2" data-seller-invitation="@invitation.Id" data-name="@invitation.Name">
+                            <span class="flex-grow-1 seller-info">
+                                <span class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="fw-semibold text-break">@invitation.Name</span>
+                                    <span class="badge @invitation.BadgeClass" data-seller-invitation-status>@invitation.BadgeText</span>
+                                </span>
+                                <span class="d-block small text-body-secondary text-break">@invitation.Email</span>
+                                <span class="d-block small text-body-secondary">@invitation.StatusText</span>
+                            </span>
+                            <div class="dropdown">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false"
+                                        aria-label="Opciones de la invitación de @invitation.Name" data-seller-invitation-menu>
+                                    <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    @if (canResend)
+                                    {
+                                        <li>
+                                            <form method="post" action="@Url.Content("~" + SellerUrls.Resend(invitation.Id))" class="m-0" data-disable-on-submit>
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="dropdown-item" data-seller-resend>
+                                                    <i class="bi bi-arrow-repeat me-2" aria-hidden="true"></i> Reenviar
+                                                </button>
+                                            </form>
+                                        </li>
+                                    }
+                                    <li>
+                                        <button type="button" class="dropdown-item text-danger" data-bs-toggle="modal" data-bs-target="#revoke-seller-invitation"
+                                                data-seller-revoke data-action="@Url.Content("~" + SellerUrls.Revoke(invitation.Id))">
+                                            <i class="bi bi-x-circle me-2" aria-hidden="true"></i> Revocar
+                                        </button>
+                                    </li>
+                                </ul>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <div class="card mb-3">
+            <div class="card-header fw-semibold">Cómo funciona</div>
+            <ol class="list-group list-group-flush list-group-numbered small">
+                <li class="list-group-item">Escribe su nombre y su correo. Le llega una liga que solo sirve para ese correo.</li>
+                <li class="list-group-item">Crea su cuenta con contraseña o con Google o Facebook, en su propio celular.</li>
+                <li class="list-group-item">Cobra por monto, por celular o con tus productos. El dinero cae en tu CLABE.</li>
+                <li class="list-group-item">Solo ve sus ventas. Si lo desactivas, ya no puede entrar ni cobrar, y sus ventas se conservan.</li>
+            </ol>
+        </div>
+    </div>
+</div>
+
+@* Invitar (como «Invitar» de la lista de espera del admin): valida en el cliente; lo que rechace el servidor sale como
+   toast. Al cerrarlo se limpia (data-reset-on-close, site.js). *@
+@if (Model.CanAdd)
+{
+    <div class="modal fade" id="invite-seller" tabindex="-1" aria-labelledby="invite-seller-title" aria-hidden="true" data-reset-on-close>
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" method="post" action="@Url.Content("~" + SellerUrls.List)" data-sellers-invite data-disable-on-submit novalidate>
+                @* Con «action» explícito el tag helper no agrega el token: va a mano. *@
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="invite-seller-title">Invitar a alguien</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-body-secondary">Le llega un correo con una liga que vence en 7 días y solo sirve para ese correo.</p>
+                    <div class="mb-3">
+                        <label asp-for="Input.Name" class="form-label">Nombre</label>
+                        <input asp-for="Input.Name" type="text" autocomplete="off" autocapitalize="words" maxlength="@PersonName.MaxLength"
+                               class="form-control" placeholder="Ej. Juan Pérez" aria-required="true" autofocus data-val-trim />
+                        <span asp-validation-for="Input.Name" class="d-block text-danger small mt-1"></span>
+                    </div>
+                    <div>
+                        <label asp-for="Input.Email" class="form-label">Correo</label>
+                        <input asp-for="Input.Email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email"
+                               class="form-control" placeholder="nombre@ejemplo.com" aria-required="true" data-val-trim />
+                        <span asp-validation-for="Input.Email" class="d-block text-danger small mt-1"></span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" data-sellers-invite-submit>
+                        <i class="bi bi-send me-1" aria-hidden="true"></i>Invitar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+@* Un modal por acción; sellers.js pone el vendedor (o la invitación) al abrirlo. *@
+@if (Model.Members.Count > 0)
+{
+    @if (Model.CanRename)
+    {
+        <div class="modal fade" id="rename-seller" tabindex="-1" aria-labelledby="rename-seller-title" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <form class="modal-content" method="post" action="" data-seller-rename-form data-disable-on-submit novalidate>
+                    @Html.AntiForgeryToken()
+                    <div class="modal-header">
+                        <h2 class="modal-title fs-5" id="rename-seller-title">Cambiar nombre</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label for="rename-seller-name" class="form-label">Nombre</label>
+                        <input asp-for="Rename.Name" id="rename-seller-name" value="" type="text" autocomplete="off" autocapitalize="words"
+                               maxlength="@PersonName.MaxLength" class="form-control" aria-required="true" data-val-trim data-seller-rename-input />
+                        <span class="d-block text-danger small mt-1 field-validation-valid" data-valmsg-for="Rename.Name" data-valmsg-replace="true"></span>
+                        <p class="form-text mb-0">Las ventas que ya cobró conservan el nombre anterior.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Guardar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+
+    <div class="modal fade" id="deactivate-seller" tabindex="-1" aria-labelledby="deactivate-seller-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" method="post" action="" data-seller-deactivate-form data-disable-on-submit>
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="deactivate-seller-title">¿Desactivar a <span data-seller-modal-name></span>?</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">Su sesión se cierra y ya no podrá entrar ni cobrar. Sus ventas se conservan y puedes reactivarlo después.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">No, dejarlo</button>
+                    <button type="submit" class="btn btn-danger">Sí, desactivar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+@if (Model.Invitations.Count > 0)
+{
+    <div class="modal fade" id="revoke-seller-invitation" tabindex="-1" aria-labelledby="revoke-seller-invitation-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" method="post" action="" data-seller-revoke-form data-disable-on-submit>
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="revoke-seller-invitation-title">¿Revocar la invitación de <span data-seller-modal-name></span>?</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">La liga deja de servir. Puedes invitarle de nuevo después.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">No, dejarla</button>
+                    <button type="submit" class="btn btn-danger">Sí, revocar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    @if (Model.CanAdd || Model.CanRename)
+    {
+        <partial name="_ValidationScriptsPartial" />
+    }
+    @if (Model.SharedLink is not null)
+    {
+        <script src="~/js/receipt-share.js" asp-append-version="true"></script>
+    }
+    <script src="~/js/sellers.js" asp-append-version="true"></script>
+}

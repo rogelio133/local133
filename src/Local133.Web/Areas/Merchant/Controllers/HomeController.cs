@@ -1,5 +1,5 @@
-using Local133.Application.Auth;
 using Local133.Application.Subscriptions;
+using Local133.Application.Tenancy;
 using Local133.Domain.Common;
 using Local133.Domain.Merchants;
 using Local133.Domain.Pey;
@@ -7,6 +7,7 @@ using Local133.Domain.Subscriptions;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Models;
 using Local133.Web.Areas.Merchant.Services;
+using Local133.Web.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -15,10 +16,10 @@ namespace Local133.Web.Areas.Merchant.Controllers;
 
 /// <summary>Portal del vendedor (/app): solo rol Merchant.</summary>
 [Area("Merchant")]
-[Authorize(Roles = Roles.Merchant)]
+[Authorize(Policy = AuthorizationPolicies.MerchantArea)]
 [Route("app")]
 [ApiExplorerSettings(IgnoreApi = true)]
-public class HomeController(AppDbContext db, IPlanAccess plans, TimeProvider clock) : Controller
+public class HomeController(AppDbContext db, IPlanAccess plans, ITenantContext tenant, TimeProvider clock) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
@@ -32,9 +33,10 @@ public class HomeController(AppDbContext db, IPlanAccess plans, TimeProvider clo
             .Select(b => new { b.ErrorMessage })
             .SingleOrDefaultAsync(cancellationToken);
 
-        // Resumen del día: solo cuando ya pudo cobrar (en el onboarding aún no hay ventas).
+        // Resumen del día: solo cuando ya pudo cobrar (en el onboarding aún no hay ventas). El vendedor adicional ve
+        // solo lo suyo (8.5).
         var summary = merchant.Status is MerchantStatus.Active or MerchantStatus.Suspended or MerchantStatus.Disabled
-            ? await DaySummaryQuery.BuildAsync(db, merchant.Id, now, cancellationToken)
+            ? await DaySummaryQuery.BuildAsync(db, SalesViewer.For(merchant.Id, tenant), now, cancellationToken)
             : null;
 
         // Paso opcional «Completa tu información» (4.1): el teléfono es el celular de la cuenta.

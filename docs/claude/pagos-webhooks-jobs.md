@@ -23,13 +23,16 @@ Notas de implementación que estaban en `CLAUDE.md` (movidas sin cambios el 2026
   - `MarkPaid`: el pago manda, también desde `Expired` y `Cancelled`.
   - `Cancel`: solo `Pending`. Cancelar es local, porque CoDi no anula el QR.
   - `ExpireIfDue` y `EffectiveStatus(now)`: una pendiente vencida se reporta `Expired`.
+- **Quién cobró** (8.2): `Sale.SellerMemberId` (FK a `MerchantMembers`) y `Sale.SellerName` (copia del nombre, como `SaleItems`); los dos nulos = el dueño. Los llena `SaleCharging` con `Sale.StartDirect/StartPush(..., seller)`. El webhook, la conciliación y la metadata no cambian: el dinero siempre va a la cuenta del negocio.
   - En Infrastructure, la cancelación (`ISaleCharging.CancelSaleAsync`) y la expiración (`ISaleExpiration`) usan `ExecuteUpdateAsync` condicionado a `Status == Pending`: nunca pisan un pago que llegó en paralelo.
 - Tiempo real:
-  - hub `Web/Hubs/SalesHub` en `/hubs/ventas` (`[Authorize(Roles=Merchant)]`, grupo `merchant-{id}` por el claim). Evento `ISaleNotifier.PaymentReceivedEvent` con `{saleId}`;
+  - hub `Web/Hubs/SalesHub` en `/hubs/ventas` (política `MerchantArea`). El dueño entra al grupo `merchant-{id}` (claim del negocio); el vendedor adicional (rol `Seller`), **solo** a `member-{id}` (`SalesHub.MemberGroupFor`, claim `local133:member_id`; sin él, `Abort`), así no ve los cobros de sus compañeros (8.5). Evento `ISaleNotifier.PaymentReceivedEvent` con `{saleId}`;
+  - `ISaleNotifier.PaymentReceivedAsync(merchantId, saleId, sellerMemberId)`: `PaymentRecorder` pasa `Sale.SellerMemberId`; `SignalRSaleNotifier` avisa a `merchant-{id}` y, si la cobró un vendedor adicional, también a `member-{id}`. En pruebas, `RecordingSaleNotifier.Notifications` guarda `(MerchantId, SaleId, SellerMemberId)`;
   - `SignalRSaleNotifier` en el sitio; `NullSaleNotifier` fuera de él;
-  - `GET /api/sales/{id}` (`SalesApiController`) devuelve `{id, status (efectivo), paidAt, paidAtText}`;
+  - `GET /api/sales/{id}` (`SalesApiController`) devuelve `{id, status (efectivo), paidAt, paidAtText}`; el vendedor adicional solo consulta las suyas (`VisibleTo`, 8.5; las demás dan 404);
   - `wwwroot/js/sale-qr.js` escucha SignalR (`wwwroot/lib/microsoft-signalr/dist/browser/signalr.min.js`) y confirma con la API. Si SignalR no está conectado, hace polling cada 3 s, hasta 2 min después de la expiración, y se detiene con 404/401/403;
   - `/hubs` sin sesión responde 401 (no redirige), como `/api`.
+  - sesión única (8.1): cada conexión entra también a `session-{sid:N}` (`SalesHub.SessionGroupFor`, claim `local133:sid`) y recibe `SalesHub.SessionEndedEvent` («SessionEnded», sin datos) cuando el mismo usuario entra en otro dispositivo (lo manda `AppSignInManager`). `sale-qr.js` lleva entonces a `data-session-ended-url` (login con `?sesion=otro-dispositivo`); el polling hace lo mismo con un 401 que traiga `X-Session-Ended`. Es la única pantalla con conexión viva: las demás caen al login en su siguiente petición. Detalle en [identity.md](identity.md).
 - Jobs (Hangfire 1.8, `Web/Jobs/JobsSetup`):
   - almacenamiento en la misma base, esquema `HangFire` (lo crea Hangfire, no EF), sin reintentos automáticos;
   - jobs recurrentes en `America/Mexico_City`: `sondeo-cuentas-bancarias` (`0 9,13,18 * * *`), `expirar-ventas` (cada minuto), `conciliar-pagos` (cada minuto), `conciliar-links` (`*/10 * * * *`, links de la suscripción) y `suscripciones-diario` (`0 9 * * *`, recordatorios de la suscripción, 5.7, y respaldo de la prueba al primer cobro, 5.13). Las clases van en `Infrastructure/Jobs` y se registran en DI;

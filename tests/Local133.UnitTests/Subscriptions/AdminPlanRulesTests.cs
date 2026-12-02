@@ -174,6 +174,7 @@ public class AdminPlanRulesTests
     [InlineData(nameof(SystemSettings.SaleQrExpirationSeconds))]
     [InlineData(nameof(SystemSettings.ReferralWelcomeDiscountRate))]
     [InlineData(nameof(SystemSettings.VatRate))]
+    [InlineData(nameof(SystemSettings.MaxAdditionalSellers))]
     public void Cada_regla_marca_su_campo(string field)
     {
         var settings = new SystemSettings();
@@ -190,6 +191,7 @@ public class AdminPlanRulesTests
             case nameof(SystemSettings.SaleQrExpirationSeconds): settings.SaleQrExpirationSeconds = 359; break;
             case nameof(SystemSettings.ReferralWelcomeDiscountRate): settings.ReferralWelcomeDiscountRate = 0.95m; break;
             case nameof(SystemSettings.VatRate): settings.VatRate = 0.16005m; break;
+            case nameof(SystemSettings.MaxAdditionalSellers): settings.MaxAdditionalSellers = 21; break;
         }
 
         var errors = SystemSettingsRules.Validate(settings, assigned);
@@ -216,6 +218,7 @@ public class AdminPlanRulesTests
             ReferralRewardsPerYear = 0,
             SaleQrExpirationSeconds = 360,
             VatRate = 0.5m,
+            MaxAdditionalSellers = 0,
         };
 
         Assert.Empty(SystemSettingsRules.Validate(settings, assignedFounders: 3));
@@ -277,6 +280,22 @@ public class AdminPlanRulesTests
         Assert.Equal(15, SystemSettingsRules.InTerms.Count);
         Assert.DoesNotContain(nameof(SystemSettings.VatRate), SystemSettingsRules.InTerms);
         Assert.All(SystemSettingsRules.Fields, f => SystemSettingsRules.ValueOf(before, f));
+    }
+
+    [Fact]
+    public void Vendedores_adicionales_se_copian_y_entran_en_los_cambios_sin_estar_en_los_terminos()
+    {
+        var before = new SystemSettings();
+        var after = new SystemSettings { MaxAdditionalSellers = 5 };
+        var copy = new SystemSettings();
+        SystemSettingsRules.CopyValues(after, copy);
+
+        Assert.Equal(5, copy.MaxAdditionalSellers);
+        Assert.Equal(
+            [new SettingsChange(nameof(SystemSettings.MaxAdditionalSellers), "3", "5")],
+            SystemSettingsRules.Changes(before, after));
+        Assert.DoesNotContain(nameof(SystemSettings.MaxAdditionalSellers), SystemSettingsRules.InTerms);
+        Assert.Empty(SystemSettingsRules.Validate(new SystemSettings { MaxAdditionalSellers = SystemSettingsRules.MaxAdditionalSellersLimit }, 0));
     }
 
     [Fact]

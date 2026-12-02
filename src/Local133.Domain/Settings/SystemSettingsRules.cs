@@ -25,6 +25,9 @@ public static class SystemSettingsRules
     public const decimal MaxVatRate = 0.50m;
     public const decimal MaxTerminalFeeRate = 0.20m;
 
+    /// <summary>Tope del parámetro de vendedores adicionales por negocio (8.4).</summary>
+    public const int MaxAdditionalSellersLimit = 20;
+
     /// <summary>Pey exige 0 o ≥ 360 s; el QR de venta nunca es «sin expiración».</summary>
     public const int MinSaleQrExpirationSeconds = 360;
 
@@ -74,6 +77,7 @@ public static class SystemSettingsRules
         nameof(SystemSettings.VatRate),
         nameof(SystemSettings.SaleQrExpirationSeconds),
         nameof(SystemSettings.ReferenceTerminalFeeRate),
+        nameof(SystemSettings.MaxAdditionalSellers),
     ];
 
     /// <param name="assignedFounders">Lugares de fundador ya asignados: no se puede bajar de ahí.</param>
@@ -120,6 +124,8 @@ public static class SystemSettingsRules
         Range(errors, nameof(SystemSettings.SaleQrExpirationSeconds), settings.SaleQrExpirationSeconds,
             MinSaleQrExpirationSeconds, MaxSaleQrExpirationSeconds);
         Rate(errors, nameof(SystemSettings.ReferenceTerminalFeeRate), settings.ReferenceTerminalFeeRate, MaxTerminalFeeRate);
+        // P7: bajarlo no desactiva a nadie; el dueño no invita ni reactiva hasta quedar dentro.
+        Range(errors, nameof(SystemSettings.MaxAdditionalSellers), settings.MaxAdditionalSellers, 0, MaxAdditionalSellersLimit);
         return errors;
     }
 
@@ -165,6 +171,7 @@ public static class SystemSettingsRules
         to.VatRate = from.VatRate;
         to.SaleQrExpirationSeconds = from.SaleQrExpirationSeconds;
         to.ReferenceTerminalFeeRate = from.ReferenceTerminalFeeRate;
+        to.MaxAdditionalSellers = from.MaxAdditionalSellers;
     }
 
     /// <summary>Valor en texto invariante (los decimales sin ceros de sobra: 199, 0.3).</summary>
@@ -181,6 +188,7 @@ public static class SystemSettingsRules
         nameof(SystemSettings.VatRate) => Text(settings.VatRate),
         nameof(SystemSettings.SaleQrExpirationSeconds) => Text(settings.SaleQrExpirationSeconds),
         nameof(SystemSettings.ReferenceTerminalFeeRate) => Text(settings.ReferenceTerminalFeeRate),
+        nameof(SystemSettings.MaxAdditionalSellers) => Text(settings.MaxAdditionalSellers),
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, "Parámetro desconocido."),
     };
 

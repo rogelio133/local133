@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Local133.Domain.Common;
+using Local133.Domain.Merchants;
 using Local133.Domain.Pey;
 
 namespace Local133.Domain.Sales;
@@ -98,6 +99,18 @@ public partial class Sale : Entity
     public DateTimeOffset? PaymentCheckedAt { get; set; }
 
     /// <summary>
+    /// Vendedor adicional que la cobró (<see cref="MerchantMember"/>, Fase 8); <c>null</c> = la cobró el dueño (y todas
+    /// las ventas anteriores a la 8.2).
+    /// </summary>
+    public int? SellerMemberId { get; private set; }
+
+    /// <summary>
+    /// Copia del nombre del vendedor adicional al cobrar (como <see cref="SaleItem"/> copia nombre y precio): el
+    /// historial no cambia si lo renombran o lo desactivan.
+    /// </summary>
+    public string? SellerName { get; private set; }
+
+    /// <summary>
     /// Token secreto de la liga pública del recibo (<c>/recibo/{token}</c>). Se genera al crear la venta; el recibo solo
     /// se muestra si la venta está pagada (<see cref="HasReceipt"/>).
     /// </summary>
@@ -111,21 +124,23 @@ public partial class Sale : Entity
 
     /// <summary>
     /// Venta cobrada con un QR dinámico: por monto capturado o, con <paramref name="items"/>, con carrito (el monto
-    /// debe ser la suma de los productos). El QR se adjunta con <see cref="AttachQr"/>.
+    /// debe ser la suma de los productos). El QR se adjunta con <see cref="AttachQr"/>. <paramref name="seller"/> es el
+    /// vendedor adicional que cobra (<c>null</c> = el dueño).
     /// </summary>
     public static Sale StartDirect(
         int merchantId, int folio, decimal amount, string concept, DateTimeOffset? expiresAt, DateTimeOffset now,
-        IReadOnlyList<SaleItem>? items = null) =>
-        StartWithAmount(ChargeMethod.DynamicQr, merchantId, folio, amount, concept, expiresAt, now, items);
+        IReadOnlyList<SaleItem>? items = null, MerchantMember? seller = null) =>
+        StartWithAmount(ChargeMethod.DynamicQr, merchantId, folio, amount, concept, expiresAt, now, items, seller);
 
     /// <summary>
     /// Venta cobrada con una notificación push al celular del pagador (ya normalizado, ver
     /// <see cref="Sales.PhoneNumber.Normalize"/>), por monto capturado o con carrito (<paramref name="items"/>). La
-    /// transacción se adjunta con <see cref="AttachPushNotification"/>.
+    /// transacción se adjunta con <see cref="AttachPushNotification"/>. <paramref name="seller"/> es el vendedor adicional
+    /// que cobra (<c>null</c> = el dueño).
     /// </summary>
     public static Sale StartPush(
         int merchantId, int folio, decimal amount, string concept, string phoneNumber, DateTimeOffset expiresAt,
-        DateTimeOffset now, IReadOnlyList<SaleItem>? items = null)
+        DateTimeOffset now, IReadOnlyList<SaleItem>? items = null, MerchantMember? seller = null)
     {
         if (!Sales.PhoneNumber.IsValid(phoneNumber))
         {
@@ -138,14 +153,15 @@ public partial class Sale : Entity
                 $"El cobro por celular admite hasta {PeyLimits.MaxPushAmount:N0}.");
         }
 
-        var sale = StartWithAmount(ChargeMethod.PushNotification, merchantId, folio, amount, concept, expiresAt, now, items);
+        var sale = StartWithAmount(
+            ChargeMethod.PushNotification, merchantId, folio, amount, concept, expiresAt, now, items, seller);
         sale.PhoneNumber = phoneNumber;
         return sale;
     }
 
     private static Sale StartWithAmount(
         ChargeMethod method, int merchantId, int folio, decimal amount, string concept, DateTimeOffset? expiresAt,
-        DateTimeOffset now, IReadOnlyList<SaleItem>? items)
+        DateTimeOffset now, IReadOnlyList<SaleItem>? items, MerchantMember? seller)
     {
         if (!IsValidAmount(amount))
         {
@@ -167,6 +183,11 @@ public partial class Sale : Entity
             EnsureValidCart(merchantId, amount, items!);
         }
 
+        if (seller is not null && seller.MerchantId != merchantId)
+        {
+            throw new ArgumentException("El vendedor adicional debe ser del negocio de la venta.", nameof(seller));
+        }
+
         return new Sale
         {
             MerchantId = merchantId,
@@ -180,6 +201,8 @@ public partial class Sale : Entity
             CreatedAt = now,
             ReceiptToken = NewReceiptToken(),
             Items = isCart ? [.. items!] : [],
+            SellerMemberId = seller?.Id,
+            SellerName = seller?.DisplayName,
         };
     }
 

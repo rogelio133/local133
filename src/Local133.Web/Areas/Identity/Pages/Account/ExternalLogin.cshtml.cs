@@ -6,7 +6,10 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text;
 using Local133.Domain.Merchants;
+using Local133.Domain.Waitlist;
+using Local133.Web.Controllers;
 using Local133.Infrastructure.Identity;
+using Local133.Infrastructure.Persistence;
 using Local133.Web.Hosting;
 using Local133.Web.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -32,8 +35,10 @@ public class ExternalLoginModel(
     UserManager<ApplicationUser> userManager,
     AccountRegistration registration,
     Invitations invitations,
+    SellerInvitations sellerInvitations,
     IOptions<RegistrationOptions> registrationOptions,
     TimeProvider clock,
+    AppDbContext db,
     ILogger<ExternalLoginModel> logger,
     IEmailSender emailSender) : PageModel
 {
@@ -49,6 +54,12 @@ public class ExternalLoginModel(
 
     /// <summary>Invitación vigente de la cookie (7.1): fija el correo del alta.</summary>
     public UsableInvitation Invitation { get; set; }
+
+    /// <summary>
+    /// Invitación del dueño a un vendedor adicional (8.3): el correo del proveedor debe ser el de la invitación (P2; la
+    /// liga se puede copiar por WhatsApp, así que abrirla no prueba el correo).
+    /// </summary>
+    public UsableSellerInvitation SellerInvitation { get; set; }
 
     [TempData]
     public string ErrorMessage { get; set; }
@@ -100,8 +111,31 @@ public class ExternalLoginModel(
         }
         if (result.IsNotAllowed)
         {
-            ErrorMessage = "Confirma tu correo antes de entrar. Revisa tu bandeja o reenvía la confirmación.";
+            // Vendedor adicional desactivado por el dueño (8.4) o correo sin confirmar.
+            var blocked = await userManager.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
+            ErrorMessage = blocked is not null && await SellerAccess.IsDeactivatedAsync(db, blocked.Id)
+                ? SellerAccess.DeactivatedMessage
+                : "Confirma tu correo antes de entrar. Revisa tu bandeja o reenvía la confirmación.";
             return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
+        }
+
+        // Vendedor adicional (8.3): la invitación del dueño manda sobre el candado del registro.
+        SellerInvitation = await sellerInvitations.FromCookieAsync(Request);
+        if (SellerInvitation is not null)
+        {
+            if (await SellerInvitationProblemAsync(info) is { } problem)
+            {
+                return await BackToSellerRegisterAsync(problem, returnUrl);
+            }
+
+            ReturnUrl = returnUrl;
+            ProviderDisplayName = info.ProviderDisplayName;
+            Input = new InputModel { Email = SellerInvitation.Email, OwnerName = SellerInvitation.DisplayName };
+            return Page();
+        }
+        if (await sellerInvitations.CookieHasSellerTokenAsync(Request))
+        {
+            return await SellerInvitationUnusableAsync();
         }
 
         // No está ligada. Si el correo ya es de otra cuenta, no se liga sola.
@@ -138,6 +172,16 @@ public class ExternalLoginModel(
         {
             ErrorMessage = "No se pudo leer la información del proveedor externo.";
             return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
+        }
+
+        SellerInvitation = await sellerInvitations.FromCookieAsync(Request);
+        if (SellerInvitation is not null)
+        {
+            return await ConfirmSellerAsync(info, returnUrl);
+        }
+        if (await sellerInvitations.CookieHasSellerTokenAsync(Request))
+        {
+            return await SellerInvitationUnusableAsync();
         }
 
         Invitation = await invitations.FromCookieAsync(Request);
@@ -231,6 +275,74 @@ public class ExternalLoginModel(
         await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
         TempData[InvitationMessages.LoginNoticeKey] = InvitationMessages.Required;
         return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
+    }
+
+    /// <summary>Alta del vendedor adicional con el proveedor (8.3): correo de la invitación, cuenta confirmada y ligada.</summary>
+    private async Task<IActionResult> ConfirmSellerAsync(ExternalLoginInfo info, string returnUrl)
+    {
+        if (await SellerInvitationProblemAsync(info) is { } problem)
+        {
+            return await BackToSellerRegisterAsync(problem, returnUrl);
+        }
+
+        // El correo de la invitación manda (P2): el campo es de solo lectura y no se confía en lo que llegue.
+        Input.Email = SellerInvitation.Email;
+        Input.ReferralCode = null;
+        ModelState.Remove($"{nameof(Input)}.{nameof(Input.Email)}");
+        ModelState.Remove($"{nameof(Input)}.{nameof(Input.ReferralCode)}");
+
+        if (ModelState.IsValid)
+        {
+            var user = new ApplicationUser { UserName = Input.Email, Email = Input.Email, EmailConfirmed = true }
+                .AcceptLegalDocuments(clock.GetUtcNow());
+            var result = await registration.CreateSellerAsync(user, Input.OwnerName, password: null, info, InvitationCookie.Read(Request));
+            if (result.Succeeded)
+            {
+                InvitationCookie.Delete(Response);
+                logger.LogInformation("Vendedor adicional {UserId} creado con {LoginProvider}.", user.Id, info.LoginProvider);
+                await signInManager.SignInAsync(user, isPersistent: true, info.LoginProvider);
+                return await RedirectAfterLoginAsync(returnUrl, user);
+            }
+
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(string.Empty, error.Description);
+            }
+        }
+
+        ProviderDisplayName = info.ProviderDisplayName;
+        ReturnUrl = returnUrl;
+        return Page();
+    }
+
+    /// <summary>
+    /// Por qué el proveedor no sirve para la invitación de vendedor adicional: otro correo (o ninguno, P2) o un correo
+    /// que ya tiene cuenta (P4). <c>null</c> si sirve.
+    /// </summary>
+    private async Task<string> SellerInvitationProblemAsync(ExternalLoginInfo info)
+    {
+        if (!WaitlistEmail.AreSame(ProviderEmail(info), SellerInvitation.Email))
+        {
+            return string.Format(SellerInvitationMessages.EmailMismatch, SellerInvitation.Email);
+        }
+
+        return await userManager.FindByEmailAsync(SellerInvitation.Email) is null ? null : SellerInvitationMessages.EmailTaken;
+    }
+
+    /// <summary>No se crea nada: se cierra la sesión del proveedor y Register (con la invitación) muestra el aviso.</summary>
+    private async Task<IActionResult> BackToSellerRegisterAsync(string message, string returnUrl)
+    {
+        await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+        TempData[SellerInvitationMessages.RegisterNoticeKey] = message;
+        return RedirectToPage("./Register", new { returnUrl });
+    }
+
+    /// <summary>La cookie trae una invitación de vendedor adicional que ya no sirve: se borra y se avisa.</summary>
+    private async Task<IActionResult> SellerInvitationUnusableAsync()
+    {
+        await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+        InvitationCookie.Delete(Response);
+        return Redirect(Url.Content("~" + InvitationLinksController.SellerUnusablePath));
     }
 
     private static string ProviderEmail(ExternalLoginInfo info) =>

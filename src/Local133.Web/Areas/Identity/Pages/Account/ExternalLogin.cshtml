@@ -2,6 +2,7 @@
 @model ExternalLoginModel
 @{
     ViewData["Title"] = "Crear cuenta";
+    var isSeller = Model.SellerInvitation is not null;
 }
 <div class="row justify-content-center">
     <div class="col-sm-10 col-md-7 col-lg-5">
@@ -9,7 +10,11 @@
         <p class="text-body-secondary">
             Entraste con <strong>@Model.ProviderDisplayName</strong>. Revisa tu correo para terminar de crear tu cuenta.
         </p>
-        @if (Model.Invitation is not null)
+        @if (isSeller)
+        {
+            <partial name="_SellerInvitationNotice" model="Model.SellerInvitation" />
+        }
+        else if (Model.Invitation is not null)
         {
             <partial name="_InvitationNotice" model="Model.Invitation" />
         }
@@ -23,7 +28,7 @@
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
             <partial name="_OwnerNameField" for="Input" />
             <div class="form-floating mb-3">
-                @if (Model.Invitation is not null)
+                @if (isSeller || Model.Invitation is not null)
                 {
                     <input asp-for="Input.Email" class="form-control" autocomplete="email" placeholder="nombre@ejemplo.com" readonly aria-describedby="invitation-email-help" />
                 }
@@ -34,7 +39,10 @@
                 <label asp-for="Input.Email"></label>
                 <span asp-validation-for="Input.Email" class="text-danger small"></span>
             </div>
-            <partial name="_ReferralCodeField" for="Input" />
+            @if (!isSeller)
+            {
+                <partial name="_ReferralCodeField" for="Input" />
+            }
             <partial name="_AcceptLegalCheckbox" for="Input" />
             <button type="submit" class="w-100 btn btn-lg btn-primary">Crear cuenta</button>
         </form>

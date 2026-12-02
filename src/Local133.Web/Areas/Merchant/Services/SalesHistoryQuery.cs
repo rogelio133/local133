@@ -10,32 +10,45 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Local133.Web.Areas.Merchant.Services;
 
-/// <summary>Filtros del historial tal como llegan en la URL (<c>?estado=&amp;desde=&amp;hasta=&amp;q=</c>).</summary>
+/// <summary>
+/// Filtros del historial tal como llegan en la URL (<c>?estado=&amp;desde=&amp;hasta=&amp;q=&amp;vendedor=</c>).
+/// <see cref="Seller"/> es el filtro del dueño (8.5); al vendedor adicional no le aplica.
+/// </summary>
 public sealed record SalesHistoryFilters(
-    SaleStatusFilter Status = SaleStatusFilter.All, DateOnly? From = null, DateOnly? To = null, string? Query = null);
+    SaleStatusFilter Status = SaleStatusFilter.All, DateOnly? From = null, DateOnly? To = null, string? Query = null,
+    SellerFilter Seller = default);
 
 /// <summary>Ventas que dejan ver los filtros, con los filtros ya normalizados.</summary>
-/// <param name="All">Todas las ventas del vendedor, sin filtros.</param>
+/// <param name="All">
+/// Todas las ventas que puede ver quien mira, sin filtros: las del negocio para el dueño y solo las suyas para el
+/// vendedor adicional (8.5).
+/// </param>
 public sealed record FilteredSales(IQueryable<Sale> Sales, IQueryable<Sale> All, SalesHistoryFilters Filters);
 
 /// <summary>
 /// Historial de ventas del vendedor (/app/ventas): de la más reciente a la más antigua, filtrado por estatus efectivo,
 /// por días (hora de México) y por búsqueda (folio o concepto), en páginas de <see cref="SalesHistoryViewModel.PageSize"/>.
-/// La exportación a Excel (5.9) usa el mismo <see cref="Filter"/>, sin paginar.
+/// La exportación a Excel (5.9) usa el mismo <see cref="Filter"/>, sin paginar. El vendedor adicional solo ve lo que
+/// él cobró; el dueño ve todo y, si tiene vendedores adicionales, filtra y ve quién cobró cada venta (8.5).
 /// </summary>
 public static class SalesHistoryQuery
 {
+    /// <param name="sellers">Vendedores adicionales del negocio (solo para el dueño; vacío para el vendedor adicional).</param>
     public static async Task<SalesHistoryViewModel> BuildAsync(
-        AppDbContext db, Domain.Merchants.Merchant merchant, MerchantPlan plan, SalesHistoryFilters filters, int? page,
-        DateTimeOffset now, CancellationToken cancellationToken)
+        AppDbContext db, SalesViewer viewer, IReadOnlyList<SellerOption> sellers, MerchantPlan plan,
+        SalesHistoryFilters filters, int? page, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var (sales, all, applied) = Filter(db, merchant.Id, filters, now);
+        var (sales, all, applied) = Filter(db, viewer, filters, now);
+        var showSellers = !viewer.IsSeller && sellers.Count > 0;
 
         var pageInfo = PageInfo.For(page, SalesHistoryViewModel.PageSize, await sales.CountAsync(cancellationToken));
         var rows = await sales
             .OrderByDescending(s => s.CreatedAt).ThenByDescending(s => s.Id)
             .Skip(pageInfo.Skip).Take(pageInfo.PageSize)
-            .Select(s => new { s.Id, s.Folio, s.CreatedAt, s.Concept, s.Amount, s.Status, s.ExpiresAt, s.Method, s.Source })
+            .Select(s => new
+            {
+                s.Id, s.Folio, s.CreatedAt, s.Concept, s.Amount, s.Status, s.ExpiresAt, s.Method, s.Source, s.SellerName,
+            })
             .ToListAsync(cancellationToken);
 
         var today = MexicoTime.Today(now);
@@ -49,29 +62,36 @@ public static class SalesHistoryQuery
                 SaleQrViewModel.FormatAmount(s.Amount),
                 EffectiveStatus(s.Status, s.ExpiresAt, now),
                 s.Method,
-                s.Source))
+                s.Source,
+                showSellers ? s.SellerName ?? SellerFilters.OwnerLabel : null))
             .GroupBy(r => r.Day)
             .Select(g => new SaleHistoryDay(SaleFormats.DayLabel(g.Key, today), g.ToList()))
             .ToList();
 
         return new SalesHistoryViewModel
         {
-            Summary = await DaySummaryQuery.BuildAsync(db, merchant.Id, now, cancellationToken),
+            Summary = await DaySummaryQuery.BuildAsync(db, viewer, now, cancellationToken),
             Days = days,
             Page = pageInfo,
             Status = applied.Status,
             From = applied.From,
             To = applied.To,
             Query = applied.Query,
+            Seller = applied.Seller,
+            Sellers = showSellers ? sellers : [],
             Today = today,
             HasAnySales = pageInfo.TotalCount > 0 || await all.AnyAsync(cancellationToken),
-            CanExport = plan.Entitlements.CanExportHistory,
+            // El Excel es solo del dueño (MerchantOwner, D3): el vendedor adicional no ve el botón.
+            CanExport = plan.Entitlements.CanExportHistory && !viewer.IsSeller,
             HasCashCut = plan.Entitlements.HasDailyCashCut,
         };
     }
 
-    /// <summary>Aplica los filtros. Todos los planes ven el historial completo, con fechas y búsqueda (5.14).</summary>
-    public static FilteredSales Filter(AppDbContext db, int merchantId, SalesHistoryFilters filters, DateTimeOffset now)
+    /// <summary>
+    /// Aplica los filtros. Todos los planes ven el historial completo, con fechas y búsqueda (5.14). El vendedor
+    /// adicional, solo lo suyo: su <c>?vendedor=</c> se ignora y no queda en los filtros normalizados.
+    /// </summary>
+    public static FilteredSales Filter(AppDbContext db, SalesViewer viewer, SalesHistoryFilters filters, DateTimeOffset now)
     {
         var (from, to) = (filters.From, filters.To);
         if (from is { } f && to is { } t && t < f)
@@ -81,9 +101,11 @@ public static class SalesHistoryQuery
 
         var query = SaleSearch.Normalize(filters.Query);
 
-        // El filtro multi-tenant ya limita al vendedor de la sesión; el MerchantId explícito es la consulta en sí.
-        var all = db.Sales.AsNoTracking().Where(s => s.MerchantId == merchantId);
-        var sales = WithStatus(all, filters.Status, now);
+        // El filtro multi-tenant ya limita al negocio de la sesión; el MerchantId explícito es la consulta en sí.
+        var business = db.Sales.AsNoTracking().Where(s => s.MerchantId == viewer.MerchantId);
+        var all = business.BySeller(viewer.Effective(SellerFilter.All));
+        var seller = viewer.IsSeller ? SellerFilter.All : filters.Seller;
+        var sales = WithStatus(business.BySeller(viewer.Effective(seller)), filters.Status, now);
         if (from is { } start)
         {
             var startUtc = MexicoTime.DayRange(start).StartUtc;
@@ -101,7 +123,7 @@ public static class SalesHistoryQuery
             sales = SaleSearch.Apply(sales, query);
         }
 
-        return new FilteredSales(sales, all, new SalesHistoryFilters(filters.Status, from, to, query));
+        return new FilteredSales(sales, all, new SalesHistoryFilters(filters.Status, from, to, query, seller));
     }
 
     /// <summary>Estatus efectivo con columnas sueltas (proyecciones): una pendiente con el QR vencido es vencida.</summary>
@@ -197,18 +219,23 @@ public static class SaleSearch
             .Replace("[", Escape + "[", StringComparison.Ordinal);
 }
 
-/// <summary>Resumen del día en México: cobrado (suma de pagos recibidos hoy), ventas pagadas hoy y pendientes.</summary>
+/// <summary>
+/// Resumen del día en México: cobrado (suma de pagos recibidos hoy), ventas pagadas hoy y pendientes. Del negocio
+/// completo para el dueño; solo de lo suyo para el vendedor adicional (8.5).
+/// </summary>
 public static class DaySummaryQuery
 {
     public static async Task<DaySummaryViewModel> BuildAsync(
-        AppDbContext db, int merchantId, DateTimeOffset now, CancellationToken cancellationToken)
+        AppDbContext db, SalesViewer viewer, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var payments = PaymentsOn(db, merchantId, MexicoTime.Today(now));
+        var seller = viewer.Effective(SellerFilter.All);
+        var payments = PaymentsOn(db, viewer.MerchantId, MexicoTime.Today(now)).BySeller(db, seller);
 
         var collected = await payments.SumAsync(p => (decimal?)p.Amount, cancellationToken) ?? 0m;
         var paidSales = await payments.Select(p => p.SaleId).Distinct().CountAsync(cancellationToken);
         var pending = await SalesHistoryQuery
-            .WithStatus(db.Sales.AsNoTracking().Where(s => s.MerchantId == merchantId), SaleStatusFilter.Pending, now)
+            .WithStatus(db.Sales.AsNoTracking().Where(s => s.MerchantId == viewer.MerchantId).BySeller(seller),
+                SaleStatusFilter.Pending, now)
             .CountAsync(cancellationToken);
 
         return new DaySummaryViewModel(collected, paidSales, pending);

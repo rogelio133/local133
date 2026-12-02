@@ -2,6 +2,7 @@ using System.Net;
 using Local133.Application.Auth;
 using Local133.IntegrationTests.Infrastructure;
 using Local133.Infrastructure.Identity;
+using Local133.Web.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -145,6 +146,23 @@ public class ExternalLoginTests(Local133WebFactory factory) : WebTestBase(factor
     }
 
     [Fact]
+    public async Task Entrar_con_el_proveedor_cierra_la_sesion_anterior()
+    {
+        // 8.1: el alta con el proveedor abre la sesión en el primer dispositivo; entrar con él en otro la cierra.
+        var first = CreateClient();
+        Assert.Equal("/app", Location(await ConfirmExternalAsync(first, await StartExternalLoginAsync(first), ProviderEmail)));
+        Assert.Equal(HttpStatusCode.OK, (await first.GetAsync("/app")).StatusCode);
+
+        var second = CreateClient();
+        Assert.Equal("/app", Location(await second.GetAsync(await StartExternalLoginAsync(second))));
+
+        var page = await first.GetAsync("/app");
+        Assert.Equal(HttpStatusCode.Redirect, page.StatusCode);
+        Assert.Contains($"{SingleSession.QueryKey}={SingleSession.QueryValue}", Location(page));
+        Assert.Equal(HttpStatusCode.OK, (await second.GetAsync("/app")).StatusCode);
+    }
+
+    [Fact]
     public async Task Cancelar_en_el_proveedor_regresa_al_login_con_mensaje()
     {
         var client = CreateClient();
@@ -172,6 +190,10 @@ public class ExternalLoginTests(Local133WebFactory factory) : WebTestBase(factor
         // Ya ligada, el proveedor entra directo desde otro navegador.
         var other = CreateClient();
         Assert.Equal("/app", Location(await other.GetAsync(await StartExternalLoginAsync(other))));
+
+        // Sesión única (8.1): entrar en el otro navegador cerró la sesión de este; se vuelve a entrar para quitarla.
+        Assert.Equal(HttpStatusCode.Redirect, (await client.GetAsync(ManageUrl)).StatusCode);
+        await LoginAsync(client, ProviderEmail);
 
         var remove = await PostFormAsync(client, ManageUrl, new Dictionary<string, string>
         {

@@ -1,10 +1,11 @@
-using Local133.Application.Auth;
 using Local133.Application.Subscriptions;
+using Local133.Application.Tenancy;
 using Local133.Domain.Common;
 using Local133.Domain.Sales;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Models;
 using Local133.Web.Areas.Merchant.Services;
+using Local133.Web.Identity;
 using Local133.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,13 +16,15 @@ namespace Local133.Web.Areas.Merchant.Controllers;
 /// <summary>
 /// Ventas (/app/ventas): resumen del día, historial con filtros y búsqueda, detalle de cada venta con sus productos,
 /// sus pagos y el recibo para compartir; corte de caja diario (Básico y Pro) y exportación a Excel (Pro, 5.9). Solo
-/// lectura: lo ve cualquier vendedor, también suspendido, dado de baja o con el plan vencido.
+/// lectura: lo ve cualquier vendedor, también suspendido, dado de baja o con el plan vencido. El vendedor adicional
+/// solo ve lo que él cobró; el dueño ve todo y filtra por vendedor (8.5).
 /// </summary>
 [Area("Merchant")]
-[Authorize(Roles = Roles.Merchant)]
+[Authorize(Policy = AuthorizationPolicies.MerchantArea)]
 [Route("app/ventas")]
 [ApiExplorerSettings(IgnoreApi = true)]
-public class SalesController(AppDbContext db, IPlanAccess plans, ReceiptLinks receiptLinks, TimeProvider clock) : Controller
+public class SalesController(
+    AppDbContext db, IPlanAccess plans, ReceiptLinks receiptLinks, ITenantContext tenant, TimeProvider clock) : Controller
 {
     /// <summary>Mensaje (TempData) que la lista muestra una vez (p. ej. una exportación demasiado grande).</summary>
     public const string ListNoticeKey = "SalesListNotice";
@@ -32,27 +35,33 @@ public class SalesController(AppDbContext db, IPlanAccess plans, ReceiptLinks re
         [FromQuery(Name = "desde")] string? from,
         [FromQuery(Name = "hasta")] string? to,
         [FromQuery(Name = SaleSearch.QueryKey)] string? query,
+        [FromQuery(Name = SellerFilters.QueryKey)] string? seller,
         [FromQuery(Name = PageInfo.QueryKey)] int? page,
         CancellationToken cancellationToken)
     {
         var merchant = await db.GetCurrentMerchantAsync(User, cancellationToken);
+        var viewer = SalesViewer.For(merchant.Id, tenant);
+        var sellers = await SellersForAsync(viewer, cancellationToken);
         var plan = await plans.GetForMerchantAsync(merchant.Id, cancellationToken);
         var model = await SalesHistoryQuery.BuildAsync(
-            db, merchant, plan, Filters(status, from, to, query), page, clock.GetUtcNow(), cancellationToken);
+            db, viewer, sellers, plan, Filters(status, from, to, query, seller, sellers), page, clock.GetUtcNow(),
+            cancellationToken);
         return View(model);
     }
 
     /// <summary>
-    /// Exportación a Excel (5.9, Pro) con los mismos filtros que la lista, sin paginar. En Básico o vencido ⇒ 403 (el botón
+    /// Exportación a Excel (5.9, Pro; solo el dueño, 8.2) con los mismos filtros que la lista, sin paginar. En Básico o vencido ⇒ 403 (el botón
     /// no aparece; la regla se aplica aquí). Más de <see cref="SalesWorkbook.MaxRows"/> ventas ⇒ regresa a la lista
     /// con un aviso para acotar las fechas.
     /// </summary>
     [HttpGet("exportar")]
+    [Authorize(Policy = AuthorizationPolicies.MerchantOwner)]
     public async Task<IActionResult> Export(
         [FromQuery(Name = SaleStatusFilters.QueryKey)] string? status,
         [FromQuery(Name = "desde")] string? from,
         [FromQuery(Name = "hasta")] string? to,
         [FromQuery(Name = SaleSearch.QueryKey)] string? query,
+        [FromQuery(Name = SellerFilters.QueryKey)] string? seller,
         CancellationToken cancellationToken)
     {
         var merchant = await db.GetCurrentMerchantAsync(User, cancellationToken);
@@ -63,7 +72,9 @@ public class SalesController(AppDbContext db, IPlanAccess plans, ReceiptLinks re
         }
 
         var now = clock.GetUtcNow();
-        var filtered = SalesHistoryQuery.Filter(db, merchant.Id, Filters(status, from, to, query), now);
+        var viewer = SalesViewer.For(merchant.Id, tenant);
+        var sellers = await SellersForAsync(viewer, cancellationToken);
+        var filtered = SalesHistoryQuery.Filter(db, viewer, Filters(status, from, to, query, seller, sellers), now);
         if (await filtered.Sales.CountAsync(cancellationToken) > SalesWorkbook.MaxRows)
         {
             TempData[ListNoticeKey] = SalesWorkbook.TooManyRowsMessage;
@@ -79,6 +90,7 @@ public class SalesController(AppDbContext db, IPlanAccess plans, ReceiptLinks re
                 s.Concept,
                 s.Method,
                 s.Source,
+                s.SellerName,
                 s.Status,
                 s.ExpiresAt,
                 s.Amount,
@@ -89,12 +101,15 @@ public class SalesController(AppDbContext db, IPlanAccess plans, ReceiptLinks re
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
+        // «Vendedor» (8.5): el nombre guardado en la venta; las del dueño, con su nombre.
+        var ownerName = string.IsNullOrWhiteSpace(merchant.OwnerName) ? SellerFilters.OwnerFallbackName : merchant.OwnerName.Trim();
         var rows = sales.Select(s => new SalesExportRow(
             s.Folio,
             MexicoTime.ToLocal(s.CreatedAt).DateTime,
             Sale.ConceptTextOf(s.Concept),
             SaleChannelText.Method(s.Method),
             SaleChannelText.Source(s.Source),
+            s.SellerName ?? ownerName,
             SaleStatusText.Label(SalesHistoryQuery.EffectiveStatus(s.Status, s.ExpiresAt, now)),
             s.Amount,
             s.Collected,
@@ -110,10 +125,14 @@ public class SalesController(AppDbContext db, IPlanAccess plans, ReceiptLinks re
 
     /// <summary>
     /// Corte de caja de un día (5.9; Básico y Pro; <c>?fecha=AAAA-MM-DD</c>, sin fecha o con una futura ⇒ hoy en
-    /// México). Con el plan vencido responde 200 con el aviso de elegir plan (5.14).
+    /// México). Con el plan vencido responde 200 con el aviso de elegir plan (5.14). El vendedor adicional ve el suyo;
+    /// el dueño, el del negocio con «Por vendedor», o el de una persona con <c>?vendedor=</c> (8.5).
     /// </summary>
     [HttpGet("corte")]
-    public async Task<IActionResult> CashCut([FromQuery(Name = "fecha")] string? date, CancellationToken cancellationToken)
+    public async Task<IActionResult> CashCut(
+        [FromQuery(Name = "fecha")] string? date,
+        [FromQuery(Name = SellerFilters.QueryKey)] string? seller,
+        CancellationToken cancellationToken)
     {
         var merchant = await db.GetCurrentMerchantAsync(User, cancellationToken);
         var plan = await plans.GetForMerchantAsync(merchant.Id, cancellationToken);
@@ -126,14 +145,21 @@ public class SalesController(AppDbContext db, IPlanAccess plans, ReceiptLinks re
         var now = clock.GetUtcNow();
         var today = MexicoTime.Today(now);
         var day = ParseDate(date) is { } parsed && parsed < today ? parsed : today;
-        return View(await CashCutQuery.BuildAsync(db, merchant, day, now, cancellationToken));
+        var viewer = SalesViewer.For(merchant.Id, tenant);
+        var sellers = await SellersForAsync(viewer, cancellationToken);
+        var filter = SellerFilters.Parse(seller, sellers.Select(s => s.Id));
+        return View(await CashCutQuery.BuildAsync(db, merchant, viewer, filter, sellers, day, now, cancellationToken));
     }
 
-    /// <summary>Detalle. El filtro multi-tenant de EF Core hace que la venta de otro vendedor dé 404.</summary>
+    /// <summary>
+    /// Detalle. El filtro multi-tenant de EF Core hace que la venta de otro negocio dé 404, y
+    /// <see cref="SaleSellerScope.VisibleTo"/> que el vendedor adicional no abra la de otro (8.5).
+    /// </summary>
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Detail(int id, CancellationToken cancellationToken)
     {
-        var sale = await db.Sales.AsNoTracking().Include(s => s.Items).SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
+        var sale = await db.Sales.AsNoTracking().VisibleTo(tenant).Include(s => s.Items)
+            .SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
         if (sale is null)
         {
             return NotFound();
@@ -174,7 +200,9 @@ public class SalesController(AppDbContext db, IPlanAccess plans, ReceiptLinks re
             sale.HasReceipt
                 ? receiptLinks.ShareFor(sale.ReceiptToken, merchant.BusinessName, sale.Folio, amountText,
                     sale.PhoneNumber, SalesUrls.CustomerWhatsApp(sale.Id))
-                : null);
+                : null,
+            // «Cobró» (8.5): solo el dueño lo ve; el vendedor adicional solo abre las suyas.
+            tenant.MemberId is null ? sale.SellerName : null);
         return View(model);
     }
 
@@ -189,7 +217,7 @@ public class SalesController(AppDbContext db, IPlanAccess plans, ReceiptLinks re
     public async Task<IActionResult> CustomerWhatsApp(
         int id, [FromQuery(Name = "destino")] string? destination, CancellationToken cancellationToken)
     {
-        var sale = await db.Sales.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
+        var sale = await db.Sales.AsNoTracking().VisibleTo(tenant).SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
         if (sale is null || !sale.HasReceipt || sale.PhoneNumber is null || !PhoneNumber.IsValid(sale.PhoneNumber))
         {
             return NotFound();
@@ -204,8 +232,14 @@ public class SalesController(AppDbContext db, IPlanAccess plans, ReceiptLinks re
         return Redirect(ReceiptLinks.WhatsAppUrlFor(destination, message, sale.PhoneNumber));
     }
 
-    private static SalesHistoryFilters Filters(string? status, string? from, string? to, string? query) =>
-        new(SaleStatusFilters.Parse(status), ParseDate(from), ParseDate(to), query);
+    private static SalesHistoryFilters Filters(
+        string? status, string? from, string? to, string? query, string? seller, IReadOnlyList<SellerOption> sellers) =>
+        new(SaleStatusFilters.Parse(status), ParseDate(from), ParseDate(to), query,
+            SellerFilters.Parse(seller, sellers.Select(s => s.Id)));
+
+    /// <summary>Vendedores adicionales del negocio para el filtro del dueño; el vendedor adicional no filtra.</summary>
+    private async Task<IReadOnlyList<SellerOption>> SellersForAsync(SalesViewer viewer, CancellationToken cancellationToken) =>
+        viewer.IsSeller ? [] : await SellerFilters.ListAsync(db, viewer.MerchantId, cancellationToken);
 
     /// <summary>Primer día que se acepta en los filtros (evita fechas absurdas como el año 1).</summary>
     private static readonly DateOnly MinDate = new(2020, 1, 1);

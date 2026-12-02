@@ -123,7 +123,7 @@ internal sealed class PaymentRecorder(
 
         try
         {
-            await notifier.PaymentReceivedAsync(sale.MerchantId, sale.Id, CancellationToken.None);
+            await notifier.PaymentReceivedAsync(sale.MerchantId, sale.Id, sale.SellerMemberId, CancellationToken.None);
         }
         catch (Exception ex)
         {

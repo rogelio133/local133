@@ -1,4 +1,3 @@
-using Local133.Application.Auth;
 using Local133.Application.Subscriptions;
 using Local133.Domain.Common;
 using Local133.Domain.Legal;
@@ -8,6 +7,7 @@ using Local133.Domain.Subscriptions;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Models;
 using Local133.Web.Hosting;
+using Local133.Web.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -31,7 +31,7 @@ namespace Local133.Web.Areas.Merchant.Controllers;
 /// El layout no pinta el banner del plan en este controlador.
 /// </summary>
 [Area("Merchant")]
-[Authorize(Roles = Roles.Merchant)]
+[Authorize(Policy = AuthorizationPolicies.MerchantOwner)]
 [Route("app/plan")]
 [ApiExplorerSettings(IgnoreApi = true)]
 public class PlanController(

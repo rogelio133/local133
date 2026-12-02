@@ -11,11 +11,11 @@ namespace Local133.IntegrationTests.Sales;
 public class SalesWorkbookTests
 {
     private static readonly SalesExportRow Paid = new(
-        12, new DateTime(2026, 11, 23, 15, 45, 0), "2 tacos al pastor", "QR", "Productos", "Pagada", 150.5m, 150.5m,
+        12, new DateTime(2026, 11, 23, 15, 45, 0), "2 tacos al pastor", "QR", "Productos", "Juan Pérez", "Pagada", 150.5m, 150.5m,
         new DateTime(2026, 11, 23, 15, 46, 0), "2 × Taco al pastor");
 
     private static readonly SalesExportRow Pending = new(
-        11, new DateTime(2026, 11, 22, 9, 0, 0), "=HYPERLINK(\"x\")", "Celular", "Monto", "Pendiente", 20m, 0m, null, null);
+        11, new DateTime(2026, 11, 22, 9, 0, 0), "=HYPERLINK(\"x\")", "Celular", "Monto", "María López", "Pendiente", 20m, 0m, null, null);
 
     [Fact]
     public void El_libro_es_valido_y_tiene_encabezado_congelado_y_autofiltro()
@@ -29,7 +29,7 @@ public class SalesWorkbookTests
         var pane = sheet.Descendants<Pane>().Single();
         Assert.Equal("A2", pane.TopLeftCell?.Value);
         Assert.Equal(PaneStateValues.Frozen, pane.State?.Value);
-        Assert.Equal("A1:J3", sheet.Descendants<AutoFilter>().Single().Reference?.Value);
+        Assert.Equal("A1:K3", sheet.Descendants<AutoFilter>().Single().Reference?.Value);
         Assert.Contains(document.WorkbookPart!.Workbook!.Descendants<DefinedName>(), n => n.Name == "_xlnm._FilterDatabase");
     }
 
@@ -48,16 +48,17 @@ public class SalesWorkbookTests
         Assert.Equal("12", paid[0].CellValue?.Text);
         Assert.Equal(2u, paid[1].StyleIndex?.Value);
         Assert.Equal(Paid.CreatedAt, DateTime.FromOADate(double.Parse(paid[1].CellValue!.Text, CultureInfo.InvariantCulture)));
-        Assert.Equal(3u, paid[6].StyleIndex?.Value);
-        Assert.Equal("150.5", paid[6].CellValue?.Text);
-        Assert.Equal("2 × Taco al pastor", paid[9].InlineString?.Text?.Text);
+        Assert.Equal("Juan Pérez", paid[5].InlineString?.Text?.Text); // Vendedor (8.5)
+        Assert.Equal(3u, paid[7].StyleIndex?.Value);
+        Assert.Equal("150.5", paid[7].CellValue?.Text);
+        Assert.Equal("2 × Taco al pastor", paid[10].InlineString?.Text?.Text);
 
         var pending = rows[2].Elements<Cell>().ToList();
         Assert.Equal(CellValues.InlineString, pending[2].DataType?.Value);
         Assert.Null(pending[2].CellFormula);
         Assert.Equal("=HYPERLINK(\"x\")", pending[2].InlineString?.Text?.Text);
-        Assert.Null(pending[8].CellValue); // sin pago
-        Assert.Equal("J3", pending[9].CellReference?.Value);
+        Assert.Null(pending[9].CellValue); // sin pago
+        Assert.Equal("K3", pending[10].CellReference?.Value);
 
         var formats = document.WorkbookPart!.WorkbookStylesPart!.Stylesheet!.NumberingFormats!.Elements<NumberingFormat>()
             .Select(f => f.FormatCode?.Value).ToList();
