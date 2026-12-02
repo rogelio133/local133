@@ -2,7 +2,7 @@
 
 Notas de implementación que estaban en `CLAUDE.md` (movidas sin cambios el 2026-11-26). Léelas antes de tocar el área `Merchant`: Inicio, «Mi información», cuenta bancaria, Cobrar (monto, celular y carrito), Productos, «Más», la PWA, Ventas o el recibo público, y actualízalas aquí si cambias algo de lo que describen.
 
-- **Quién entra a qué** (8.2): Inicio, Más, Cobrar (monto, celular, carrito y la venta) y Ventas (historial, detalle y corte) llevan la política `MerchantArea` (dueño o vendedor adicional); lo demás del área y la exportación a Excel, `MerchantOwner` (solo el dueño). Detalle en [identity.md](identity.md). Hasta la 8.5/8.6 el vendedor adicional ve estas pantallas igual que el dueño (todas las ventas del negocio, barra y Más completas).
+- **Quién entra a qué** (8.2): Inicio, Más, Cobrar (monto, celular, carrito y la venta) y Ventas (historial, detalle y corte) llevan la política `MerchantArea` (dueño o vendedor adicional); lo demás del área y la exportación a Excel, `MerchantOwner` (solo el dueño). Detalle en [identity.md](identity.md). Desde la 8.5 el vendedor adicional solo ve sus ventas (ver «Ventas por vendedor» abajo); hasta la 8.6 sigue viendo la barra y Más completas.
 - Inicio del vendedor (`/app`): checklist calculado con `Domain/Merchants/OnboardingChecklist.For(MerchantStatus)`; los textos van en `Areas/Merchant/Models/MerchantHomeViewModel`. Tarjeta del plan (`PlanSummaryViewModel`, `data-plan-tier`) para activos y suspendidos; un activo con el plan vencido ve en su lugar, y en lugar de «Ya puedes cobrar», la tarjeta «Tu plan venció» (`MerchantHomeViewModel.PlanExpired`, `data-home-plan-expired`, parcial `_PlanExpired`; 5.14); en el onboarding, aviso de la prueba en el último paso (`data-trial-notice`). Pruebas unitarias en `tests/Local133.UnitTests` (solo Domain, corren en CI).
 - **Mi información** (4.1, `/app/mi-informacion`, `ProfileController`, pestaña «Más»):
   - **Datos**: nombre (`PersonName`), nombre del negocio, teléfono, dirección y concepto por defecto, con `IMerchantProfile.SaveAsync` (Application/Merchants; Infrastructure/Merchants/MerchantProfileService), que valida con el dominio y llama a `Merchant.UpdateProfile`.
@@ -94,7 +94,21 @@ Notas de implementación que estaban en `CLAUDE.md` (movidas sin cambios el 2026
     - desglose por método y origen (`SaleChannelText`; el QR fijo y el monto libre solo salen si hubo), productos por nombre guardado, pendientes y vencidas de las ventas **creadas** ese día;
     - fecha vacía, ilegible o futura ⇒ hoy. Sin `HasDailyCashCut` (vencido) ⇒ 200 con `Sales/CashCutLocked` (el parcial `_PlanExpired` con su texto). En la lista, la liga del corte lleva un candado (`data-cash-cut-locked-icon`);
     - WhatsApp, «Compartir» y «Copiar resumen» con `receipt-share.js` (`data-receipt-url` = el mensaje, `data-copied-text`); «Imprimir» con `data-receipt-print`. Las barras de `_MerchantLayout` llevan `d-print-none`.
-  - En pruebas: `SaleFlowTestBase.InsertSaleAsync` (QR, push con `phone`, productos con `items`) y `AddPaymentAsync`.
+  - **Ventas por vendedor** (8.5; diseño §8, D3):
+    - Alcance en `Areas/Merchant/Services/SaleSellerScope.cs`. **Filtro explícito**, no un filtro global de EF: el folio, el uso justo, `ChargeLimitAlerts` y `TrialStarter` corren en la petición del vendedor adicional y necesitan ver todo el negocio.
+      - `SalesViewer.For(merchantId, ITenantContext)`: con `MemberId` es vendedor adicional y `Effective(...)` siempre da lo suyo.
+      - `VisibleTo(tenant)`: búsqueda de **una** venta. La usan el detalle, `/whatsapp`, `/app/cobrar/venta/{id}` y `/api/sales/{id}`; la venta de otro ⇒ 404.
+      - `BySeller(SellerFilter)` en ventas y pagos (el pago sale de su venta).
+    - **Vendedor adicional**: historial, búsqueda, resumen del día (Ventas e Inicio) y corte solo con lo suyo. `?vendedor=` se ignora. Sin botón de Excel (y `MerchantOwner` lo bloquea).
+    - **Dueño**: ve todo. Si el negocio tiene vendedores adicionales (activos o desactivados; `SellerFilters.ListAsync`):
+      - segunda fila de chips `data-seller-filters` (ícono de persona): Todos · Tú · cada uno, con «(desactivado)»;
+      - `?vendedor=todos|yo|{id}` (`SellerFilters.Parse`; id ajeno ⇒ todos). `UrlFor`, `ExportUrl`, la búsqueda y las fechas lo conservan;
+      - renglón `data-sale-seller` en cada fila («Tú» o `Sale.SellerName`) y «Cobró» en el detalle.
+      - Sin vendedores adicionales, Ventas se ve como antes. Las tarjetas «hoy» son siempre del negocio completo.
+    - **Corte del dueño**: total del negocio con «Por vendedor» (`data-cash-cut-by-seller`; Tú y cada activo aunque sea en cero, el desactivado solo si cobró; nombre actual) y chips `?vendedor=` para el corte de una persona. Las flechas, el día y las ligas «Ver» conservan el filtro.
+    - **Mensaje del corte**: «Vendedor: X» cuando el corte es de una persona (también el propio del vendedor adicional, `data-cash-cut-seller`). En «Por vendedor», el dueño sale con `Merchant.OwnerName` (o «Dueño»).
+    - **Excel**: columna «Vendedor» después de «Origen» (`Sale.SellerName`, o el nombre del dueño); respeta `?vendedor=`.
+  - En pruebas: `SaleFlowTestBase.InsertSaleAsync` (QR, push con `phone`, productos con `items`, `sellerMemberId`) y `AddPaymentAsync`. Ventas por vendedor en `Sales/SellerSalesTests` (`SellerFiltersTests` corre en CI).
 - **Recibo público** (`/recibo/{token}`, anónimo). **Desde el 2026-11-27 vive en la portada** (`Local133.LandingPage`, ver [portada.md](portada.md)), sin encabezado ni pie y con el aviso «Este recibo no es un comprobante fiscal ni oficial». El portal da los datos y el logo:
   - `Sale.ReceiptToken` (32 hex, `RandomNumberGenerator`) se genera al crear la venta (toda venta nueva debe traerlo; la 2.7 también). Solo hay recibo si la venta está pagada (`Sale.HasReceipt`); si no, 404.
   - Datos: `GET /api/public/recibos/{token}` (`Web/Controllers/PublicPagesApiController` + `Web/Services/PublicReceiptQuery`), que devuelve `PublicReceipt` (`Web/PublicPages/PublicPageContracts.cs`, enlazado en la portada) con los textos ya formateados, o 404 en ProblemDetails. Busca con `IgnoreQueryFilters()`. Encabezados `noindex`, `no-referrer`, `no-store`. Solo responde con la llave de la portada (`X-Local133-Key`, `PublicApiKeyFilter`); en pruebas, `WebTestBase.LandingClient()` la agrega.

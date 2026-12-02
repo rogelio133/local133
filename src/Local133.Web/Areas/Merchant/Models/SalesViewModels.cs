@@ -1,6 +1,7 @@
 using System.Globalization;
 using Local133.Domain.Common;
 using Local133.Domain.Sales;
+using Local133.Web.Areas.Merchant.Services;
 using Local133.Web.Models;
 
 namespace Local133.Web.Areas.Merchant.Models;
@@ -16,9 +17,22 @@ public static class SalesUrls
     /// <summary>Corte de caja diario (5.9, Pro).</summary>
     public const string CashCut = "/app/ventas/corte";
 
-    /// <summary>Corte de caja de un día; hoy va sin <c>?fecha=</c>.</summary>
-    public static string CashCutFor(DateOnly day, DateOnly today) =>
-        day >= today ? CashCut : $"{CashCut}?fecha={SaleFormats.IsoDate(day)}";
+    /// <summary>Corte de caja de un día; hoy va sin <c>?fecha=</c>. Conserva el filtro «Vendedor» del dueño (8.5).</summary>
+    public static string CashCutFor(DateOnly day, DateOnly today, SellerFilter seller = default)
+    {
+        var query = new List<string>();
+        if (day < today)
+        {
+            query.Add($"fecha={SaleFormats.IsoDate(day)}");
+        }
+
+        if (SellerFilters.Slug(seller) is { } slug)
+        {
+            query.Add($"{SellerFilters.QueryKey}={slug}");
+        }
+
+        return query.Count == 0 ? CashCut : $"{CashCut}?{string.Join('&', query)}";
+    }
 
     public static string Detail(int saleId) => $"/app/ventas/{saleId.ToString(CultureInfo.InvariantCulture)}";
 
@@ -158,9 +172,12 @@ public sealed record DaySummaryViewModel(decimal Collected, int PaidSalesCount, 
 }
 
 /// <summary>Fila del historial.</summary>
+/// <param name="SellerText">
+/// Quién la cobró («Tú» o el nombre guardado en la venta), solo para el dueño con vendedores adicionales (8.5).
+/// </param>
 public sealed record SaleHistoryRow(
     int Id, int Folio, DateOnly Day, string TimeText, string? ConceptText, string AmountText, SaleStatus Status,
-    ChargeMethod Method, SaleSource Source);
+    ChargeMethod Method, SaleSource Source, string? SellerText = null);
 
 /// <summary>Ventas de un mismo día (en México) dentro de la página.</summary>
 public sealed record SaleHistoryDay(string Label, IReadOnlyList<SaleHistoryRow> Rows);
@@ -185,6 +202,17 @@ public sealed class SalesHistoryViewModel
     /// <summary>Búsqueda por folio o concepto (5.9); <c>null</c> = sin búsqueda.</summary>
     public string? Query { get; init; }
 
+    /// <summary>Filtro «Vendedor» del dueño (8.5); siempre «Todos» para el vendedor adicional.</summary>
+    public SellerFilter Seller { get; init; }
+
+    /// <summary>
+    /// Vendedores adicionales del negocio para los chips (8.5). Vacío para el vendedor adicional y para el dueño que no
+    /// tiene: entonces no hay chips ni etiquetas.
+    /// </summary>
+    public IReadOnlyList<SellerOption> Sellers { get; init; } = [];
+
+    public bool ShowSellers => Sellers.Count > 0;
+
     public DateOnly Today { get; init; }
 
     /// <summary>El plan permite exportar a Excel (Pro).</summary>
@@ -200,25 +228,31 @@ public sealed class SalesHistoryViewModel
 
     public bool HasSearch => Query is not null;
 
-    public bool IsFiltered => Status != SaleStatusFilter.All || HasDateFilter || HasSearch;
+    public bool HasSellerFilter => !Seller.IsAll;
+
+    public bool IsFiltered => Status != SaleStatusFilter.All || HasDateFilter || HasSearch || HasSellerFilter;
 
     /// <summary>URL de la lista con el estatus actual y los días de hoy (atajo «Hoy») o de los últimos 7.</summary>
     public string UrlForLastDays(int days) => UrlFor(from: Today.AddDays(1 - days), to: Today);
 
     /// <summary>
-    /// URL de la lista con estos filtros, cambiando estatus, página o días (<paramref name="keepDates"/> = false quita
-    /// las fechas; <paramref name="keepQuery"/> = false quita la búsqueda).
+    /// URL de la lista con estos filtros, cambiando estatus, vendedor, página o días (<paramref name="keepDates"/> =
+    /// false quita las fechas; <paramref name="keepQuery"/> = false quita la búsqueda).
     /// </summary>
     public string UrlFor(
         SaleStatusFilter? status = null, int? page = null, bool keepDates = true, DateOnly? from = null, DateOnly? to = null,
-        bool keepQuery = true) =>
-        UrlWithFilters(SalesUrls.List, status, page, keepDates, from, to, keepQuery);
+        bool keepQuery = true, SellerFilter? seller = null) =>
+        UrlWithFilters(SalesUrls.List, status, page, keepDates, from, to, keepQuery, seller);
 
     /// <summary>Exportación a Excel con los filtros de la lista (sin la página).</summary>
-    public string ExportUrl => UrlWithFilters(SalesUrls.Export, null, null, true, null, null, true);
+    public string ExportUrl => UrlWithFilters(SalesUrls.Export, null, null, true, null, null, true, null);
+
+    /// <summary>Etiqueta del chip («Todos», «Tú» o el nombre; «(desactivado)» si ya no está activo).</summary>
+    public string SellerChipLabel(SellerFilter filter) => SellerFilters.ChipLabel(filter, Sellers);
 
     private string UrlWithFilters(
-        string path, SaleStatusFilter? status, int? page, bool keepDates, DateOnly? from, DateOnly? to, bool keepQuery)
+        string path, SaleStatusFilter? status, int? page, bool keepDates, DateOnly? from, DateOnly? to, bool keepQuery,
+        SellerFilter? seller)
     {
         var query = new List<string>();
         if (SaleStatusFilters.Slug(status ?? Status) is { } slug)
@@ -241,6 +275,11 @@ public sealed class SalesHistoryViewModel
         if (keepQuery && Query is { } search)
         {
             query.Add($"{Services.SaleSearch.QueryKey}={Uri.EscapeDataString(search)}");
+        }
+
+        if (SellerFilters.Slug(seller ?? Seller) is { } sellerSlug)
+        {
+            query.Add($"{SellerFilters.QueryKey}={sellerSlug}");
         }
 
         if (page is > 1)
@@ -280,8 +319,12 @@ public sealed record SaleDetailViewModel(
     bool IsAwaitingPayment,
     IReadOnlyList<SaleItemView> Items,
     IReadOnlyList<SalePaymentView> Payments,
-    ReceiptShare? Receipt)
+    ReceiptShare? Receipt,
+    string? SellerName = null)
 {
+    /// <summary>Renglón «Cobró»: solo para el dueño, en las ventas de un vendedor adicional (8.5).</summary>
+    public bool ShowSeller => SellerName is not null;
+
     public bool IsCart => Items.Count > 0;
 
     public string ItemsSummary
@@ -343,14 +386,16 @@ public sealed record SalesExportRow(
     string? Concept,
     string Method,
     string Source,
+    string Seller,
     string Status,
     decimal Amount,
     decimal Collected,
     DateTime? PaidAt,
     string? Products);
 
-/// <summary>Renglón del desglose del corte (por método o por origen).</summary>
-public sealed record CashCutBreakdownRow(string Label, string Icon, int SalesCount, decimal Amount)
+/// <summary>Renglón del desglose del corte (por método, por origen o por vendedor).</summary>
+/// <param name="MessageLabel">Cómo se llama en el mensaje si no es <see cref="Label"/> (el dueño: «Tú» ⇒ su nombre).</param>
+public sealed record CashCutBreakdownRow(string Label, string Icon, int SalesCount, decimal Amount, string? MessageLabel = null)
 {
     public string AmountText => SaleQrViewModel.FormatAmount(Amount);
 
@@ -398,7 +443,30 @@ public sealed class CashCutViewModel
 
     public required CashCutOpenSales Expired { get; init; }
 
+    /// <summary>
+    /// Persona cuyo corte es (8.5): el vendedor adicional en el suyo, o la que eligió el dueño con «Vendedor». <c>null</c>
+    /// = el negocio completo.
+    /// </summary>
+    public string? SellerName { get; init; }
+
+    /// <summary>Desglose «Por vendedor» (8.5): solo para el dueño con vendedores adicionales y el filtro «Todos».</summary>
+    public IReadOnlyList<CashCutBreakdownRow> BySeller { get; init; } = [];
+
+    /// <summary>Filtro «Vendedor» del dueño; siempre «Todos» para el vendedor adicional.</summary>
+    public SellerFilter Seller { get; init; }
+
+    /// <summary>Vendedores adicionales para los chips; vacío si no hay chips (vendedor adicional o dueño sin equipo).</summary>
+    public IReadOnlyList<SellerOption> Sellers { get; init; } = [];
+
+    public bool ShowSellerFilters => Sellers.Count > 0;
+
     public bool IsToday => Day == Today;
+
+    /// <summary>Corte del mismo día con otro filtro «Vendedor».</summary>
+    public string UrlForSeller(SellerFilter seller) => SalesUrls.CashCutFor(Day, Today, seller);
+
+    /// <summary>Etiqueta del chip («Todos», «Tú» o el nombre; «(desactivado)» si ya no está activo).</summary>
+    public string SellerChipLabel(SellerFilter filter) => SellerFilters.ChipLabel(filter, Sellers);
 
     public bool HasPayments => PaidSalesCount > 0;
 
@@ -420,10 +488,10 @@ public sealed class CashCutViewModel
 
     public int ProductPieces => Products.Sum(p => p.Quantity);
 
-    public string PreviousUrl => SalesUrls.CashCutFor(Day.AddDays(-1), Today);
+    public string PreviousUrl => SalesUrls.CashCutFor(Day.AddDays(-1), Today, Seller);
 
     /// <summary><c>null</c> en hoy: no hay corte de días que no han llegado.</summary>
-    public string? NextUrl => IsToday ? null : SalesUrls.CashCutFor(Day.AddDays(1), Today);
+    public string? NextUrl => IsToday ? null : SalesUrls.CashCutFor(Day.AddDays(1), Today, Seller);
 
     /// <summary>Resumen en texto para WhatsApp y «Compartir».</summary>
     public string Message
@@ -434,13 +502,26 @@ public sealed class CashCutViewModel
             {
                 string.IsNullOrWhiteSpace(BusinessName) ? "Corte de caja" : $"Corte de caja · {BusinessName.Trim()}",
                 FullDateText,
-                string.Empty,
-                $"Cobrado: {CollectedText} ({PaidSalesText})",
             };
+            if (SellerName is { } seller)
+            {
+                lines.Add($"Vendedor: {seller}");
+            }
+
+            lines.Add(string.Empty);
+            lines.Add($"Cobrado: {CollectedText} ({PaidSalesText})");
             lines.AddRange(ByMethod.Where(r => r.SalesCount > 0).Select(r => $"- {r.Label}: {r.AmountText} ({r.SalesCount:N0})"));
             if (HasPayments)
             {
                 lines.Add($"Ticket promedio: {AverageTicketText}");
+            }
+
+            if (BySeller.Any(r => r.SalesCount > 0))
+            {
+                lines.Add(string.Empty);
+                lines.Add("Por vendedor:");
+                lines.AddRange(BySeller.Where(r => r.SalesCount > 0)
+                    .Select(r => $"- {r.MessageLabel ?? r.Label}: {r.AmountText} ({r.SalesCount:N0})"));
             }
 
             if (Products.Count > 0)

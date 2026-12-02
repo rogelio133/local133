@@ -58,7 +58,7 @@ public class PeyWebhookTests(Local133WebFactory factory) : SaleFlowTestBase(fact
         Assert.NotNull(webhook.ProcessedAt);
         Assert.Contains(transactionId, webhook.Payload);
 
-        Assert.Equal((sale.MerchantId, sale.Id), Assert.Single(Factory.Notifier.Notifications));
+        Assert.Equal((sale.MerchantId, sale.Id, (int?)null), Assert.Single(Factory.Notifier.Notifications));
     }
 
     [Fact]

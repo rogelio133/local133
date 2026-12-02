@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Local133.Application.Sales;
 using Local133.Application.Subscriptions;
+using Local133.Application.Tenancy;
 using Local133.Domain.BankAccounts;
 using Local133.Domain.Sales;
 using Local133.Infrastructure.Persistence;
@@ -29,6 +30,7 @@ public class ChargeController(
     ISaleCharging charging,
     IPlanAccess plans,
     ReceiptLinks receiptLinks,
+    ITenantContext tenant,
     TimeProvider clock) : Controller
 {
     private const string PhoneKey = $"Input.{nameof(ChargeOptionsInput.PhoneNumber)}";
@@ -151,11 +153,15 @@ public class ChargeController(
         return form.Blocked is null && form.Expired is null ? View(nameof(Cart), form) : RedirectToAction(nameof(Cart));
     }
 
-    /// <summary>QR de una venta. El filtro multi-tenant de EF Core hace que la venta de otro vendedor dé 404.</summary>
+    /// <summary>
+    /// QR de una venta. El filtro multi-tenant de EF Core hace que la venta de otro negocio dé 404, y
+    /// <see cref="SaleSellerScope.VisibleTo"/> que el vendedor adicional no abra la de otro (8.5).
+    /// </summary>
     [HttpGet("venta/{id:int}")]
     public async Task<IActionResult> Sale(int id, CancellationToken cancellationToken)
     {
-        var sale = await db.Sales.AsNoTracking().Include(s => s.Items).SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
+        var sale = await db.Sales.AsNoTracking().VisibleTo(tenant).Include(s => s.Items)
+            .SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
         if (sale is null)
         {
             return NotFound();

@@ -37,6 +37,14 @@
                             <span class="text-nowrap" data-sale-phone>(@Model.MaskedPhone)</span>
                         }
                     </dd>
+                    @if (Model.ShowSeller)
+                    {
+                        @* Quién la cobró (8.5): solo el dueño, en las ventas de un vendedor adicional (nombre guardado en la venta). *@
+                        <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Cobró</dt>
+                        <dd class="col-7 col-sm-8 mb-1 text-break" data-sale-seller>
+                            <i class="bi bi-person me-1" aria-hidden="true"></i>@Model.SellerName
+                        </dd>
+                    }
                 </dl>
 
                 @if (Model.IsAwaitingPayment)

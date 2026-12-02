@@ -41,7 +41,7 @@ public class PaymentReconciliationJobTests(Local133WebFactory factory) : SaleFlo
         var reloaded = await LoadSaleAsync(sale.Id);
         Assert.Equal(SaleStatus.Paid, reloaded.Status);
         Assert.NotNull(reloaded.PaymentCheckedAt);
-        Assert.Equal((sale.MerchantId, sale.Id), Assert.Single(Factory.Notifier.Notifications));
+        Assert.Equal((sale.MerchantId, sale.Id, (int?)null), Assert.Single(Factory.Notifier.Notifications));
     }
 
     [Theory]

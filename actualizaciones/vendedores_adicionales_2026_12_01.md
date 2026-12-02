@@ -2,7 +2,7 @@
 
 Diseño para que un negocio tenga **vendedores adicionales**: personas que cobran con su propio celular y su propia
 cuenta, dentro del negocio del dueño. Incluye la regla de **una sola sesión por usuario**, que aplica a todos.
-Las subfases están en la Fase 8 de `PLAN_DESARROLLO.md` (la 8.1, la 8.2, la 8.3 y la 8.4 están hechas desde el 2026-12-01), y la bitácora de
+Las subfases están en la Fase 8 de `PLAN_DESARROLLO.md` (de la 8.1 a la 8.5 están hechas desde el 2026-12-01), y la bitácora de
 cada una va en `log_plan/`.
 
 ## 1. Idea general
@@ -283,6 +283,15 @@ con Local133», botón a la liga y vigencia.
   compañeros). Los dos entran a `session-{sid}` (sección 4).
 - Pruebas: `RecordingSaleNotifier` registra el `sellerMemberId`.
 
+*(8.5, confirmado: el alcance es un **filtro explícito** en Web (`Areas/Merchant/Services/SaleSellerScope`), no un
+filtro global de EF, porque el folio, el uso justo, las alertas y la prueba al primer cobro corren en la petición del
+vendedor adicional y deben ver todo el negocio. La pantalla del QR (`/app/cobrar/venta/{id}`) y `/whatsapp` también dan
+404 en una venta ajena, y el vendedor adicional no ve el botón de Excel. Dueño: los chips «Vendedor» (`?vendedor=todos|yo|{id}`)
+y el nombre de quien cobró solo aparecen si el negocio tiene vendedores adicionales (activos o desactivados), y las
+tarjetas «hoy» siguen siendo del negocio. Corte del dueño: total del negocio con «Por vendedor» y el mismo filtro para el
+corte de una persona («Vendedor: X» en el encabezado y el mensaje). Excel: columna «Vendedor» después de «Origen», con
+el nombre del dueño en sus ventas. El hub manda al vendedor adicional solo a `member-{id}`.)*
+
 ## 9. Experiencia del vendedor adicional
 
 - Barra inferior: **Cobrar · Ventas · Más**.
@@ -347,7 +356,7 @@ Integración (`[Trait("Category","SqlServer")]`, con `Local133WebFactory`):
 | 8.2 Modelo y acceso | `MerchantMember`, `Sale.SellerMemberId`/`SellerName`, rol `Seller`, claims, tenant, políticas `MerchantArea`/`MerchantOwner`, `CurrentMerchant`, `PostLoginRedirect`. | 8.1 |
 | 8.3 Invitación y alta ✅ | `MerchantInvitation`, liga, correo, `CreateSellerAsync`, `Register` y `ExternalLogin`. Servicio `ISellerInvitationActions` sin pantalla. | 8.2 |
 | 8.4 Pantalla del dueño ✅ | «Vendedores adicionales»: invitar, reenviar, revocar, desactivar, reactivar; límite por plan; `MaxAdditionalSellers` en Parámetros. | 8.3 |
-| 8.5 Ventas por vendedor | Atribución, historial, corte, detalle y API filtrados; filtro y columna del dueño; Excel; grupos del hub. | 8.2 |
+| 8.5 Ventas por vendedor ✅ | Atribución, historial, corte, detalle y API filtrados; filtro y columna del dueño; Excel; grupos del hub. | 8.2 |
 | 8.6 Experiencia y cierre | Barra y Más del vendedor adicional, aviso de P6, admin, auditoría, tabla de planes y portada sin «Próximamente», docs de `docs/claude/`. | 8.4, 8.5 |
 
 Al terminar cada subfase: bitácora en `log_plan/fase-8.<N>-<slug>.md`, ✅ en el plan, `azure.md` actualizado y

@@ -1,4 +1,5 @@
 @using Local133.Web.Areas.Merchant.Models
+@using Local133.Web.Areas.Merchant.Services
 @model CashCutViewModel
 @{
     ViewData["Title"] = "Corte de caja";
@@ -22,6 +23,13 @@
                 }
                 @(Model.IsToday ? "Hoy, " : null)@Model.FullDateText
             </p>
+            @if (Model.SellerName is { } sellerName)
+            {
+                @* De una sola persona (8.5): el corte del vendedor adicional o el que eligió el dueño. *@
+                <p class="text-body-secondary text-break mb-0" data-cash-cut-seller>
+                    <i class="bi bi-person me-1" aria-hidden="true"></i>Vendedor: <span class="fw-semibold text-body">@sellerName</span>
+                </p>
+            }
         </header>
 
         @* Cambiar de día: flechas y un GET normal (sin JS). *@
@@ -33,6 +41,10 @@
                 <label class="form-label small mb-1" for="fecha">Día</label>
                 <input class="form-control" type="date" id="fecha" name="fecha" min="2020-01-01" max="@today" value="@iso" required />
             </div>
+            @if (SellerFilters.Slug(Model.Seller) is { } daySeller)
+            {
+                <input type="hidden" name="@SellerFilters.QueryKey" value="@daySeller" />
+            }
             <button type="submit" class="btn btn-primary px-3">Ver</button>
             @if (Model.NextUrl is { } next)
             {
@@ -45,6 +57,19 @@
                 <span class="btn btn-outline-primary px-2 disabled" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
             }
         </form>
+
+        @* Vendedor (8.5): solo el dueño con vendedores adicionales; conserva el día. *@
+        @if (Model.ShowSellerFilters)
+        {
+            <nav class="filter-chips mb-3 d-print-none" aria-label="Corte por vendedor" data-filter-chips data-seller-filters>
+                @foreach (var sellerFilter in SellerFilters.Options(Model.Sellers))
+                {
+                    var active = sellerFilter == Model.Seller;
+                    <a class="filter-chip @(active ? "is-active" : null)" href="@Url.Content("~" + Model.UrlForSeller(sellerFilter))"
+                       aria-current="@(active ? "true" : null)" data-seller-filter="@(SellerFilters.Slug(sellerFilter) ?? SellerFilters.AllSlug)"><i class="bi bi-person me-1" aria-hidden="true"></i>@Model.SellerChipLabel(sellerFilter)</a>
+                }
+            </nav>
+        }
 
         <section class="row g-2 mb-3" aria-label="Totales del día">
             <div class="col-12 col-sm-4">
@@ -102,6 +127,17 @@
                     </section>
                 </div>
             </div>
+
+            @if (Model.BySeller.Count > 0)
+            {
+                @* Por vendedor (8.5): el dueño con vendedores adicionales, en el corte de todo el negocio. *@
+                <section class="card mb-3" aria-labelledby="cash-cut-seller" data-cash-cut-by-seller>
+                    <div class="card-body">
+                        <h2 class="h6 mb-2" id="cash-cut-seller">Por vendedor</h2>
+                        <partial name="_CashCutBreakdown" model="Model.BySeller" />
+                    </div>
+                </section>
+            }
 
             @if (Model.Products.Count > 0)
             {

@@ -44,21 +44,22 @@ public class SalesExportTests(Local133WebFactory factory) : SaleFlowTestBase(fac
         Assert.Equal("Pedido", newest[2]);
         Assert.Equal("Celular", newest[3]);
         Assert.Equal("Productos", newest[4]);
-        Assert.Equal("Pagada", newest[5]);
-        Assert.Equal(55m, Money(newest[6]));
+        Assert.Equal(OwnerName, newest[5]); // Vendedor (8.5): la cobró el dueño
+        Assert.Equal("Pagada", newest[6]);
         Assert.Equal(55m, Money(newest[7]));
-        Assert.NotEqual(string.Empty, newest[8]);
-        Assert.Equal("2 × Taco al pastor; 1 × Refresco", newest[9]);
+        Assert.Equal(55m, Money(newest[8]));
+        Assert.NotEqual(string.Empty, newest[9]);
+        Assert.Equal("2 × Taco al pastor; 1 × Refresco", newest[10]);
 
         var oldest = rows[2];
         Assert.Equal(direct.Folio.ToString(CultureInfo.InvariantCulture), oldest[0]);
         Assert.Equal("Refresco", oldest[2]);
         Assert.Equal("QR", oldest[3]);
         Assert.Equal("Monto", oldest[4]);
-        Assert.Equal("Pendiente", oldest[5]);
-        Assert.Equal(150m, Money(oldest[6]));
-        Assert.Equal(0m, Money(oldest[7]));
-        Assert.Equal(string.Empty, oldest[8]);
+        Assert.Equal("Pendiente", oldest[6]);
+        Assert.Equal(150m, Money(oldest[7]));
+        Assert.Equal(0m, Money(oldest[8]));
+        Assert.Equal(string.Empty, oldest[9]);
 
         // La fecha es un número de Excel en hora de México.
         var created = DateTime.FromOADate(double.Parse(oldest[1], CultureInfo.InvariantCulture));

@@ -114,14 +114,17 @@ public abstract class SaleFlowTestBase(Local133WebFactory factory) : WebTestBase
     /// <summary>
     /// Venta insertada directo en la base (para fechas y estatus a la medida): con QR o, con <paramref name="phone"/>,
     /// al celular; con <paramref name="items"/> (nombre, precio, cantidad) es una venta con productos y el monto es su
-    /// suma.
+    /// suma. Con <paramref name="sellerMemberId"/> la cobró ese vendedor adicional (8.5); sin él, el dueño.
     /// </summary>
     protected Task<Sale> InsertSaleAsync(
         string email, decimal amount, DateTimeOffset createdAt, SaleStatus status = SaleStatus.Pending,
         DateTimeOffset? expiresAt = null, string concept = "Tacos Don Ramón · 2 tacos", string? phone = null,
-        IReadOnlyList<(string Name, decimal Price, int Quantity)>? items = null) => WithDbAsync(async db =>
+        IReadOnlyList<(string Name, decimal Price, int Quantity)>? items = null, int? sellerMemberId = null) => WithDbAsync(async db =>
     {
         var merchant = await MerchantOfAsync(db, email);
+        var seller = sellerMemberId is { } memberId
+            ? await db.MerchantMembers.IgnoreQueryFilters().SingleAsync(m => m.Id == memberId)
+            : null;
         var folio = (await db.Sales.IgnoreQueryFilters().Where(s => s.MerchantId == merchant.Id).MaxAsync(s => (int?)s.Folio) ?? 0) + 1;
         var lines = items?.Select(i => new SaleItem
         {
@@ -136,13 +139,13 @@ public abstract class SaleFlowTestBase(Local133WebFactory factory) : WebTestBase
         Sale sale;
         if (phone is null)
         {
-            sale = Sale.StartDirect(merchant.Id, folio, amount, concept, expires, createdAt, lines);
+            sale = Sale.StartDirect(merchant.Id, folio, amount, concept, expires, createdAt, lines, seller);
             var idc = $"IDC{Guid.NewGuid():N}"[..20];
             sale.AttachQr(idc, FakePaymentGateway.QrStringFor(idc));
         }
         else
         {
-            sale = Sale.StartPush(merchant.Id, folio, amount, concept, phone, expires, createdAt, lines);
+            sale = Sale.StartPush(merchant.Id, folio, amount, concept, phone, expires, createdAt, lines, seller);
             sale.AttachPushNotification(NewTransactionId(), null);
         }
 

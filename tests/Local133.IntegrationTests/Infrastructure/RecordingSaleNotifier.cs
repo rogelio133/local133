@@ -11,14 +11,15 @@ namespace Local133.IntegrationTests.Infrastructure;
 /// </summary>
 public sealed class RecordingSaleNotifier : ISaleNotifier
 {
-    public ConcurrentQueue<(int MerchantId, int SaleId)> Notifications { get; } = new();
+    /// <summary>Cada aviso: negocio, venta y vendedor adicional que la cobró (<c>null</c> = el dueño; 8.5).</summary>
+    public ConcurrentQueue<(int MerchantId, int SaleId, int? SellerMemberId)> Notifications { get; } = new();
 
     public void Reset() => Notifications.Clear();
 
     /// <summary>Solo registra (sin SignalR).</summary>
-    public Task PaymentReceivedAsync(int merchantId, int saleId, CancellationToken cancellationToken = default)
+    public Task PaymentReceivedAsync(int merchantId, int saleId, int? sellerMemberId, CancellationToken cancellationToken = default)
     {
-        Notifications.Enqueue((merchantId, saleId));
+        Notifications.Enqueue((merchantId, saleId, sellerMemberId));
         return Task.CompletedTask;
     }
 
@@ -27,10 +28,10 @@ public sealed class RecordingSaleNotifier : ISaleNotifier
 
     private sealed class HostNotifier(RecordingSaleNotifier recorder, ISaleNotifier inner) : ISaleNotifier
     {
-        public async Task PaymentReceivedAsync(int merchantId, int saleId, CancellationToken cancellationToken = default)
+        public async Task PaymentReceivedAsync(int merchantId, int saleId, int? sellerMemberId, CancellationToken cancellationToken = default)
         {
-            await recorder.PaymentReceivedAsync(merchantId, saleId, cancellationToken);
-            await inner.PaymentReceivedAsync(merchantId, saleId, cancellationToken);
+            await recorder.PaymentReceivedAsync(merchantId, saleId, sellerMemberId, cancellationToken);
+            await inner.PaymentReceivedAsync(merchantId, saleId, sellerMemberId, cancellationToken);
         }
     }
 }

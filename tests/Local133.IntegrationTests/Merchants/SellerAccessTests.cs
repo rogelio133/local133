@@ -129,12 +129,13 @@ public class SellerAccessTests(Local133WebFactory factory) : SaleFlowTestBase(fa
     }
 
     [Fact]
-    public async Task Ve_las_ventas_de_su_negocio_y_no_las_de_otro()
+    public async Task Ve_las_ventas_que_cobro_y_no_las_de_otro_negocio()
     {
         await ActiveMerchantAsync(Email);
         await ActiveMerchantAsync(OtherEmail);
-        await CreateSellerAsync(SellerEmail, Email);
-        var mine = await InsertSaleAsync(Email, 50m, DateTimeOffset.UtcNow);
+        var memberId = await CreateSellerAsync(SellerEmail, Email);
+        // 8.5: solo las que él cobró (las del dueño y las de otros vendedores adicionales, en SellerSalesTests).
+        var mine = await InsertSaleAsync(Email, 50m, DateTimeOffset.UtcNow, sellerMemberId: memberId);
         var others = await InsertSaleAsync(OtherEmail, 80m, DateTimeOffset.UtcNow);
         var client = await SellerClientAsync(SellerEmail);
 

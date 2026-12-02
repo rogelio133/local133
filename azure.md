@@ -406,3 +406,8 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 - Desde esta subfase los dueños **sí emiten invitaciones** en producción (`/app/vendedores`): la liga del correo se arma con `App:PublicBaseUrl` (`App__PublicBaseUrl`), que tiene que ser el dominio público del portal, y el correo sale por Resend (`Resend__ApiKey`).
 - Publicar la 8.5 antes o junto con la 8.4 (ver la 8.2): hasta la 8.5 el vendedor adicional ve todas las ventas del negocio.
 - Desactivar a un vendedor adicional limpia su `CurrentSessionId`: su cookie deja de servir en la siguiente petición en cualquier instancia (la validación es contra la base).
+
+### Fase 8.5 — Ventas por vendedor
+- Sin cambios para Azure: sin migración (las columnas `Sales.SellerMemberId`/`SellerName` llegaron en la 8.2), sin recursos, App Settings, secretos, jobs ni webhooks.
+- **Publicarla junto con la 8.4** (o antes): con ella el vendedor adicional deja de ver las ventas de los demás.
+- SignalR: grupo nuevo `member-{id}` para el vendedor adicional. Con varias instancias aplica lo mismo que en la 8.1: los avisos `PaymentReceived` necesitan Azure SignalR Service (o un backplane) para llegar a una conexión de otra instancia; sin él, la pantalla del QR se entera por su polling de `/api/sales/{id}`.

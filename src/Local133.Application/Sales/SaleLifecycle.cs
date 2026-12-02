@@ -1,14 +1,16 @@
 namespace Local133.Application.Sales;
 
 /// <summary>
-/// Aviso en tiempo real al vendedor (en el sitio: SignalR, grupo por vendedor, evento <see cref="PaymentReceivedEvent"/>).
-/// Fuera del sitio (jobs, <c>dotnet ef</c>) no hace nada. Se llama después de guardar.
+/// Aviso en tiempo real al vendedor (en el sitio: SignalR, evento <see cref="PaymentReceivedEvent"/>). Llega al dueño
+/// (grupo del negocio) y, si la cobró un vendedor adicional, también a él (8.5). Fuera del sitio (jobs,
+/// <c>dotnet ef</c>) no hace nada. Se llama después de guardar.
 /// </summary>
 public interface ISaleNotifier
 {
     public const string PaymentReceivedEvent = "PaymentReceived";
 
-    Task PaymentReceivedAsync(int merchantId, int saleId, CancellationToken cancellationToken = default);
+    /// <param name="sellerMemberId">Vendedor adicional que cobró (<c>Sale.SellerMemberId</c>); <c>null</c> = el dueño.</param>
+    Task PaymentReceivedAsync(int merchantId, int saleId, int? sellerMemberId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Pasa a <c>Expired</c> las ventas pendientes con el QR vencido (job cada minuto).</summary>

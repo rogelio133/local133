@@ -37,10 +37,11 @@ public static class SalesWorkbook
 
     public static readonly IReadOnlyList<string> Headers =
     [
-        "Folio", "Fecha y hora", "Concepto", "Método", "Origen", "Estatus", "Monto", "Cobrado", "Pagada el", "Productos",
+        "Folio", "Fecha y hora", "Concepto", "Método", "Origen", "Vendedor", "Estatus", "Monto", "Cobrado", "Pagada el",
+        "Productos",
     ];
 
-    private static readonly double[] ColumnWidths = [9, 18, 40, 11, 13, 12, 13, 13, 18, 50];
+    private static readonly double[] ColumnWidths = [9, 18, 40, 11, 13, 24, 12, 13, 13, 18, 50];
 
     // Índices de CellFormats en la hoja de estilos (ver Stylesheet()).
     private const uint HeaderStyle = 1;
@@ -124,6 +125,7 @@ public static class SalesWorkbook
                 TextCell(row.Concept),
                 TextCell(row.Method),
                 TextCell(row.Source),
+                TextCell(row.Seller),
                 TextCell(row.Status),
                 MoneyCell(row.Amount),
                 MoneyCell(row.Collected),
