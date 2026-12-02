@@ -111,10 +111,14 @@ public class PlanController(
         // Un solo botón a la lista de planes, y solo con la ventana abierta; si no, desde cuándo podrá renovar.
         var opensOn = availability is { IsOpen: false, OpensOn: { } day } ? day : (DateOnly?)null;
 
+        // Vendedores adicionales por negocio (8.6): el número sale de Parámetros.
+        var maxSellers = await db.SystemSettings.AsNoTracking()
+            .Where(s => s.Id == SystemSettings.SingletonId).Select(s => s.MaxAdditionalSellers).SingleAsync(cancellationToken);
+
         return View(new MyPlanViewModel(
             PlanSummaryViewModel.From(plan.Status, now),
             plan.TrialDays,
-            MyPlanViewModel.FeaturesFor(),
+            MyPlanViewModel.FeaturesFor(maxSellers),
             canPay,
             merchant.Status == MerchantStatus.Disabled,
             MyPlanViewModel.ActionFor(availability),
@@ -158,7 +162,7 @@ public class PlanController(
             sections,
             FounderNoticeFor(offers, settings),
             offers.CanPay ? MyPlanViewModel.WelcomeDiscountNoticeFor(offers.WelcomeDiscount) : null,
-            MyPlanViewModel.FeaturesFor()));
+            MyPlanViewModel.FeaturesFor(settings.MaxAdditionalSellers)));
     }
 
     /// <summary>

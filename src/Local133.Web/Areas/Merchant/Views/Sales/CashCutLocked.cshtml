@@ -12,6 +12,19 @@
 
         <h1 class="h4 mb-3">Corte de caja</h1>
 
-        <partial name="_PlanExpired" model="Model" />
+        @if (User.IsInRole(Local133.Application.Auth.Roles.Seller))
+        {
+            @* Vendedor adicional (8.6): sin «Elegir plan», el plan es del dueño. *@
+            <div class="card border-danger" data-plan-expired>
+                <div class="card-body">
+                    <h2 class="h5 card-title"><i class="bi bi-x-circle text-danger me-1" aria-hidden="true"></i> El plan del negocio venció</h2>
+                    <p class="card-text text-body-secondary mb-0">El corte de caja vuelve cuando el negocio elija un plan. Tus ventas siguen en tu historial.</p>
+                </div>
+            </div>
+        }
+        else
+        {
+            <partial name="_PlanExpired" model="Model" />
+        }
     </div>
 </div>

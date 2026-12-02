@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Local133.Application.Auth;
+using Local133.Domain.Audit;
 using Local133.Domain.Legal;
 using Local133.Domain.Merchants;
 using Local133.Domain.Subscriptions;
@@ -236,6 +238,15 @@ public class AccountRegistration(
             await transaction.RollbackAsync();
             return Failed(SellerInvitationMessages.InvalidError, SellerInvitationMessages.Invalid);
         }
+
+        // Auditoría del alta (8.6), en la misma transacción. Quien actúa es el vendedor adicional nuevo.
+        db.AuditLogs.Add(AuditLog.Create(
+            user.Id, user.Email ?? invitation.Email, AuditAction.SellerJoined, invitation.MerchantId,
+            $"{member.DisplayName} ({invitation.Email}) aceptó la invitación y se dio de alta como vendedor adicional.",
+            note: null,
+            JsonSerializer.Serialize(new { memberId = member.Id, invitationId = invitation.Id, email = invitation.Email, displayName = member.DisplayName }),
+            now));
+        await db.SaveChangesAsync();
 
         await transaction.CommitAsync();
         return result;

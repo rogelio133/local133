@@ -45,5 +45,58 @@
                 </dl>
             </div>
         </div>
+
+        @if (Model.HasSellers)
+        {
+            @* Vendedores adicionales (8.6): solo lectura; los administra el dueño en /app/vendedores. *@
+            <div class="card mt-3" data-customer-sellers>
+                <div class="card-body">
+                    <h2 class="h6 card-title">Vendedores adicionales</h2>
+                    @if (Model.SellerRows.Count > 0)
+                    {
+                        <ul class="list-group list-group-flush mb-0">
+                            @foreach (var seller in Model.SellerRows)
+                            {
+                                <li class="list-group-item px-0" data-customer-seller>
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <span class="fw-semibold text-break">@seller.Name</span>
+                                        <span class="badge @(seller.IsActive ? "text-bg-success" : "text-bg-light border")">@(seller.IsActive ? "Activo" : "Desactivado")</span>
+                                    </div>
+                                    <div class="small text-body-secondary text-break">@seller.Email</div>
+                                    <div class="small text-body-secondary">
+                                        Alta: @seller.CreatedAtText@if (seller.DeactivatedAtText is { } off)
+                                        {
+                                            @: · Desactivado: @off
+                                        }
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    else
+                    {
+                        <p class="small text-body-secondary mb-0">Todavía no se da de alta ninguno.</p>
+                    }
+
+                    @if (Model.InvitationRows.Count > 0)
+                    {
+                        <h3 class="h6 mt-3">Invitaciones sin aceptar</h3>
+                        <ul class="list-group list-group-flush mb-0">
+                            @foreach (var invitation in Model.InvitationRows)
+                            {
+                                <li class="list-group-item px-0" data-customer-seller-invitation="@invitation.State">
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <span class="fw-semibold text-break">@invitation.Name</span>
+                                        <span class="badge @invitation.StateBadge">@invitation.StateText</span>
+                                    </div>
+                                    <div class="small text-body-secondary text-break">@invitation.Email</div>
+                                    <div class="small text-body-secondary">@invitation.DateText</div>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+        }
     </div>
 </div>

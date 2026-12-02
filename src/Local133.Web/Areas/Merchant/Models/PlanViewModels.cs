@@ -147,7 +147,10 @@ public sealed record MyPlanViewModel(
     /// <summary>
     /// Lo que incluye cada plan (§2 del diseño de planes Básico y Pro). <c>ComingSoon</c> = se anuncia, todavía no existe.
     /// </summary>
-    public static IReadOnlyList<PlanFeatureRow> FeaturesFor() =>
+    /// <param name="maxAdditionalSellers">
+    /// Vendedores adicionales de Prueba y Pro (<c>SystemSettings.MaxAdditionalSellers</c>, 8.6); con 0, «—».
+    /// </param>
+    public static IReadOnlyList<PlanFeatureRow> FeaturesFor(int maxAdditionalSellers) =>
     [
         new("Cobro por monto con QR o al celular", "Sí", "Sí"),
         new("Cobros concretados al mes", "Ilimitados, con uso justo", "Ilimitados, con uso justo"),
@@ -159,7 +162,7 @@ public sealed record MyPlanViewModel(
         new("Cobro con productos (carrito)", "—", "Sí"),
         new("Catálogo en línea con liga", "—", "Sí"),
         new("Invita y gana días", "Sí", "Sí"),
-        new("Vendedores adicionales", "—", "3", ComingSoon: true),
+        new("Vendedores adicionales", "—", maxAdditionalSellers > 0 ? $"Hasta {maxAdditionalSellers}" : "—"),
         new("QR impreso del puesto", "—", "Sí", ComingSoon: true),
         new("Reportes", "—", "Sí", ComingSoon: true),
     ];

@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Local133.Web.Areas.Merchant.Controllers;
 
-/// <summary>Portal del vendedor (/app): solo rol Merchant.</summary>
+/// <summary>Portal del vendedor (/app): el dueño y, con su propio Inicio, el vendedor adicional (8.6).</summary>
 [Area("Merchant")]
 [Authorize(Policy = AuthorizationPolicies.MerchantArea)]
 [Route("app")]
@@ -27,6 +27,11 @@ public class HomeController(AppDbContext db, IPlanAccess plans, ITenantContext t
         var merchant = await db.GetCurrentMerchantAsync(User, cancellationToken);
         var now = clock.GetUtcNow();
         var plan = await plans.GetForMerchantAsync(merchant.Id, cancellationToken);
+        if (tenant.MemberId is { } memberId)
+        {
+            return View("SellerIndex", await SellerHomeAsync(merchant, memberId, plan, now, cancellationToken));
+        }
+
         // Si Pey rechazó la cuenta, el Inicio muestra el motivo junto al paso de la CLABE.
         var rejection = await db.BankAccounts
             .Where(b => b.MerchantId == merchant.Id && b.CodiStatus == PeyCodiStatus.Error)
@@ -54,6 +59,31 @@ public class HomeController(AppDbContext db, IPlanAccess plans, ITenantContext t
             // Activo sin suscripción: su prueba empieza con su primer cobro pagado (5.13).
             TrialStartsOnFirstCharge = plan.Tier == PlanTier.Onboarding,
         });
+    }
+
+    /// <summary>Inicio del vendedor adicional (8.6).</summary>
+    private async Task<SellerHomeViewModel> SellerHomeAsync(
+        Domain.Merchants.Merchant merchant, int memberId, MerchantPlan plan, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        // El filtro multi-tenant ya limita al negocio de la sesión; el Id es la consulta en sí.
+        var displayName = await db.MerchantMembers.AsNoTracking()
+            .Where(m => m.Id == memberId)
+            .Select(m => m.DisplayName)
+            .SingleOrDefaultAsync(cancellationToken);
+        var account = await db.BankAccounts.AsNoTracking()
+            .SingleOrDefaultAsync(b => b.MerchantId == merchant.Id, cancellationToken);
+        var blocked = ChargeFormViewModel.BlockedNoticeFor(merchant, account, forSeller: true);
+        var summary = merchant.Status is MerchantStatus.Active or MerchantStatus.Suspended or MerchantStatus.Disabled
+            ? await DaySummaryQuery.BuildAsync(db, SalesViewer.For(merchant.Id, tenant), now, cancellationToken)
+            : null;
+
+        return new SellerHomeViewModel(
+            PersonName.FirstName(displayName) ?? User.Identity?.Name ?? "vendedor",
+            string.IsNullOrWhiteSpace(merchant.BusinessName) ? null : merchant.BusinessName.Trim(),
+            blocked,
+            blocked is null && plan.Entitlements.AllowsAdditionalSellers,
+            summary);
     }
 
     [HttpGet("mas")]

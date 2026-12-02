@@ -18,6 +18,11 @@
         ("Sales", "~/app/ventas", "Ventas", "bi-receipt"),
         ("More", "~/app/mas", "Más", "bi-three-dots"),
     };
+    // Vendedor adicional (8.6): Cobrar · Ventas · Más. Su Inicio sigue en /app (el logo lleva ahí).
+    if (User.IsInRole(Local133.Application.Auth.Roles.Seller))
+    {
+        tabs = tabs.Where(t => t.Action != "Index").ToArray();
+    }
 }
 <!DOCTYPE html>
 <html lang="es-MX">

@@ -110,6 +110,8 @@ public partial class LegalPagesTests
             $"{Count(SystemSettings.DefaultReferralRewardsPerYear)} premios en 12 meses",
             $"{Count((int)(SystemSettings.DefaultReferralWelcomeDiscountRate * 100))} % de descuento",
             $"por {Count((int)ReferralCookie.Lifetime.TotalDays)} días",
+            $"hasta {Count(SystemSettings.DefaultMaxAdditionalSellers)} vendedores adicionales",
+            $"invitar hasta {Count(SystemSettings.DefaultMaxAdditionalSellers)} personas",
         ];
 
         Assert.All(expected, phrase => Assert.Contains(phrase, text));

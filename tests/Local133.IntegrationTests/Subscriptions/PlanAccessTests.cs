@@ -384,6 +384,18 @@ public class PlanAccessTests(Local133WebFactory factory) : SaleFlowTestBase(fact
         Assert.Contains("data-coming-soon", html);
         Assert.DoesNotContain("data-charge-usage", html);
         Assert.DoesNotContain("Gratuito", html);
+
+        // Vendedores adicionales (8.6): ya existen, con el número de Parámetros y sin «Próximamente».
+        var sellers = System.Text.RegularExpressions.Regex.Match(
+            html, @"<tr>\s*<td class=""ps-3"">\s*Vendedores adicionales\s*(.*?)</tr>",
+            System.Text.RegularExpressions.RegexOptions.Singleline);
+        Assert.True(sellers.Success, "No está la fila de vendedores adicionales.");
+        Assert.DoesNotContain("data-coming-soon", sellers.Groups[1].Value);
+        Assert.Contains("Hasta 3</td>", sellers.Groups[1].Value);
+
+        await SetMaxAdditionalSellersAsync(5);
+        Assert.Contains("Hasta 5</td>", await GetHtmlAsync(client, "/app/plan"));
+        Assert.Contains("Hasta 5</td>", await GetHtmlAsync(client, "/app/plan/checkout"));
     }
 
     [Fact]

@@ -1,0 +1,36 @@
+@using Local133.Web.Areas.Merchant.Models
+@model SellerHomeViewModel
+@{
+    ViewData["Title"] = "Inicio";
+}
+@* Inicio del vendedor adicional (8.6): su nombre, el negocio, el botón de cobrar y su resumen del día. Sin checklist, tarjeta
+   del plan ni ligas a pantallas del dueño. El aviso de P6 (plan sin vendedores adicionales) lo pone el banner del plan. *@
+<div data-seller-home>
+    <h1 class="h4 @(Model.BusinessName is null ? "mb-3" : "mb-1")">Hola, @Model.DisplayName</h1>
+    @if (Model.BusinessName is { } business)
+    {
+        <p class="text-body-secondary mb-3" data-seller-business>Cobras para <strong class="text-body">@business</strong></p>
+    }
+
+    @if (Model.Blocked is { } blocked)
+    {
+        <div class="card">
+            <div class="card-body"><partial name="_ChargeBlocked" model="blocked" /></div>
+        </div>
+    }
+    else if (Model.CanCharge)
+    {
+        <div class="card" data-seller-can-charge>
+            <div class="card-body">
+                <h2 class="h5 card-title"><i class="bi bi-check-circle-fill text-success me-1" aria-hidden="true"></i> Ya puedes cobrar</h2>
+                <p class="card-text text-body-secondary">Genera un QR CoDi o manda el cobro al celular de tu cliente. El dinero llega a la cuenta del negocio.</p>
+                <a class="btn btn-primary btn-lg w-100" href="~/app/cobrar"><i class="bi bi-qr-code me-1" aria-hidden="true"></i> Cobrar</a>
+            </div>
+        </div>
+    }
+
+    @if (Model.Today is { } today)
+    {
+        <partial name="_DaySummary" model="today" />
+    }
+</div>

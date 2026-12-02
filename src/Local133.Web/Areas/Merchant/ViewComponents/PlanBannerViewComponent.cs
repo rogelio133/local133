@@ -19,6 +19,8 @@ namespace Local133.Web.Areas.Merchant.ViewComponents;
 /// «Más») ni en Cobrar, que ya muestran el aviso completo, ni a un vendedor dado de baja.</item>
 /// </list>
 /// Ningún botón crea un link de pago: el link nace cuando el vendedor elige su paquete.
+/// El vendedor adicional (8.6) nunca ve estos avisos (el plan es del dueño): si el plan no incluye vendedores
+/// adicionales (P6), ve <c>_SellersNotIncluded</c>, salvo en Cobrar, que lo muestra en lugar del formulario.
 /// </summary>
 public sealed class PlanBannerViewComponent(AppDbContext db, IPlanAccess plans, ITenantContext tenant, TimeProvider clock)
     : ViewComponent
@@ -32,6 +34,14 @@ public sealed class PlanBannerViewComponent(AppDbContext db, IPlanAccess plans, 
         }
 
         var plan = await plans.GetCurrentAsync(HttpContext.RequestAborted);
+        if (tenant.MemberId is not null)
+        {
+            var onCharge = ViewContext.RouteData.Values["controller"] as string == "Charge";
+            return plan.Entitlements.AllowsAdditionalSellers || onCharge
+                ? Content(string.Empty)
+                : View("SellersNotIncluded");
+        }
+
         var today = MexicoTime.Today(clock.GetUtcNow());
         if (plan.Tier == PlanTier.Grace && plan.Plan is { } paidPlan
             && plan.Status.LastActiveDay is { } lastDay && plan.Status.LastGraceDay is { } graceDay)

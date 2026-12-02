@@ -7,7 +7,9 @@ namespace Local133.Domain.Legal;
 /// <remarks>
 /// Aviso de privacidad <c>2026-12-01</c> (8.3): datos del vendedor adicional (nombre y correo que escribe el dueño al
 /// invitarlo), qué ve el dueño y la cookie <c>l133_inv</c> también para su invitación. <c>2026-11-29</c> (7.1): datos y finalidad de la lista de espera, cookie de la invitación y
-/// borrado a los 12 meses de las entradas no invitadas o descartadas. Términos <c>2026-11-30</c>: se puede comprar el plan
+/// borrado a los 12 meses de las entradas no invitadas o descartadas. Términos <c>2026-12-01</c> (8.6): Pro incluye hasta 3
+/// vendedores adicionales (qué pueden hacer, la responsabilidad del dueño y qué pasa en Básico o vencido). Términos
+/// <c>2026-11-30</c>: se puede comprar el plan
 /// antes del primer cobro, una vez, y lo pagado empieza al terminar la prueba. <c>2026-11-28</c>: cuándo se puede comprar (3 días antes de vencer, 15 en el anual; en la prueba, la gracia y
 /// vencido, siempre; Básico mensual sube a Pro cuando quiera) y la conversión de Básico a Pro 1 a 1. <c>2026-11-27</c>
 /// (5.18): planes Básico y Pro sin gratuito, prueba de 15 días al primer cobro, vencimiento sin cobros, cambio de plan y
@@ -18,6 +20,6 @@ public static class LegalDocuments
 {
     public const int VersionMaxLength = 20;
 
-    public const string CurrentTermsVersion = "2026-11-30";
+    public const string CurrentTermsVersion = "2026-12-01";
     public const string CurrentPrivacyNoticeVersion = "2026-12-01";
 }

@@ -16,7 +16,7 @@ Notas de implementación que estaban en `CLAUDE.md` (movidas sin cambios el 2026
 - **Precios** (5.18):
   - escritos a mano en `_Pricing.cshtml`, porque la portada no tiene base. `LandingPageTests` los compara con `SystemSettings.Default*` (por eso las pruebas referencian `Local133.Domain`);
   - tres tarjetas: «Prueba Pro» ($0 por 15 días), Básico y Pro (destacada, «Recomendado»). Las de pago muestran el mensual, «o $X al año» (`.plan-annual`) y «12 meses por el precio de 10: equivale a $X al mes»;
-  - debajo, la tabla «Compara los planes» (`.plan-compare`). Repite a mano `MyPlanViewModel.FeaturesFor` del portal: si cambia una función, se cambian las dos. En la vista, `null` es ✓ y «—» es «No», con texto `visually-hidden`;
+  - debajo, la tabla «Compara los planes» (`.plan-compare`). Repite a mano `MyPlanViewModel.FeaturesFor` del portal: si cambia una función, se cambian las dos. Desde la 8.6 lleva «Vendedores adicionales con su propia cuenta» (— / «Hasta 3», `SystemSettings.DefaultMaxAdditionalSellers`, lo compara `LandingPageTests`), la tarjeta Pro dice «Hasta 3 vendedores adicionales» y las cápsulas «Próximamente» de Herramientas ya no lo traen (quedan «QR impreso del puesto» y «Reportes»). Si el admin cambia el parámetro, hay que cambiarlo aquí y en los Términos (§3, versión `2026-12-01`). En la vista, `null` es ✓ y «—» es «No», con texto `visually-hidden`;
   - la franja de fundador da los 4 precios (Básico y Pro) y la nota ya no menciona 3 ni 6 meses;
   - `LandingPageTests.Ya_no_menciona_el_gratuito_ni_los_paquetes_retirados` falla si vuelve «gratuito», «3 meses», «6 meses» o «30 días»;
   - «Quedan N lugares» de fundador y la columna Contacto están pendientes.

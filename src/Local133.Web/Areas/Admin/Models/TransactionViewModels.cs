@@ -96,9 +96,11 @@ public sealed record TransactionFilters(
 
 /// <summary>Una venta en la lista global.</summary>
 /// <param name="Status">Estatus efectivo (una pendiente con el QR vencido es vencida).</param>
+/// <param name="SellerName">Vendedor adicional que la cobró (copia guardada en la venta, 8.6); <c>null</c> = el dueño.</param>
 public sealed record TransactionSaleRow(
     int Id, int MerchantId, string MerchantName, string? BusinessName, int Folio, string CreatedAtText, string? ConceptText,
-    string AmountText, SaleStatus Status, ChargeMethod Method, SaleSource Source, string? MaskedPhone, int PaymentsCount);
+    string AmountText, SaleStatus Status, ChargeMethod Method, SaleSource Source, string? MaskedPhone, int PaymentsCount,
+    string? SellerName = null);
 
 /// <summary>Ventas globales (/admin/transacciones).</summary>
 public sealed class TransactionListViewModel
@@ -145,6 +147,9 @@ public sealed class TransactionSaleDetailViewModel
     public string? BusinessName { get; init; }
 
     public required int Folio { get; init; }
+
+    /// <summary>Vendedor adicional que la cobró (8.6); <c>null</c> = el dueño.</summary>
+    public string? SellerName { get; init; }
 
     public required SaleStatus Status { get; init; }
 

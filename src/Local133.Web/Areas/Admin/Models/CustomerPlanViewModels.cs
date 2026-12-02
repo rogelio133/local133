@@ -266,6 +266,7 @@ public static class PlanLabels
         AuditAction.SellerDeactivated => "Vendedor adicional desactivado",
         AuditAction.SellerReactivated => "Vendedor adicional reactivado",
         AuditAction.SellerRenamed => "Vendedor adicional: nombre cambiado",
+        AuditAction.SellerJoined => "Vendedor adicional dado de alta",
         _ => action.ToString(),
     };
 }

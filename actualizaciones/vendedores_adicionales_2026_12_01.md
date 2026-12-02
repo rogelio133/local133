@@ -2,7 +2,7 @@
 
 Diseño para que un negocio tenga **vendedores adicionales**: personas que cobran con su propio celular y su propia
 cuenta, dentro del negocio del dueño. Incluye la regla de **una sola sesión por usuario**, que aplica a todos.
-Las subfases están en la Fase 8 de `PLAN_DESARROLLO.md` (de la 8.1 a la 8.5 están hechas desde el 2026-12-01), y la bitácora de
+Las subfases están en la Fase 8 de `PLAN_DESARROLLO.md` (todas, de la 8.1 a la 8.6, están hechas desde el 2026-12-01), y la bitácora de
 cada una va en `log_plan/`.
 
 ## 1. Idea general
@@ -49,13 +49,10 @@ siempre «vendedor adicional».
 | P3 (confirmada 2026-12-01, 8.4) | Cómo llega | Correo del sistema (Resend) **y**, solo justo después de invitar o reenviar, la liga en pantalla con «Copiar liga», «Mandar por WhatsApp» y «Compartir» (en la base queda el hash). La liga solo sirve para ese correo. |
 | P5 (confirmada 2026-12-01, 8.4) | Invitaciones pendientes | Cuentan contra el límite (3 = activos + pendientes vigentes) al invitar, al reenviar una vencida y al reactivar. |
 | P7 (confirmada 2026-12-01, 8.4) | Más vendedores que el límite | Ninguno se desactiva solo; el dueño no puede invitar ni reactivar hasta quedar dentro del límite. Los que ya existen siguen cobrando. |
+| P9 (confirmada 2026-12-01, 8.6) | Recibo público | Sin «Te atendió» en esta versión. |
+| P10 (confirmada 2026-12-01, 8.6) | Uso justo | Se sigue contando por negocio (`FairUse`) e incluye las ventas de los vendedores adicionales. |
 
-### Propuestas (confirmar antes de empezar la subfase que las usa)
-
-| # | Tema | Propuesta |
-|---|---|---|
-| P9 | Recibo público | Sin «Te atendió» en esta versión. |
-| P10 | Uso justo | Se sigue contando por negocio (`FairUse`) e incluye las ventas de los vendedores adicionales. |
+*(8.6: ya no quedan propuestas sin confirmar. Términos `2026-12-01`: Pro incluye hasta 3 vendedores adicionales.)*
 
 ## 3. Dominio (`Local133.Domain/Merchants`)
 
@@ -302,6 +299,12 @@ el nombre del dueño en sus ventas. El hub manda al vendedor adicional solo a `m
 - Mientras el negocio no tiene la cuenta bancaria activa, Cobrar le muestra «El negocio todavía no puede cobrar.».
 - Revisión con Playwright en 375, 768 y 1280 px de cada pantalla tocada.
 
+*(8.6, confirmado: barra Cobrar · Ventas · Más; su Inicio sigue en `/app` (el logo lleva ahí) con «Cobras para {negocio}».
+El aviso de P6 es fijo: en Cobrar (monto y carrito) en lugar del formulario y, por el banner del plan, en Inicio, Ventas y
+Más; nunca ve los avisos de gracia o vencido del dueño. Los avisos de Cobrar (cuenta del negocio, suspendido, dado de baja)
+van sin liga. También el carrito vacío («El negocio todavía no tiene productos») y el corte con el plan vencido van sin
+ligas a pantallas del dueño. «Cerrar sesión» es una tarjeta solo suya en «Más».)*
+
 ## 10. Plan, portada y admin
 
 - `PlanViewModels`: la fila «Vendedores adicionales» deja de ser `ComingSoon` («—» / «3», con el número de
@@ -313,6 +316,11 @@ el nombre del dueño en sus ventas. El hub manda al vendedor adicional solo a `m
     Solo lectura.
   - Parámetros: `MaxAdditionalSellers`, con auditoría como los demás. *(8.4: de 0 a 20, fuera de los Términos.)*
   - Transacciones: columna «Vendedor» opcional.
+
+*(8.6: el detalle va en la pestaña General como tarjeta de solo lectura, con las invitaciones sin aceptar (pendiente,
+vencida, revocada); transacciones con «Cobró: X» en la lista y «Vendedor adicional» en el detalle. Auditoría nueva
+`SellerJoined` al darse de alta, con el vendedor adicional como actor. Tabla de planes: «Hasta {N}» con el parámetro;
+portada: «Hasta 3» en la tabla y en la tarjeta Pro, sin la cápsula «Próximamente». Términos `2026-12-01`.)*
 
 ## 11. Pruebas exigidas
 
@@ -357,7 +365,7 @@ Integración (`[Trait("Category","SqlServer")]`, con `Local133WebFactory`):
 | 8.3 Invitación y alta ✅ | `MerchantInvitation`, liga, correo, `CreateSellerAsync`, `Register` y `ExternalLogin`. Servicio `ISellerInvitationActions` sin pantalla. | 8.2 |
 | 8.4 Pantalla del dueño ✅ | «Vendedores adicionales»: invitar, reenviar, revocar, desactivar, reactivar; límite por plan; `MaxAdditionalSellers` en Parámetros. | 8.3 |
 | 8.5 Ventas por vendedor ✅ | Atribución, historial, corte, detalle y API filtrados; filtro y columna del dueño; Excel; grupos del hub. | 8.2 |
-| 8.6 Experiencia y cierre | Barra y Más del vendedor adicional, aviso de P6, admin, auditoría, tabla de planes y portada sin «Próximamente», docs de `docs/claude/`. | 8.4, 8.5 |
+| 8.6 Experiencia y cierre ✅ | Barra y Más del vendedor adicional, aviso de P6, admin, auditoría, tabla de planes y portada sin «Próximamente», docs de `docs/claude/`. | 8.4, 8.5 |
 
 Al terminar cada subfase: bitácora en `log_plan/fase-8.<N>-<slug>.md`, ✅ en el plan, `azure.md` actualizado y
 revisión con Playwright de lo que toque vistas.

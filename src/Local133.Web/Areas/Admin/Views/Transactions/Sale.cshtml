@@ -22,6 +22,12 @@
                             <span class="text-body-secondary">· @business</span>
                         }
                     </dd>
+                    @if (Model.SellerName is { } seller)
+                    {
+                        @* Vendedor adicional que la cobró (8.6); sin el renglón, la cobró el dueño. *@
+                        <dt class="col-sm-4">Vendedor adicional</dt>
+                        <dd class="col-sm-8 text-break" data-sale-seller>@seller</dd>
+                    }
                     <dt class="col-sm-4">Concepto</dt>
                     <dd class="col-sm-8 text-break">@(Model.ConceptText ?? "Sin concepto")</dd>
                     <dt class="col-sm-4">Método</dt>
