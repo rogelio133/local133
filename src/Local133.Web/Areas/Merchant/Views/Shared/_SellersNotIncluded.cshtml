@@ -1,0 +1,10 @@
+@* P6 (8.6): el vendedor adicional entra y ve sus ventas, pero no cobra mientras el negocio está en Básico o con el plan
+   vencido. Sin ligas al plan: es del dueño. Va en Cobrar (en lugar del formulario) y, por el banner del plan, en las
+   demás pantallas. *@
+<div class="alert alert-warning d-flex align-items-start gap-2 mb-0" role="status" data-sellers-not-included>
+    <i class="bi bi-pause-circle fs-4 lh-1" aria-hidden="true"></i>
+    <span>
+        <span class="d-block fw-bold">@Local133.Application.Sales.CreateSaleResult.SellersNotIncluded.Message</span>
+        <span class="d-block small">Puedes entrar y ver tus ventas, pero no cobrar. Avísale a quien te invitó.</span>
+    </span>
+</div>

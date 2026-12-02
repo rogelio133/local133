@@ -1,49 +1,52 @@
 @{
     ViewData["Title"] = "Más";
+    // Vendedor adicional (8.6): solo «Contraseña y acceso», «Instalar app» y «Cerrar sesión». Las tarjetas del dueño
+    // lo llevarían a «Acceso denegado» (política MerchantOwner).
+    var isOwner = User.IsInRole(Local133.Application.Auth.Roles.Merchant);
 }
 @* «Más» con tarjetas (ajustes 2026-11-26, punto 11): 2 por fila en el celular y 3 desde md. Cada tarjeta es la liga
    completa; el color del ícono de la esquina sale de $more-card-colors (Styles/site.scss). «Instalar app» (PWA, punto 12) va
    oculta: pwa.js la muestra solo si el navegador puede instalar la app (o en iOS, con el modal de instrucciones). *@
 <h1 class="h4 mb-3">Más</h1>
 <ul class="row row-cols-2 row-cols-md-3 g-3 list-unstyled mb-3" data-more-cards>
-    <li class="col">
-        <a class="more-card more-card-profile" href="~/app/mi-informacion" data-more-profile>
-            <i class="bi bi-person-vcard more-card-art" aria-hidden="true"></i>
-            <span class="more-card-title">Mi información</span>
-            <span class="more-card-text">Tu nombre, tu negocio y tu logo.</span>
-        </a>
-    </li>
-    <li class="col">
-        <a class="more-card more-card-plan" href="~/app/plan" data-more-plan>
-            <i class="bi bi-stars more-card-art" aria-hidden="true"></i>
-            <span class="more-card-title">Mi plan</span>
-            <span class="more-card-text">Tu plan y lo que incluye Pro.</span>
-        </a>
-    </li>
-    <li class="col">
-        <a class="more-card more-card-products" href="~/app/productos" data-more-products>
-            <i class="bi bi-box-seam more-card-art" aria-hidden="true"></i>
-            <span class="more-card-title">Productos</span>
-            <span class="more-card-text">Tu catálogo con precios y fotos.</span>
-        </a>
-    </li>
-    <li class="col">
-        <a class="more-card more-card-storefront" href="~/app/tienda" data-more-storefront>
-            <i class="bi bi-shop more-card-art" aria-hidden="true"></i>
-            <span class="more-card-title">Catálogo en línea</span>
-            <span class="more-card-text">Comparte tus productos con una liga.</span>
-        </a>
-    </li>
-    <li class="col">
-        <a class="more-card more-card-bank-account" href="~/app/cuenta-bancaria" data-more-bank-account>
-            <i class="bi bi-bank more-card-art" aria-hidden="true"></i>
-            <span class="more-card-title">Cuenta bancaria</span>
-            <span class="more-card-text">La CLABE donde recibes tus cobros.</span>
-        </a>
-    </li>
-    @if (User.IsInRole(Local133.Application.Auth.Roles.Merchant))
+    @if (isOwner)
     {
-        @* Vendedores adicionales (8.4): solo el dueño. El «Más» del vendedor adicional se arma en la 8.6. *@
+        <li class="col">
+            <a class="more-card more-card-profile" href="~/app/mi-informacion" data-more-profile>
+                <i class="bi bi-person-vcard more-card-art" aria-hidden="true"></i>
+                <span class="more-card-title">Mi información</span>
+                <span class="more-card-text">Tu nombre, tu negocio y tu logo.</span>
+            </a>
+        </li>
+        <li class="col">
+            <a class="more-card more-card-plan" href="~/app/plan" data-more-plan>
+                <i class="bi bi-stars more-card-art" aria-hidden="true"></i>
+                <span class="more-card-title">Mi plan</span>
+                <span class="more-card-text">Tu plan y lo que incluye Pro.</span>
+            </a>
+        </li>
+        <li class="col">
+            <a class="more-card more-card-products" href="~/app/productos" data-more-products>
+                <i class="bi bi-box-seam more-card-art" aria-hidden="true"></i>
+                <span class="more-card-title">Productos</span>
+                <span class="more-card-text">Tu catálogo con precios y fotos.</span>
+            </a>
+        </li>
+        <li class="col">
+            <a class="more-card more-card-storefront" href="~/app/tienda" data-more-storefront>
+                <i class="bi bi-shop more-card-art" aria-hidden="true"></i>
+                <span class="more-card-title">Catálogo en línea</span>
+                <span class="more-card-text">Comparte tus productos con una liga.</span>
+            </a>
+        </li>
+        <li class="col">
+            <a class="more-card more-card-bank-account" href="~/app/cuenta-bancaria" data-more-bank-account>
+                <i class="bi bi-bank more-card-art" aria-hidden="true"></i>
+                <span class="more-card-title">Cuenta bancaria</span>
+                <span class="more-card-text">La CLABE donde recibes tus cobros.</span>
+            </a>
+        </li>
+        @* Vendedores adicionales (8.4). *@
         <li class="col">
             <a class="more-card more-card-sellers" href="~/app/vendedores" data-more-sellers>
                 <i class="bi bi-people more-card-art" aria-hidden="true"></i>
@@ -51,14 +54,14 @@
                 <span class="more-card-text">Quien te ayuda cobra desde su celular.</span>
             </a>
         </li>
+        <li class="col">
+            <a class="more-card more-card-invite" href="~/app/invita" data-more-invite>
+                <i class="bi bi-gift more-card-art" aria-hidden="true"></i>
+                <span class="more-card-title">Invita y gana</span>
+                <span class="more-card-text">Gana días de tu plan por cada invitado.</span>
+            </a>
+        </li>
     }
-    <li class="col">
-        <a class="more-card more-card-invite" href="~/app/invita" data-more-invite>
-            <i class="bi bi-gift more-card-art" aria-hidden="true"></i>
-            <span class="more-card-title">Invita y gana</span>
-            <span class="more-card-text">Gana días de tu plan por cada invitado.</span>
-        </a>
-    </li>
     <li class="col">
         @* Única entrada del vendedor a «Mi cuenta» (punto 4): ChangePassword manda a SetPassword si la cuenta no tiene
            contraseña, y su menú trae «Cuentas externas». *@
@@ -75,15 +78,31 @@
             <span class="more-card-text">Ten Local133 en tu pantalla de inicio.</span>
         </button>
     </li>
-    <li class="col">
-        @* QR impreso del puesto (2.7): función de Pro anunciada, todavía no existe. *@
-        <div class="more-card is-disabled" data-more-static-qr>
-            <i class="bi bi-qr-code more-card-art" aria-hidden="true"></i>
-            <span class="more-card-title">QR de tu puesto</span>
-            <span class="more-card-text">Un QR impreso para tu puesto.</span>
-            <span><partial name="_ComingSoonBadge" /></span>
-        </div>
-    </li>
+    @if (isOwner)
+    {
+        <li class="col">
+            @* QR impreso del puesto (2.7): función de Pro anunciada, todavía no existe. *@
+            <div class="more-card is-disabled" data-more-static-qr>
+                <i class="bi bi-qr-code more-card-art" aria-hidden="true"></i>
+                <span class="more-card-title">QR de tu puesto</span>
+                <span class="more-card-text">Un QR impreso para tu puesto.</span>
+                <span><partial name="_ComingSoonBadge" /></span>
+            </div>
+        </li>
+    }
+    else
+    {
+        @* El vendedor adicional también tiene «Salir» en la barra superior; aquí queda a la mano en el celular. *@
+        <li class="col">
+            <form class="h-100" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Content("~/")" method="post" data-disable-on-submit>
+                <button type="submit" class="more-card more-card-logout" data-more-logout>
+                    <i class="bi bi-box-arrow-right more-card-art" aria-hidden="true"></i>
+                    <span class="more-card-title">Cerrar sesión</span>
+                    <span class="more-card-text">Sal de tu cuenta en este dispositivo.</span>
+                </button>
+            </form>
+        </li>
+    }
 </ul>
 
 @* iOS no tiene beforeinstallprompt: la tarjeta «Instalar app» abre estas instrucciones (pwa.js). *@

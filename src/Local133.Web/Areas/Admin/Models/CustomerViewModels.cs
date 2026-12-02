@@ -294,7 +294,44 @@ public sealed record CustomerGeneralViewModel(
     IReadOnlyList<string> ExternalLogins,
     string CreatedAtText,
     string? LegalAcceptedText,
-    string? ActivationEmailSentText);
+    string? ActivationEmailSentText,
+    IReadOnlyList<CustomerSellerRow>? Sellers = null,
+    IReadOnlyList<CustomerSellerInvitationRow>? SellerInvitations = null)
+{
+    /// <summary>Vendedores adicionales del negocio (8.6), activos y desactivados.</summary>
+    public IReadOnlyList<CustomerSellerRow> SellerRows => Sellers ?? [];
+
+    /// <summary>Invitaciones de vendedor adicional sin aceptar (8.6): pendientes, vencidas y revocadas.</summary>
+    public IReadOnlyList<CustomerSellerInvitationRow> InvitationRows => SellerInvitations ?? [];
+
+    public bool HasSellers => SellerRows.Count > 0 || InvitationRows.Count > 0;
+}
+
+/// <summary>Vendedor adicional en el detalle del cliente (8.6, solo lectura).</summary>
+public sealed record CustomerSellerRow(string Name, string Email, bool IsActive, string CreatedAtText, string? DeactivatedAtText);
+
+/// <summary>
+/// Invitación de vendedor adicional sin aceptar en el detalle del cliente (8.6): <c>Pendiente</c> (con su vigencia),
+/// <c>Vencida</c> o <c>Revocada</c>. Las aceptadas ya aparecen como vendedor.
+/// </summary>
+public sealed record CustomerSellerInvitationRow(string Name, string Email, CustomerSellerInvitationState State, string DateText)
+{
+    public string StateText => State switch
+    {
+        CustomerSellerInvitationState.Pending => "Pendiente",
+        CustomerSellerInvitationState.Expired => "Vencida",
+        _ => "Revocada",
+    };
+
+    public string StateBadge => State == CustomerSellerInvitationState.Pending ? "text-bg-warning" : "text-bg-light border";
+}
+
+public enum CustomerSellerInvitationState
+{
+    Pending,
+    Expired,
+    Revoked,
+}
 
 /// <summary>Pestaña Cuenta (cuenta bancaria). <see cref="MaskedClabe"/> es lo único que se muestra de la CLABE.</summary>
 public sealed record CustomerAccountViewModel(CustomerHeaderViewModel Header, CustomerBankAccountView? Account);

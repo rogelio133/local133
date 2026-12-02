@@ -1,5 +1,6 @@
 using System.Net;
 using Local133.Application.Auth;
+using Local133.Domain.Audit;
 using Local133.Domain.Merchants;
 using Local133.Infrastructure.Identity;
 using Local133.IntegrationTests.Identity;
@@ -80,6 +81,12 @@ public class SellerSignUpTests(Local133WebFactory factory) : WebTestBase(factory
         Assert.Equal(member.Id, invitation.MerchantMemberId);
         // Nace confirmada (P2): sin correo de confirmación.
         Assert.DoesNotContain(Factory.Emails.Sent, e => e.Subject == AccountEmails.ConfirmSubject);
+
+        // Auditoría del alta (8.6): la hace el vendedor adicional, en el negocio del dueño.
+        var audit = await db.AuditLogs.SingleAsync(a => a.Action == AuditAction.SellerJoined);
+        Assert.Equal(merchantId, audit.MerchantId);
+        Assert.Equal(user.Id, audit.ActorUserId);
+        Assert.Contains("Juan Antonio Pérez", audit.Summary);
     }
 
     [Fact]
@@ -152,6 +159,8 @@ public class SellerSignUpTests(Local133WebFactory factory) : WebTestBase(factory
         Assert.DoesNotContain(responses, r => r.StatusCode == HttpStatusCode.InternalServerError);
         Assert.Equal(2, await UsersCountAsync());
         Assert.Equal(1, await WithSellerDbAsync(db => db.MerchantMembers.IgnoreQueryFilters().CountAsync()));
+        // Las altas que se revirtieron no dejan auditoría (8.6).
+        Assert.Equal(1, await WithSellerDbAsync(db => db.AuditLogs.CountAsync(a => a.Action == AuditAction.SellerJoined)));
     }
 
     [Fact]
@@ -228,6 +237,7 @@ public class SellerSignUpTests(Local133WebFactory factory) : WebTestBase(factory
         Assert.True(await users.IsInRoleAsync(user, Roles.Seller));
         Assert.Equal(FakeExternalAuthHandler.SchemeName, Assert.Single(await users.GetLoginsAsync(user)).LoginProvider);
         Assert.Equal(1, await WithSellerDbAsync(db => db.MerchantMembers.IgnoreQueryFilters().CountAsync(m => m.UserId == user.Id)));
+        Assert.Equal(1, await WithSellerDbAsync(db => db.AuditLogs.CountAsync(a => a.Action == AuditAction.SellerJoined && a.ActorUserId == user.Id)));
     }
 
     [Theory]

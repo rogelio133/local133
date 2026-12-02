@@ -262,7 +262,10 @@ public class LandingPageTests
         Assert.Contains("Catálogo de productos Solo lectura ✓ Sí", text);
         Assert.Contains("Cobro con productos (carrito) — No ✓ Sí", text);
         Assert.Contains("Recibo por WhatsApp y «Compartir» «Cobrado con Local133» Con tu logo", text);
-        Assert.Equal(10, Regex.Matches(html, "<th scope=\"row\">").Count);
+        // Vendedores adicionales (8.6): ya existen; el número es el de SystemSettings.
+        Assert.Contains($"Vendedores adicionales con su propia cuenta — No Hasta {SystemSettings.DefaultMaxAdditionalSellers}", text);
+        Assert.Contains($"Hasta {SystemSettings.DefaultMaxAdditionalSellers} vendedores adicionales", text);
+        Assert.Equal(11, Regex.Matches(html, "<th scope=\"row\">").Count);
         // «Próximamente» oculto (2026-12-01): ni en la tabla ni en Herramientas.
         Assert.DoesNotContain("Próximamente", text);
     }

@@ -103,6 +103,15 @@ public sealed class CartChargeViewModel
     /// <summary>Plan vencido (5.14): el panel muestra el aviso en lugar del catálogo.</summary>
     public PlanExpiredViewModel? Expired { get; init; }
 
+    /// <summary>
+    /// Vendedor adicional con el negocio en Básico o vencido (P6, 8.6): el panel muestra el aviso fijo en lugar del
+    /// catálogo, sin ligas al plan (que es del dueño).
+    /// </summary>
+    public bool SellersNotIncluded { get; init; }
+
+    /// <summary>Lo ve un vendedor adicional (8.6): sin «Agregar un producto» con el catálogo vacío.</summary>
+    public bool IsSeller { get; init; }
+
     /// <summary>Básico: el carrito es de Pro y el panel muestra este aviso en lugar del catálogo.</summary>
     public ProRequiredViewModel? ProRequired { get; init; }
 
@@ -131,6 +140,9 @@ public sealed record SaleItemView(string Name, int Quantity, string UnitPriceTex
 /// <summary>Pantalla "Cobrar": formulario de monto, o aviso si el vendedor aún no puede cobrar.</summary>
 public sealed class ChargeFormViewModel
 {
+    /// <summary>Aviso del vendedor adicional mientras la cuenta bancaria del negocio no está activa (8.6).</summary>
+    public const string SellerCannotChargeTitle = "El negocio todavía no puede cobrar";
+
     public ChargeInput Input { get; set; } = new();
 
     /// <summary>Aviso cuando no puede cobrar; <c>null</c> = puede cobrar.</summary>
@@ -139,8 +151,11 @@ public sealed class ChargeFormViewModel
     /// <summary>Plan vencido (5.14): en lugar del formulario va el aviso con «Elegir plan».</summary>
     public PlanExpiredViewModel? Expired { get; init; }
 
+    /// <summary>Vendedor adicional con el negocio en Básico o vencido (P6, 8.6): aviso fijo en lugar del formulario.</summary>
+    public bool SellersNotIncluded { get; init; }
+
     /// <summary>El formulario se muestra: puede cobrar por estatus y por plan.</summary>
-    public bool ShowsForm => Blocked is null && Expired is null;
+    public bool ShowsForm => Blocked is null && !SellersNotIncluded && Expired is null;
 
     /// <summary>
     /// Lo que te pierdes (5.10): «Tu catálogo de 63 productos te espera en Pro.» en Básico con productos; <c>null</c>
@@ -148,11 +163,29 @@ public sealed class ChargeFormViewModel
     /// </summary>
     public string? MissingCatalogText { get; init; }
 
-    public static ChargeBlockedNotice? BlockedNoticeFor(Domain.Merchants.Merchant merchant, BankAccount? account)
+    /// <param name="forSeller">
+    /// Lo ve un vendedor adicional (8.6): textos sobre «el negocio» y sin liga, porque la cuenta bancaria es del dueño.
+    /// </param>
+    public static ChargeBlockedNotice? BlockedNoticeFor(Domain.Merchants.Merchant merchant, BankAccount? account, bool forSeller = false)
     {
         if (merchant.CanCharge(account))
         {
             return null;
+        }
+
+        if (forSeller)
+        {
+            return merchant.Status switch
+            {
+                MerchantStatus.Suspended => new(
+                    "El negocio está suspendido",
+                    "Por ahora no se pueden generar cobros. Avísale a quien te invitó."),
+                MerchantStatus.Disabled => new(
+                    "El negocio está dado de baja",
+                    "No se pueden generar cobros. Avísale a quien te invitó."),
+                _ => new(SellerCannotChargeTitle,
+                    "La cuenta bancaria del negocio todavía no está lista para cobrar con CoDi. Avísale a quien te invitó."),
+            };
         }
 
         return merchant.Status switch
@@ -185,7 +218,8 @@ public sealed class ChargeFormViewModel
     }
 }
 
-public sealed record ChargeBlockedNotice(string Title, string Message, string LinkHref, string LinkText);
+/// <summary>Aviso de Cobrar cuando no se puede cobrar; sin liga (<c>LinkHref</c> nulo) para el vendedor adicional.</summary>
+public sealed record ChargeBlockedNotice(string Title, string Message, string? LinkHref = null, string? LinkText = null);
 
 /// <summary>Rutas del cobro (relativas a la raíz del sitio, para <c>Url.Content("~" + …)</c>).</summary>
 public static class ChargeUrls

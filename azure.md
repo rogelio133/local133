@@ -411,6 +411,10 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 - **Publicarla junto con la 8.4** (o antes): con ella el vendedor adicional deja de ver las ventas de los demás.
 - SignalR: grupo nuevo `member-{id}` para el vendedor adicional. Con varias instancias aplica lo mismo que en la 8.1: los avisos `PaymentReceived` necesitan Azure SignalR Service (o un backplane) para llegar a una conexión de otra instancia; sin él, la pantalla del QR se entera por su polling de `/api/sales/{id}`.
 
+### Fase 8.6 — Experiencia del vendedor adicional y cierre
+- Sin cambios para Azure: sin migración (la acción nueva `SellerJoined` de `AuditLogs` se guarda como texto), sin recursos, App Settings, secretos, jobs ni webhooks.
+- **Términos `2026-12-01`**: viven en la portada y su versión (`LegalDocuments.CurrentTermsVersion`) la usa el portal al registrar y en cada pedido. Publicar la portada y el portal juntos, como en cada cambio de versión. Nadie tiene que volver a aceptar.
+- Publicar con la 8.4 y la 8.5: la portada y la tabla de planes ya anuncian los vendedores adicionales (sin «Próximamente»).
 ### Ajuste 2026-12-01 — Sin login con Facebook
 - **App Settings**: borrar `Authentication__Facebook__AppId` y `Authentication__Facebook__AppSecret` si existen (ya no se leen; dejarlas no registra el proveedor).
 - **Meta for Developers**: quitar la URI `https://<dominio>/signin-facebook` de la app o desactivarla. En Google no cambia nada.

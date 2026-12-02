@@ -66,7 +66,7 @@ public static class TransactionListQuery
                 select new
                 {
                     s.Id, s.MerchantId, m.OwnerName, m.BusinessName, u.Email, s.Folio, s.CreatedAt, s.Concept, s.Amount,
-                    s.Status, s.ExpiresAt, s.Method, s.Source, s.PhoneNumber,
+                    s.Status, s.ExpiresAt, s.Method, s.Source, s.PhoneNumber, s.SellerName,
                     Payments = db.Payments.Count(p => p.SaleId == s.Id),
                 })
             .Skip(pageInfo.Skip).Take(pageInfo.PageSize)
@@ -93,7 +93,7 @@ public static class TransactionListQuery
                     r.Id, r.MerchantId, name, business, r.Folio, SaleFormats.DateTime(r.CreatedAt, today),
                     Sale.ConceptTextOf(r.Concept), SaleQrViewModel.FormatAmount(r.Amount),
                     SalesHistoryQuery.EffectiveStatus(r.Status, r.ExpiresAt, now), r.Method, r.Source,
-                    r.PhoneNumber is null ? null : PhoneNumber.Mask(r.PhoneNumber), r.Payments);
+                    r.PhoneNumber is null ? null : PhoneNumber.Mask(r.PhoneNumber), r.Payments, r.SellerName);
             }).ToList(),
             Page = pageInfo,
             Filters = filters,
@@ -188,6 +188,7 @@ public static class TransactionListQuery
             MerchantName = name,
             BusinessName = business,
             Folio = sale.Folio,
+            SellerName = sale.SellerName,
             Status = sale.EffectiveStatus(now),
             Method = sale.Method,
             Source = sale.Source,

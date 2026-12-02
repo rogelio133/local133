@@ -14,11 +14,12 @@
         <div class="charge-mode-panel">
             @if (Model.Blocked is { } blocked)
             {
-                <div data-charge-blocked>
-                    <h2 class="h5"><i class="bi bi-lock-fill text-body-secondary me-1" aria-hidden="true"></i> @blocked.Title</h2>
-                    <p class="text-body-secondary">@blocked.Message</p>
-                    <a class="btn btn-primary btn-lg w-100" href="@Url.Content(blocked.LinkHref)">@blocked.LinkText</a>
-                </div>
+                <partial name="_ChargeBlocked" model="blocked" />
+            }
+            else if (Model.SellersNotIncluded)
+            {
+                @* Vendedor adicional con el negocio en Básico o vencido (P6, 8.6); el servidor también lo bloquea. *@
+                <partial name="_SellersNotIncluded" />
             }
             else if (Model.Expired is { } expired)
             {

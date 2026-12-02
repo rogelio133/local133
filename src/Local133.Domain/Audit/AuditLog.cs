@@ -61,6 +61,11 @@ public enum AuditAction
 
     /// <summary>El dueño le cambió el nombre a un vendedor adicional.</summary>
     SellerRenamed,
+
+    /// <summary>
+    /// Un vendedor adicional aceptó su invitación y creó su cuenta (8.6). Quien actúa es él mismo, no el dueño.
+    /// </summary>
+    SellerJoined,
 }
 
 /// <summary>

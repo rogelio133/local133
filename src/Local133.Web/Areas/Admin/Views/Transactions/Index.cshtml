@@ -98,7 +98,10 @@ else
                     <div class="fw-semibold">@row.MerchantName@(row.BusinessName is { } b ? $" · {b}" : null)</div>
                     <div>@(row.ConceptText ?? "Sin concepto")</div>
                     <div class="small text-body-secondary">
-                        @SaleStatusText.MethodLabel(row.Method, row.Source)@(row.MaskedPhone is { } phone ? $" · {phone}" : null)@(row.PaymentsCount > 1 ? $" · {row.PaymentsCount} pagos" : null)
+                        @SaleStatusText.MethodLabel(row.Method, row.Source)@(row.MaskedPhone is { } phone ? $" · {phone}" : null)@(row.PaymentsCount > 1 ? $" · {row.PaymentsCount} pagos" : null)@if (row.SellerName is { } seller)
+                        {
+                            @: · <span data-transaction-seller>Cobró: @seller</span>
+                        }
                     </div>
                 </div>
                 <div class="text-end">

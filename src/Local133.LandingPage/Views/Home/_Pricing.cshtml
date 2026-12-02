@@ -2,7 +2,9 @@
 @* Precios escritos a mano: la portada no tiene base y no puede leer SystemSettings. LandingPageTests los compara con
    SystemSettings.Default*; si el admin cambia un precio (6.2), hay que cambiarlo también aquí (y en los Términos).
    La tabla repite MyPlanViewModel.FeaturesFor del portal (la portada no referencia Web): si cambia una función, cambiar
-   las dos. Pendiente: «Quedan [N] lugares» de fundador se oculta hasta que la portada tenga ese dato. *@
+   las dos. Pendiente: «Quedan [N] lugares» de fundador se oculta hasta que la portada tenga ese dato.
+   «Hasta 3» vendedores adicionales (8.6) es SystemSettings.DefaultMaxAdditionalSellers: si el admin lo cambia en
+   Parámetros, cambiarlo aquí y en los Términos. *@
 @{
     (string Feature, string? Basic, string? Pro)[] features =
     [
@@ -16,8 +18,8 @@
         ("Cobro con productos (carrito)", "—", null),
         ("Catálogo en línea con liga", "—", null),
         ("Invita y gana días", null, null),
-        // «Próximamente» oculto (2026-12-01), igual que en _Tools.cshtml:
-        // ("Próximamente: vendedores adicionales, QR impreso del puesto y reportes", "—", null),
+        ("Vendedores adicionales con su propia cuenta", "—", "Hasta 3"),
+        ("Próximamente: QR impreso del puesto y reportes", "—", null),
     ];
 }
 <section id="precios" class="landing-section section-tint">
@@ -83,6 +85,7 @@
                         <li><span class="plan-check" aria-hidden="true">✓</span>Catálogo, carrito y catálogo en línea</li>
                         <li><span class="plan-check" aria-hidden="true">✓</span>Recibo con tu logo</li>
                         <li><span class="plan-check" aria-hidden="true">✓</span>Exportar tu historial a Excel</li>
+                        <li><span class="plan-check" aria-hidden="true">✓</span>Hasta 3 vendedores adicionales</li>
                     </ul>
                     <a class="btn btn-landing btn-landing-white plan-btn" href="@Model.AppUrl">@Model.SignUpText("Empezar con 15 días gratis")</a>
                 </li>

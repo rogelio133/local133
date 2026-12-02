@@ -39,6 +39,7 @@ public sealed class CustomerDetailQuery(AppDbContext db, IPlanAccess plans, Time
             .OrderBy(name => name)
             .ToListAsync(cancellationToken);
         var today = Today;
+        var (sellers, invitations) = await SellersAsync(id, today, cancellationToken);
         return new CustomerGeneralViewModel(
             header,
             data.Merchant.OwnerName,
@@ -50,7 +51,47 @@ public sealed class CustomerDetailQuery(AppDbContext db, IPlanAccess plans, Time
             data.TermsAcceptedAt is { } accepted
                 ? $"{SaleFormats.DateTime(accepted, today)}{(data.TermsVersion is { } v ? $" (versión {v})" : null)}"
                 : null,
-            data.Merchant.ActivationEmailSentAt is { } sent ? SaleFormats.DateTime(sent, today) : null);
+            data.Merchant.ActivationEmailSentAt is { } sent ? SaleFormats.DateTime(sent, today) : null,
+            sellers,
+            invitations);
+    }
+
+    /// <summary>Invitaciones sin aceptar que se listan (las más recientes).</summary>
+    private const int SellerInvitationRows = 20;
+
+    /// <summary>
+    /// Vendedores adicionales e invitaciones sin aceptar del negocio (8.6). El admin no tiene alcance de tenant: el
+    /// <c>MerchantId</c> explícito es la consulta en sí.
+    /// </summary>
+    private async Task<(IReadOnlyList<CustomerSellerRow> Sellers, IReadOnlyList<CustomerSellerInvitationRow> Invitations)> SellersAsync(
+        int merchantId, DateOnly today, CancellationToken cancellationToken)
+    {
+        var members = await (
+            from mm in db.MerchantMembers.AsNoTracking()
+            join u in db.Users on mm.UserId equals u.Id
+            where mm.MerchantId == merchantId
+            orderby mm.CreatedAt
+            select new { mm.DisplayName, u.Email, mm.IsActive, mm.CreatedAt, mm.DeactivatedAt })
+            .ToListAsync(cancellationToken);
+        var invitations = await db.MerchantInvitations.AsNoTracking()
+            .Where(i => i.MerchantId == merchantId && i.UsedAt == null)
+            .OrderByDescending(i => i.CreatedAt)
+            .Take(SellerInvitationRows)
+            .ToListAsync(cancellationToken);
+        var now = clock.GetUtcNow();
+
+        return (
+            members.Select(m => new CustomerSellerRow(
+                m.DisplayName, m.Email ?? string.Empty, m.IsActive, SaleFormats.DateTime(m.CreatedAt, today),
+                m.IsActive || m.DeactivatedAt is not { } off ? null : SaleFormats.DateTime(off, today))).ToArray(),
+            invitations.Select(i => i.RevokedAt is { } revoked
+                ? new CustomerSellerInvitationRow(i.DisplayName, i.Email, CustomerSellerInvitationState.Revoked,
+                    $"Revocada el {SaleFormats.DateTime(revoked, today)}")
+                : i.IsUsable(now)
+                    ? new CustomerSellerInvitationRow(i.DisplayName, i.Email, CustomerSellerInvitationState.Pending,
+                        $"Vence el {SaleFormats.DateTime(i.ExpiresAt, today)}")
+                    : new CustomerSellerInvitationRow(i.DisplayName, i.Email, CustomerSellerInvitationState.Expired,
+                        $"Venció el {SaleFormats.DateTime(i.ExpiresAt, today)}")).ToArray());
     }
 
     public async Task<CustomerAccountViewModel?> AccountAsync(int id, CancellationToken cancellationToken)

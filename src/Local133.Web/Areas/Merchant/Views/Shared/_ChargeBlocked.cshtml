@@ -1,0 +1,11 @@
+@model Local133.Web.Areas.Merchant.Models.ChargeBlockedNotice
+@* Cobrar (monto y carrito) cuando el negocio no puede cobrar por su estatus o su cuenta bancaria. Al vendedor adicional
+   (8.6) le llega sin liga: la cuenta bancaria es del dueño. *@
+<div data-charge-blocked>
+    <h2 class="h5"><i class="bi bi-lock-fill text-body-secondary me-1" aria-hidden="true"></i> @Model.Title</h2>
+    <p class="text-body-secondary @(Model.LinkHref is null ? "mb-0" : null)">@Model.Message</p>
+    @if (Model.LinkHref is { } href)
+    {
+        <a class="btn btn-primary btn-lg w-100" href="@Url.Content(href)">@Model.LinkText</a>
+    }
+</div>

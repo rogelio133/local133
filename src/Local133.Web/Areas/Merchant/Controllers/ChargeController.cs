@@ -195,6 +195,9 @@ public class ChargeController(
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
+    /// <summary>Vendedor adicional (8.6): avisos sin ligas a pantallas del dueño y P6 fijo en la pantalla.</summary>
+    private bool IsSeller => tenant.MemberId is not null;
+
     /// <summary>El celular solo aplica al cobro al celular (sin JS el campo se envía aunque no aplique).</summary>
     private void ApplyMethod(ChargeOptionsInput input)
     {
@@ -230,7 +233,8 @@ public class ChargeController(
                 return RedirectToAction(formAction);
 
             case CreateSaleResult.SellersNotIncluded:
-                // Vendedor adicional con el negocio en Básico o vencido (8.2, P6). El aviso fijo en la pantalla es de la 8.6.
+                // Vendedor adicional con el negocio en Básico o vencido (8.2, P6). El formulario ya no se muestra (aviso
+                // fijo, 8.6); el toast queda para un POST que llegue de todos modos (pestaña abierta antes del cambio).
                 TempData.NotifyError(CreateSaleResult.SellersNotIncluded.Message);
                 return RedirectToAction(formAction);
 
@@ -269,13 +273,19 @@ public class ChargeController(
             input.Concept ??= merchant.DefaultConcept;
         }
 
-        var blocked = ChargeFormViewModel.BlockedNoticeFor(merchant, account);
+        var blocked = ChargeFormViewModel.BlockedNoticeFor(merchant, account, IsSeller);
         PlanExpiredViewModel? expired = null;
         string? missingCatalog = null;
+        var sellersNotIncluded = false;
         if (blocked is null)
         {
             var plan = await plans.GetForMerchantAsync(merchant.Id, cancellationToken);
-            if (!plan.Entitlements.CanCharge)
+            // Mismo orden que SaleCharging: P6 antes que el plan vencido (8.6).
+            if (IsSeller && !plan.Entitlements.AllowsAdditionalSellers)
+            {
+                sellersNotIncluded = true;
+            }
+            else if (!plan.Entitlements.CanCharge)
             {
                 expired = PlanExpiredViewModel.For(plan, clock.GetUtcNow());
             }
@@ -287,7 +297,8 @@ public class ChargeController(
 
         return new ChargeFormViewModel
         {
-            Input = input, Blocked = blocked, Expired = expired, MissingCatalogText = missingCatalog,
+            Input = input, Blocked = blocked, SellersNotIncluded = sellersNotIncluded, Expired = expired,
+            MissingCatalogText = missingCatalog,
         };
     }
 
@@ -296,13 +307,18 @@ public class ChargeController(
         CancellationToken cancellationToken)
     {
         var (merchant, account) = await MerchantAndAccountAsync(cancellationToken);
-        var blocked = ChargeFormViewModel.BlockedNoticeFor(merchant, account);
+        var blocked = ChargeFormViewModel.BlockedNoticeFor(merchant, account, IsSeller);
         ProRequiredViewModel? proRequired = null;
         PlanExpiredViewModel? expired = null;
+        var sellersNotIncluded = false;
         if (blocked is null)
         {
             var plan = await plans.GetForMerchantAsync(merchant.Id, cancellationToken);
-            if (!plan.Entitlements.CanCharge)
+            if (IsSeller && !plan.Entitlements.AllowsAdditionalSellers)
+            {
+                sellersNotIncluded = true;
+            }
+            else if (!plan.Entitlements.CanCharge)
             {
                 expired = PlanExpiredViewModel.For(plan, clock.GetUtcNow());
             }
@@ -316,9 +332,11 @@ public class ChargeController(
         {
             Input = input,
             Blocked = blocked,
+            SellersNotIncluded = sellersNotIncluded,
+            IsSeller = IsSeller,
             Expired = expired,
             ProRequired = proRequired,
-            Catalog = blocked is null && expired is null && proRequired is null
+            Catalog = blocked is null && !sellersNotIncluded && expired is null && proRequired is null
                 ? await ProductListQuery.BuildAsync(db, merchant, q, category, page, Url, ChargeUrls.Cart,
                     merchant.CanManageProducts ? null : CatalogReadOnlyReason.Disabled, cancellationToken)
                 : null,
