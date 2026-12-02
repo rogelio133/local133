@@ -3,6 +3,7 @@ using Local133.LandingPage.Services;
 using Local133.Web.Hosting;
 using Local133.Web.PublicPages;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Rewrite;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -60,6 +61,10 @@ var app = builder.Build();
 
 // Primero: la redirección a HTTPS, HSTS y el límite por IP deben ver el esquema y la IP originales.
 app.UseForwardedHeaders();
+
+// Una sola dirección para Google: www.local133.com.mx/… ⇒ 301 a local133.com.mx/… con la misma ruta y parámetros
+// (?codigo= incluido). Antes que todo lo demás para que el recibo, el catálogo y los archivos también redirijan.
+app.UseRewriter(new RewriteOptions().AddRedirectToNonWww(StatusCodes.Status301MovedPermanently));
 
 if (!app.Environment.IsDevelopment())
 {

@@ -19,7 +19,8 @@ Notas de implementación que estaban en `CLAUDE.md` (movidas sin cambios el 2026
   - debajo, la tabla «Compara los planes» (`.plan-compare`). Repite a mano `MyPlanViewModel.FeaturesFor` del portal: si cambia una función, se cambian las dos. En la vista, `null` es ✓ y «—» es «No», con texto `visually-hidden`;
   - la franja de fundador da los 4 precios (Básico y Pro) y la nota ya no menciona 3 ni 6 meses;
   - `LandingPageTests.Ya_no_menciona_el_gratuito_ni_los_paquetes_retirados` falla si vuelve «gratuito», «3 meses», «6 meses» o «30 días»;
-  - «Quedan N lugares» de fundador y la columna Contacto están pendientes.
+  - «Quedan N lugares» de fundador está pendiente.
+- **Pie, columna «Contacto»** (2026-12-02): `mailto:` a `LegalDocuments.ContactEmail` (`contacto@local133.com.mx`, el mismo de los textos legales), sin WhatsApp. Es un `div role="group"`, no `nav`. Pruebas: `LandingPageTests.El_pie_lleva_el_correo_de_contacto`.
 - **Prueba** (5.18): 15 días que empiezan con el primer cobro, en el encabezado («Prueba 15 días gratis»), el hero, «Cómo funciona», precios, preguntas y cierre. Las pruebas usan `SystemSettings.DefaultTrialDays`.
 - **Estilos**:
   - fuentes propias de la portada: Baloo 2 + Nunito Sans. `Styles/_landing-variables.scss` las reasigna después de `_custom` y antes de Bootstrap;
@@ -51,3 +52,4 @@ Notas de implementación que estaban en `CLAUDE.md` (movidas sin cambios el 2026
 - Íconos: copia de Bootstrap Icons (fuente) en `wwwroot/lib/bootstrap-icons/font/`, cargada solo en estas páginas (`@section Head`); está en `SharedAssetsTests`.
 - Pruebas: `tests/Local133.LandingPage.Tests/PublicPagesTests` con un doble del portal (`StubPortal`, que como el real responde 401 sin la llave), corren en CI. `CreateFactory((llave, valor)…)` cambia la configuración (p. ej. límites bajos para probar el 429).
 - **Forwarded headers** (`Program.cs`, 2026-11-27): `UseForwardedHeaders()` es el primer middleware, con `X-Forwarded-For` y `X-Forwarded-Proto`, `ForwardLimit = 1` y sin redes ni proxies conocidos; es lo mismo que hacía `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, pero en código. Así `UseHttpsRedirection`/HSTS ven el `https` del front-end de App Service y el límite por IP usa la del cliente. Solo se toma el último valor de `X-Forwarded-For` (el que agrega el front-end); lo que el cliente escriba antes no cuenta (`PublicPagesTests.El_limite_es_por_la_IP_que_reporta_el_front_end_de_App_Service`). Supone que el sitio solo se alcanza a través de ese front-end.
+- **`www` ⇒ raíz** (`Program.cs`, 2026-12-02): `UseRewriter(new RewriteOptions().AddRedirectToNonWww(301))`, justo después de `UseForwardedHeaders()` (necesita el esquema original) y antes de todo lo demás, así que también redirigen el recibo, el catálogo y los archivos. Conserva ruta y parámetros (`?codigo=`). Pruebas: `CanonicalHostTests`. DNS y certificado de `www`: `azure.md`, «Mantenimiento 2026-12-02».
