@@ -183,11 +183,13 @@ public partial class LegalPagesTests
     [Theory]
     [InlineData("/terminos")]
     [InlineData("/aviso-de-privacidad")]
-    public async Task Los_datos_del_responsable_siguen_marcados_como_pendientes(string url)
+    public async Task El_correo_de_contacto_ya_no_es_marcador_y_la_razon_social_si(string url)
     {
         var html = await HtmlAsync(url);
 
-        Assert.Contains("<mark>[correo de contacto]</mark>", html);
+        // 2026-12-02: el correo ya recibe (ImprovMX); la razón social y el domicilio esperan la revisión legal.
+        Assert.DoesNotContain("[correo de contacto]", html);
+        Assert.Contains($"<a href=\"mailto:{LegalDocuments.ContactEmail}\">{LegalDocuments.ContactEmail}</a>", html);
         Assert.Contains("<mark>[razón social y domicilio]</mark>", html);
     }
 

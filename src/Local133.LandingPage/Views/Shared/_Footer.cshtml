@@ -1,6 +1,7 @@
+@using Local133.Domain.Legal
 @model SiteChromeViewModel
 @* Portada y páginas legales (SiteChromeViewModel); las legales son de LegalController.
-   Pendiente: columna «Contacto» (correo y WhatsApp) hasta tener un buzón que reciba correo. *@
+   Contacto: el mismo correo de los textos legales (LegalDocuments.ContactEmail). *@
 <footer class="site-footer">
     <div class="landing-container footer-inner">
         <div class="footer-brand">
@@ -19,6 +20,10 @@
                 <a class="footer-link" href="~/terminos" target="_blank" rel="noopener">Términos y condiciones</a>
                 <a class="footer-link" href="~/aviso-de-privacidad" target="_blank" rel="noopener">Aviso de privacidad</a>
             </nav>
+            <div class="footer-column" role="group" aria-labelledby="pie-contacto">
+                <h2 id="pie-contacto" class="footer-column-title">Contacto</h2>
+                <a class="footer-link" href="mailto:@LegalDocuments.ContactEmail" data-footer-contact>@LegalDocuments.ContactEmail</a>
+            </div>
         </div>
     </div>
     <div class="footer-bottom">
