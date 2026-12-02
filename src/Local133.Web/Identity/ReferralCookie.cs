@@ -4,7 +4,7 @@ namespace Local133.Web.Identity;
 
 /// <summary>
 /// Cookie del código de invitación (5.8): la escribe la liga <c>/r/{código}</c> y dura 30 días, para que el código
-/// llegue al registro aunque la persona vuelva después o se registre con Google o Facebook. Se borra al crear la
+/// llegue al registro aunque la persona vuelva después o se registre con Google. Se borra al crear la
 /// cuenta.
 /// </summary>
 public static class ReferralCookie

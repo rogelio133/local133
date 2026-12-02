@@ -66,16 +66,14 @@ dotnet user-secrets set "Resend:ApiKey" "<re_...>" --project src/Local133.Web
 
 El remitente es `Email:From` (`appsettings.json`): `Local133 <hola@notificaciones.local133.com.mx>`, dominio verificado en Resend. Con la llave configurada los correos llegan de verdad: para probar sin escribirle a nadie, usa las direcciones de prueba de Resend (`delivered+<etiqueta>@resend.dev`). Para volver a guardarlos en disco: `dotnet user-secrets remove "Resend:ApiKey" --project src/Local133.Web`.
 
-**Login con Google / Facebook (opcional)**: los botones solo aparecen si hay credenciales en user-secrets (sin ellas el sitio funciona igual).
+**Login con Google (opcional)**: el botón solo aparece si hay credenciales en user-secrets (sin ellas el sitio funciona igual).
 
 ```powershell
 dotnet user-secrets set "Authentication:Google:ClientId" "<client-id>" --project src/Local133.Web
 dotnet user-secrets set "Authentication:Google:ClientSecret" "<client-secret>" --project src/Local133.Web
-dotnet user-secrets set "Authentication:Facebook:AppId" "<app-id>" --project src/Local133.Web
-dotnet user-secrets set "Authentication:Facebook:AppSecret" "<app-secret>" --project src/Local133.Web
 ```
 
-Registra las URI de redirección en Google Cloud Console (cliente OAuth "Aplicación web") y en Meta for Developers (Inicio de sesión con Facebook): `https://localhost:7180/signin-google` y `https://localhost:7180/signin-facebook`. Arranca con el perfil `https` (`--launch-profile https`); Facebook exige HTTPS. Reglas: si conservas el correo del proveedor, la cuenta queda confirmada y entras de inmediato; si escribes otro, se confirma por correo; si el correo ya tiene cuenta, no se liga solo: entra con contraseña y liga desde `/Identity/Account/Manage/ExternalLogins`.
+Registra la URI de redirección en Google Cloud Console (cliente OAuth "Aplicación web"): `https://localhost:7180/signin-google`. Arranca con el perfil `https` (`--launch-profile https`). Reglas: si conservas el correo del proveedor, la cuenta queda confirmada y entras de inmediato; si escribes otro, se confirma por correo; si el correo ya tiene cuenta, no se liga solo: entra con contraseña y liga desde `/Identity/Account/Manage/ExternalLogins`.
 
 **Pey (CoDi)**: el cliente (`IPaymentGateway`, en `src/Local133.Infrastructure/Pey`) usa una sola API key de la plataforma. Sin ella el sitio arranca igual, pero cualquier llamada a Pey falla con un mensaje que indica cómo configurarla. Pey **no tiene sandbox**: las pruebas reales son en producción con $0.01 y la CLABE de prueba `012180015826225713`.
 

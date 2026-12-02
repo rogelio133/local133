@@ -16,7 +16,7 @@ public sealed class FakeExternalUser
 }
 
 /// <summary>
-/// Proveedor externo falso (en lugar de Google/Facebook): el challenge escribe directo la cookie externa
+/// Proveedor externo falso (en lugar de Google): el challenge escribe directo la cookie externa
 /// de Identity, como lo haría el callback <c>/signin-*</c>, y redirige al <c>RedirectUri</c> de la página.
 /// </summary>
 public sealed class FakeExternalAuthHandler(

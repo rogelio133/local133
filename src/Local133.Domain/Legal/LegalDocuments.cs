@@ -5,7 +5,8 @@ namespace Local133.Domain.Legal;
 /// usuario guarda la versión que aceptó al registrarse, y cada pedido de la suscripción la que aceptó al pagar (5.15).
 /// </summary>
 /// <remarks>
-/// Aviso de privacidad <c>2026-12-01</c> (8.3): datos del vendedor adicional (nombre y correo que escribe el dueño al
+/// Términos y Aviso de privacidad <c>2026-12-02</c>: el correo de contacto (<see cref="ContactEmail"/>) en lugar del
+/// marcador <c>[correo de contacto]</c>. Aviso de privacidad <c>2026-12-01</c> (8.3): datos del vendedor adicional (nombre y correo que escribe el dueño al
 /// invitarlo), qué ve el dueño y la cookie <c>l133_inv</c> también para su invitación. <c>2026-11-29</c> (7.1): datos y finalidad de la lista de espera, cookie de la invitación y
 /// borrado a los 12 meses de las entradas no invitadas o descartadas. Términos <c>2026-12-01</c> (8.6): Pro incluye hasta 3
 /// vendedores adicionales (qué pueden hacer, la responsabilidad del dueño y qué pasa en Básico o vencido). Términos
@@ -20,6 +21,12 @@ public static class LegalDocuments
 {
     public const int VersionMaxLength = 20;
 
-    public const string CurrentTermsVersion = "2026-12-01";
-    public const string CurrentPrivacyNoticeVersion = "2026-12-01";
+    public const string CurrentTermsVersion = "2026-12-02";
+    public const string CurrentPrivacyNoticeVersion = "2026-12-02";
+
+    /// <summary>
+    /// Correo de contacto de los textos legales y del pie de la portada. Reenvío con ImprovMX a un buzón propio (ver
+    /// <c>azure.md</c>, «Mantenimiento 2026-12-02»). Cambiarlo cambia el texto: subir las dos versiones.
+    /// </summary>
+    public const string ContactEmail = "contacto@local133.com.mx";
 }

@@ -30,6 +30,15 @@ public class LandingPageTests
         return await factory.CreateClient().GetStringAsync("/" + query);
     }
 
+    /// <summary>
+    /// Reemplaza Home:RotatingWords por <paramref name="words"/>. La configuración mezcla los arreglos por índice: hay que
+    /// vaciar también los índices que sobran del appsettings.json, sin depender de cuántas palabras tenga.
+    /// </summary>
+    private static (string Key, string Value)[] RotatingWords(params string[] words) =>
+        Enumerable.Range(0, Math.Max(words.Length, 50))
+            .Select(i => ($"Home:RotatingWords:{i}", i < words.Length ? words[i] : ""))
+            .ToArray();
+
     /// <summary>Texto de la página sin etiquetas, con entidades decodificadas y espacios juntados.</summary>
     private static string TextOf(string html) =>
         Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]*?>", " ")), @"\s+", " ");
@@ -69,6 +78,16 @@ public class LandingPageTests
         Assert.Contains("listo para cobrar con CoDi", text);
         Assert.Contains("© 2026 Local133. CoDi® es una marca del Banco de México.", text);
         Assert.Equal(8, Regex.Matches(await GetHomeAsync(), "<details").Count);
+    }
+
+    [Fact]
+    public async Task El_pie_lleva_el_correo_de_contacto()
+    {
+        var html = await GetHomeAsync();
+
+        // 2026-12-02: contacto@ reenvía con ImprovMX (azure.md); el mismo correo de los textos legales.
+        Assert.Contains("<h2 id=\"pie-contacto\" class=\"footer-column-title\">Contacto</h2>", html);
+        Assert.Contains("<a class=\"footer-link\" href=\"mailto:contacto@local133.com.mx\" data-footer-contact>contacto@local133.com.mx</a>", html);
     }
 
     [Fact]
@@ -158,13 +177,7 @@ public class LandingPageTests
     [Fact]
     public async Task Hero_cierre_y_hecho_para_salen_de_las_palabras_configuradas()
     {
-        var html = await GetHomeAsync("",
-            ("Home:RotatingWords:0", "puesto"),
-            ("Home:RotatingWords:1", "local"),
-            ("Home:RotatingWords:2", "consultorio"),
-            ("Home:RotatingWords:3", ""),
-            ("Home:RotatingWords:4", ""),
-            ("Home:RotatingWords:5", ""));
+        var html = await GetHomeAsync("", RotatingWords("puesto", "local", "consultorio"));
 
         const string rotating =
             "data-rotating-words=\"[&quot;puesto&quot;,&quot;local&quot;,&quot;consultorio&quot;]\">puesto</span>";
@@ -181,13 +194,7 @@ public class LandingPageTests
     [Fact]
     public async Task Con_una_sola_palabra_no_carga_la_animacion()
     {
-        var html = await GetHomeAsync("",
-            ("Home:RotatingWords:0", "puesto"),
-            ("Home:RotatingWords:1", ""),
-            ("Home:RotatingWords:2", ""),
-            ("Home:RotatingWords:3", ""),
-            ("Home:RotatingWords:4", ""),
-            ("Home:RotatingWords:5", ""));
+        var html = await GetHomeAsync("", RotatingWords("puesto"));
 
         Assert.Contains("<span class=\"rotating-word hero-word\">puesto</span>", html);
         Assert.Contains("<span class=\"rotating-word closing-rotating-word\">puesto</span>", html);
@@ -258,17 +265,9 @@ public class LandingPageTests
         // Vendedores adicionales (8.6): ya existen; el número es el de SystemSettings.
         Assert.Contains($"Vendedores adicionales con su propia cuenta — No Hasta {SystemSettings.DefaultMaxAdditionalSellers}", text);
         Assert.Contains($"Hasta {SystemSettings.DefaultMaxAdditionalSellers} vendedores adicionales", text);
-        Assert.Contains("Próximamente: QR impreso del puesto y reportes", text);
-        Assert.Equal(12, Regex.Matches(html, "<th scope=\"row\">").Count);
-    }
-
-    [Fact]
-    public async Task Vendedores_adicionales_ya_no_esta_en_Proximamente()
-    {
-        var html = await GetHomeAsync();
-
-        var pills = Regex.Matches(html, "<li class=\"coming-soon-pill\">([^<]+)</li>").Select(m => m.Groups[1].Value).ToArray();
-        Assert.Equal(["QR impreso del puesto", "Reportes"], pills);
+        Assert.Equal(11, Regex.Matches(html, "<th scope=\"row\">").Count);
+        // «Próximamente» oculto (2026-12-01): ni en la tabla ni en Herramientas.
+        Assert.DoesNotContain("Próximamente", text);
     }
 
     [Fact]
@@ -276,11 +275,12 @@ public class LandingPageTests
     {
         var html = await GetHomeAsync();
 
-        // Lugares de fundador, correo y WhatsApp de contacto: pendientes (log_plan/portada-nueva.md).
+        // Lugares de fundador: pendientes (log_plan/portada-nueva.md). El contacto es contacto@ (2026-12-02), sin
+        // WhatsApp; hola@notificaciones solo envía y no recibe respuestas.
         Assert.DoesNotContain("Quedan", html);
         Assert.DoesNotContain("[N]", html);
         Assert.DoesNotContain("hola@notificaciones", html);
-        Assert.DoesNotContain("Contacto", html);
+        Assert.DoesNotContain("wa.me", html);
     }
 
     [Fact]
@@ -288,8 +288,8 @@ public class LandingPageTests
     {
         var html = await GetHomeAsync();
 
-        // Títulos de sección, «Próximamente», tu dinero, tabla de planes, fundador, Invita y gana, preguntas y cierre.
-        Assert.Equal(11, Regex.Matches(html, @"\sdata-reveal[\s>]").Count);
+        // Títulos de sección, tu dinero, tabla de planes, fundador, Invita y gana, preguntas y cierre («Próximamente» está oculto).
+        Assert.Equal(10,Regex.Matches(html, @"\sdata-reveal[\s>]").Count);
         // Pasos, herramientas, tu dinero, precios e Invita y gana: sus tarjetas aparecen escalonadas.
         Assert.Equal(5, Regex.Matches(html, @"\sdata-reveal-stagger[\s>]").Count);
         Assert.Contains("data-carousel-track data-reveal-stagger>", html);
@@ -326,7 +326,6 @@ public class LandingPageTests
     [InlineData("/img/local133-logo-480.png")]
     [InlineData("/img/toldo-patron.svg")]
     [InlineData("/js/landing.js")]
-    [InlineData("/js/section-index.js")]
     [InlineData("/css/landing.css")]
     public async Task Sirve_los_archivos_de_la_portada(string path)
     {

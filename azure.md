@@ -23,12 +23,11 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 |---|---|---|
 | `ConnectionStrings__Default` | Cadena de Azure SQL (de preferencia con identidad administrada) | Fase 0.2 |
 | `Authentication__Google__ClientId` / `__ClientSecret` | Opcional: sin ellas no aparece el botón | Fase 1.3 |
-| `Authentication__Facebook__AppId` / `__AppSecret` | Opcional: sin ellas no aparece el botón | Fase 1.3 |
 | `Seed__Admin__Email` / `Seed__Admin__Password` | Siembra idempotente del admin al arrancar | Fase 1.5 |
 | `Pey__ApiKey` | Referencia a Key Vault. Sin ella el sitio arranca, pero fallan las llamadas a Pey | Fase 2.1 |
 | `Pey__WebhookSecret` | `whsec_…`. Sin él el webhook responde 500 | Fase 2.3 |
 | `Jobs__Enabled` | `true` por defecto (sondeo de cuentas a las 9:00, 13:00 y 18:00, expiración de ventas y conciliación de pagos cada minuto, conciliación de links de la suscripción cada 10 min, recordatorios de la suscripción a diario a las 9:00) | Fase 2.3 / 2.5 / 2.9 / 5.6 / 5.7 |
-| `ForwardedHeaders__KnownNetworks__0` / `__1` (o `KnownProxies__0`) | Red o IP del front-end de App Service o del proxy. En App Service: `0.0.0.0/0` y `::/0` (el proceso solo recibe tráfico del front-end de la plataforma; su IP interna no es fija). Sin esto el sitio no confía en `X-Forwarded-Proto`: la redirección a HTTPS puede ciclarse, el webhook recibe 307 y el login de Google/Facebook falla con `redirect_uri_mismatch` (callback con `http://`) | Fase 2.5 (corrección 2026-11-13) |
+| `ForwardedHeaders__KnownNetworks__0` / `__1` (o `KnownProxies__0`) | Red o IP del front-end de App Service o del proxy. En App Service: `0.0.0.0/0` y `::/0` (el proceso solo recibe tráfico del front-end de la plataforma; su IP interna no es fija). Sin esto el sitio no confía en `X-Forwarded-Proto`: la redirección a HTTPS puede ciclarse, el webhook recibe 307 y el login de Google falla con `redirect_uri_mismatch` (callback con `http://`) | Fase 2.5 (corrección 2026-11-13) |
 | `Storage__LocalDirectory` | Mientras no exista el blob: carpeta persistente (`/home/...` en Linux). No sirve con varias instancias | Fase 3.1 |
 | `App__PublicBaseUrl` | Dominio público **con HTTPS**, p. ej. `https://local133.mx`. Ver Fase 2.8. **Obligatoria** desde el correo de cuenta activa: sin ella ese correo no sale. Desde la 5.6 también arma las URLs de regreso de los links de Pey, que deben ser HTTPS. Desde la 5.7 el job diario la usa para las ligas de los recordatorios: sin ella, fuera de Development, los recordatorios no mandan correo | Fase 2.8 · Correo de cuenta activa 2026-11-18 · Fase 5.6 · Fase 5.7 |
 | `App__LandingUrl` | Portada pública sin diagonal final. Por defecto `https://local133.com.mx`. «Cobrado con Local133» del recibo y el pie del catálogo público llevan a `{LandingUrl}/?codigo=…` | Fase 5.10 |
@@ -43,7 +42,7 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 
 ### Fase 1.1 – 1.5 — MVC, Identity, login externo, admin
 - HTTPS obligatorio (cookie segura).
-- Registrar los callbacks de producción en Google y Facebook: `https://<dominio>/signin-google` y `https://<dominio>/signin-facebook`.
+- Registrar el callback de producción en Google: `https://<dominio>/signin-google`.
 - Correo: ver «Mantenimiento 2026-11-17 — Correo con Resend».
 
 ### Fase 2.1 / 2.2 — PeyClient y cuenta bancaria
@@ -126,7 +125,7 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 
 ### Portada 2026-11-18 — Proyecto `Local133.LandingPage`
 - **Sitio aparte**: `dotnet publish src/Local133.LandingPage -c Release -o <carpeta>` a su propio App Service (puede ir en el mismo App Service Plan que el portal, sin costo extra). No usa base, Key Vault, Hangfire ni SignalR.
-- **Dominios**: la portada en `local133.com.mx` (y `www`, redirigido a la raíz) y el portal en `app.local133.com.mx`. DNS en Akky: para la raíz, registro A + TXT `asuid` de verificación de App Service; para `www` y `app`, CNAME a `<app>.azurewebsites.net` + TXT `asuid.<sub>`. Certificado administrado gratuito de App Service en cada dominio.
+- **Dominios**: la portada en `local133.com.mx` (y `www`, redirigido a la raíz por la portada desde el 2026-12-02; ver «Mantenimiento 2026-12-02») y el portal en `app.local133.com.mx`. DNS en Akky: para la raíz, registro A + TXT `asuid` de verificación de App Service; para `www` y `app`, CNAME a `<app>.azurewebsites.net` + TXT `asuid.<sub>`. Certificado administrado gratuito de App Service en cada dominio.
 - **Mover el portal a `app.local133.com.mx`** obliga a actualizar: `App__PublicBaseUrl` (ligas de recibos y correos), las URIs de redirección de Google (`https://app.local133.com.mx/signin-google`) y Facebook (`/signin-facebook`), y la URL del webhook en portal.mipey.mx (`https://app.local133.com.mx/api/webhooks/pey`).
 - **App Settings de la portada** (no son secretos):
 
@@ -416,3 +415,16 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 - Sin cambios para Azure: sin migración (la acción nueva `SellerJoined` de `AuditLogs` se guarda como texto), sin recursos, App Settings, secretos, jobs ni webhooks.
 - **Términos `2026-12-01`**: viven en la portada y su versión (`LegalDocuments.CurrentTermsVersion`) la usa el portal al registrar y en cada pedido. Publicar la portada y el portal juntos, como en cada cambio de versión. Nadie tiene que volver a aceptar.
 - Publicar con la 8.4 y la 8.5: la portada y la tabla de planes ya anuncian los vendedores adicionales (sin «Próximamente»).
+### Ajuste 2026-12-01 — Sin login con Facebook
+- **App Settings**: borrar `Authentication__Facebook__AppId` y `Authentication__Facebook__AppSecret` si existen (ya no se leen; dejarlas no registra el proveedor).
+- **Meta for Developers**: quitar la URI `https://<dominio>/signin-facebook` de la app o desactivarla. En Google no cambia nada.
+- **Cuentas que solo entraban con Facebook**: sus filas en `AspNetUserLogins` quedan inertes (no se borran). Para saber si hay: `SELECT COUNT(*) FROM AspNetUserLogins WHERE LoginProvider = 'Facebook'`. Recuperan el acceso con «¿Olvidaste tu contraseña?», que les define una.
+- **Aviso de privacidad**: el texto deja de mencionar a Facebook dentro de la misma versión `2026-12-01` (de la 8.3, aún sin publicar): publicar la portada y el portal desde el mismo commit, como en la 8.3.
+- Sin migración, recursos, secretos, jobs ni webhooks nuevos.
+### Mantenimiento 2026-12-02 — Correo de contacto y `www`
+- **DNS (Akky)**: nunca activar el «redireccionamiento de correo» de Akky. Apaga los DNS personalizados y el 2026-12-02 tiró la portada, el portal y los registros de Resend; soporte confirmó que no conviven. Antes de cualquier cambio en Akky, guardar una captura de la zona.
+- **`contacto@local133.com.mx`**: reenvío con ImprovMX (cuenta gratuita, alias a un Gmail). En la raíz: MX `mx1.improvmx.com` (10) y `mx2.improvmx.com` (20), y TXT `v=spf1 include:spf.improvmx.com ~all`. Es el único SPF de la raíz; el de Resend está en `send.notificaciones` y no cambia.
+- **A de la raíz**: `20.118.138.143` y `20.118.138.156`, las *posibles IPs de entrada* del App Service de la portada (`local133landing`). Si la portada se recrea o cambia de plan o región, revisarlas.
+- **`www.local133.com.mx`**: CNAME a `local133landing-dkhkewfbcxc4f7f9.westus3-01.azurewebsites.net` + TXT `asuid.www`, dado de alta en `local133landing` con certificado administrado (SNI). La redirección 301 a la raíz la hace la portada en código (`UseRewriter` + `AddRedirectToNonWww`, `Program.cs`): hasta publicarla, `www` sirve la portada sin redirigir.
+- Sin App Settings, secretos, migraciones ni jobs nuevos.
+- **Términos y Aviso de privacidad `2026-12-02`** (correo de contacto en lugar del marcador): `LegalDocuments` es compartido, así que publicar la portada y el portal desde el mismo commit, la portada antes o junto con el portal.

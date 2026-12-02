@@ -3,8 +3,8 @@ using Local133.Domain.Waitlist;
 namespace Local133.Web.Identity;
 
 /// <summary>
-/// Cookie con el token de la invitación (7.1), escrita por <c>/invitacion/{token}</c>. Sobrevive el viaje a Google o
-/// Facebook en el alta con proveedor externo. Dura lo que le queda a la invitación; se borra al crear la cuenta.
+/// Cookie con el token de la invitación (7.1), escrita por <c>/invitacion/{token}</c>. Sobrevive el viaje a Google
+/// en el alta con proveedor externo. Dura lo que le queda a la invitación; se borra al crear la cuenta.
 /// </summary>
 public static class InvitationCookie
 {

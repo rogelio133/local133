@@ -11,7 +11,7 @@ using Microsoft.Extensions.FileProviders;
 
 namespace Local133.IntegrationTests.Identity;
 
-/// <summary>Google y Facebook solo se registran con credenciales. No usa base de datos: corre en CI.</summary>
+/// <summary>Google solo se registra con credenciales; Facebook ya no existe. No usa base de datos: corre en CI.</summary>
 public class ExternalProvidersRegistrationTests
 {
     [Fact]
@@ -26,21 +26,29 @@ public class ExternalProvidersRegistrationTests
         Assert.Empty(await ExternalSchemesAsync(new Dictionary<string, string?>
         {
             ["Authentication:Google:ClientId"] = "id",
-            ["Authentication:Facebook:AppSecret"] = "secreto",
         }));
     }
 
     [Fact]
-    public async Task Con_credenciales_se_registran_Google_y_Facebook()
+    public async Task Con_credenciales_se_registra_Google()
     {
         var schemes = await ExternalSchemesAsync(new Dictionary<string, string?>
         {
             ["Authentication:Google:ClientId"] = "id",
             ["Authentication:Google:ClientSecret"] = "secreto",
+        });
+        Assert.Equal(["Google"], schemes.Select(s => s.DisplayName));
+    }
+
+    [Fact]
+    public async Task Las_credenciales_de_Facebook_ya_no_registran_nada()
+    {
+        // Facebook se retiró el 2026-12-01: llaves viejas en user-secrets o App Settings no lo traen de vuelta.
+        Assert.Empty(await ExternalSchemesAsync(new Dictionary<string, string?>
+        {
             ["Authentication:Facebook:AppId"] = "id",
             ["Authentication:Facebook:AppSecret"] = "secreto",
-        });
-        Assert.Equal(["Facebook", "Google"], schemes.Select(s => s.DisplayName).Order());
+        }));
     }
 
     [Fact]

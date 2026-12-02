@@ -160,7 +160,7 @@ public sealed record MyPlanViewModel(
         new("Exportar ventas a Excel", "—", "Sí"),
         new("Catálogo de productos", "Solo lectura", "Sí"),
         new("Cobro con productos (carrito)", "—", "Sí"),
-        new("Catálogo en línea con liga", "—", "Sí"),
+        new("Catálogo en línea con liga personalizada", "—", "Sí"),
         new("Invita y gana días", "Sí", "Sí"),
         new("Vendedores adicionales", "—", maxAdditionalSellers > 0 ? $"Hasta {maxAdditionalSellers}" : "—"),
         new("QR impreso del puesto", "—", "Sí", ComingSoon: true),

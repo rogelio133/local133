@@ -48,7 +48,7 @@ public class ChangePasswordModel(
             return NotFound("No se encontró el usuario.");
         }
 
-        // Cuentas creadas con Google/Facebook no tienen contraseña: primero se define una.
+        // Cuentas creadas con Google no tienen contraseña: primero se define una.
         if (!await userManager.HasPasswordAsync(user))
         {
             return RedirectToPage("./SetPassword");
