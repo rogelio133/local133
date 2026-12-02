@@ -216,7 +216,7 @@ public class SellersController(
         "Invita a quien te ayuda a cobrar",
         plan.Tier == PlanTier.Expired
             ? "Tu plan venció: tus vendedores adicionales no pueden cobrar. Con Pro vuelven a cobrar sin que los invites otra vez."
-            : "Con Pro cada persona que te ayuda cobra con su propio celular y su cuenta. El dinero cae en tu CLABE y cada quien solo ve sus ventas.",
+            : "Con Pro, cada persona que te ayuda entra con su propio acceso y cobra desde su celular. El dinero cae en tu CLABE; cada quien ve solo sus ventas y tú ves todas.",
         memberCount switch
         {
             0 => null,
