@@ -96,9 +96,9 @@ public static class IdentitySetup
     }
 
     /// <summary>
-    /// Google y Facebook solo se registran si sus credenciales están en la configuración (user-secrets o
-    /// variables de entorno). Sin ellas no aparecen los botones y el sitio funciona igual (CI, pruebas).
-    /// Callbacks por defecto: <c>/signin-google</c> y <c>/signin-facebook</c>.
+    /// Google solo se registra si sus credenciales están en la configuración (user-secrets o variables de
+    /// entorno). Sin ellas no aparece el botón y el sitio funciona igual (CI, pruebas). Callback por defecto:
+    /// <c>/signin-google</c>. Facebook se retiró el 2026-12-01.
     /// </summary>
     private static void AddExternalLogins(this IServiceCollection services, IConfiguration configuration)
     {
@@ -118,18 +118,6 @@ public static class IdentitySetup
                     ctx.Response.Redirect(QueryHelpers.AddQueryString(ctx.RedirectUri, "prompt", "select_account"));
                     return Task.CompletedTask;
                 };
-                ConfigureRemoteErrors(options);
-            });
-        }
-
-        var facebook = configuration.GetSection("Authentication:Facebook");
-        if (!string.IsNullOrEmpty(facebook["AppId"]) && !string.IsNullOrEmpty(facebook["AppSecret"]))
-        {
-            authentication.AddFacebook(options =>
-            {
-                options.AppId = facebook["AppId"]!;
-                options.AppSecret = facebook["AppSecret"]!;
-                options.Fields.Add("email");
                 ConfigureRemoteErrors(options);
             });
         }

@@ -7,8 +7,8 @@ namespace Local133.LandingPage.Models;
 /// </summary>
 /// <remarks>
 /// Regla simple que cubre las palabras de la portada: termina en vocal (con o sin acento) ⇒ <c>+s</c>; si no ⇒
-/// <c>+es</c> («local» ⇒ «Locales»). No resuelve plurales irregulares («lápiz», «camión»): si se configura una palabra
-/// así, se ve mal aquí.
+/// <c>+es</c> («local» ⇒ «Locales»). Las palabras con «/» van en plural parte por parte («taxi/carro» ⇒
+/// «Taxis/carros»). No resuelve plurales irregulares («lápiz», «camión»): si se configura una palabra así, se ve mal aquí.
 /// </remarks>
 public static class MadeForLabels
 {
@@ -18,13 +18,12 @@ public static class MadeForLabels
 
     public static string Plural(string word)
     {
-        var trimmed = word.Trim();
-        if (trimmed.Length == 0)
-            return trimmed;
-
-        var plural = EndsInVowel(trimmed) ? trimmed + "s" : trimmed + "es";
-        return char.ToUpper(plural[0], Spanish) + plural[1..];
+        var plural = string.Join('/', word.Split('/').Select(part => PluralOf(part.Trim())));
+        return plural.Length == 0 ? plural : char.ToUpper(plural[0], Spanish) + plural[1..];
     }
+
+    private static string PluralOf(string word) =>
+        word.Length == 0 ? word : EndsInVowel(word) ? word + "s" : word + "es";
 
     private static bool EndsInVowel(string word) =>
         "aeiouáéíóúAEIOUÁÉÍÓÚ".Contains(word[^1]);

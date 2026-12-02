@@ -15,7 +15,7 @@ namespace Local133.IntegrationTests.Waitlist;
 
 /// <summary>
 /// Candado del registro (7.1) con <c>Registration:Mode=InviteOnly</c>: sin invitación vigente no se crea ninguna cuenta,
-/// ni con contraseña ni con Google/Facebook; con invitación, la cuenta nace confirmada y la invitación queda usada.
+/// ni con contraseña ni con Google; con invitación, la cuenta nace confirmada y la invitación queda usada.
 /// </summary>
 public class RegistrationLockTests(Local133WebFactory factory) : WebTestBase(factory)
 {
@@ -180,7 +180,7 @@ public class RegistrationLockTests(Local133WebFactory factory) : WebTestBase(fac
     }
 
     [Fact]
-    public async Task Google_o_Facebook_sin_cuenta_ni_invitacion_regresa_a_Login_con_el_aviso()
+    public async Task Google_sin_cuenta_ni_invitacion_regresa_a_Login_con_el_aviso()
     {
         var client = CreateInviteOnlyClient();
         var callback = await ExternalLoginTests.StartExternalLoginAsync(client);
@@ -196,7 +196,7 @@ public class RegistrationLockTests(Local133WebFactory factory) : WebTestBase(fac
     }
 
     [Fact]
-    public async Task Google_o_Facebook_con_invitacion_crea_la_cuenta_con_el_correo_de_la_invitacion()
+    public async Task Google_con_invitacion_crea_la_cuenta_con_el_correo_de_la_invitacion()
     {
         Factory.ExternalUser.Email = "otro-del-proveedor@prueba.mx";
         var token = await InviteAsync(Email);

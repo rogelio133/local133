@@ -125,7 +125,7 @@ public class ReferralRegistrationTests(Local133WebFactory factory) : SaleFlowTes
     }
 
     [Fact]
-    public async Task Registro_con_Google_o_Facebook_toma_el_codigo_de_la_cookie()
+    public async Task Registro_con_Google_toma_el_codigo_de_la_cookie()
     {
         var code = await ReferrerCodeAsync();
         var client = CreateClient();
@@ -148,7 +148,7 @@ public class ReferralRegistrationTests(Local133WebFactory factory) : SaleFlowTes
     }
 
     [Fact]
-    public async Task Registro_con_Google_o_Facebook_rechaza_un_codigo_que_no_existe()
+    public async Task Registro_con_Google_rechaza_un_codigo_que_no_existe()
     {
         var client = CreateClient();
         var callback = await ExternalLoginTests.StartExternalLoginAsync(client);

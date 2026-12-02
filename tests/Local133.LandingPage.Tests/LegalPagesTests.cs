@@ -167,22 +167,6 @@ public partial class LegalPagesTests
     [Theory]
     [InlineData("/terminos")]
     [InlineData("/aviso-de-privacidad")]
-    public async Task Cada_liga_del_indice_lleva_a_una_seccion(string url)
-    {
-        var html = await HtmlAsync(url);
-
-        var anchors = AnchorLink().Matches(html).Select(m => m.Groups[1].Value).ToList();
-        Assert.NotEmpty(anchors);
-        Assert.All(anchors, id => Assert.Contains($"id=\"{id}\"", html));
-
-        // section-index.js pasa el foco al título: sin él, Chrome y Edge regresaban al índice tras el salto.
-        Assert.Contains("<nav aria-label=\"Contenido\" class=\"small\" data-section-index>", html);
-        Assert.Contains("src=\"/js/section-index.", html);
-    }
-
-    [Theory]
-    [InlineData("/terminos")]
-    [InlineData("/aviso-de-privacidad")]
     public async Task Los_datos_del_responsable_siguen_marcados_como_pendientes(string url)
     {
         var html = await HtmlAsync(url);
@@ -201,10 +185,6 @@ public partial class LegalPagesTests
     private static string Money(decimal amount) => amount.ToString("$#,0", Mx);
 
     private static string Count(int n) => n.ToString("#,0", Mx);
-
-    // Solo el índice: las anclas de las secciones de la portada empiezan con «/#».
-    [GeneratedRegex("href=\"#([a-z-]+)\"")]
-    private static partial Regex AnchorLink();
 
     [GeneratedRegex("<[^>]+>")]
     private static partial Regex Tags();

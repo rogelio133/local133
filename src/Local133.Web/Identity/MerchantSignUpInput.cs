@@ -76,7 +76,7 @@ public static class SellerInvitationMessages
     public const string LimitReachedError = "SellerInvitationLimitReached";
 
     public const string Invalid = "Tu invitación venció o ya se usó. Pídele una nueva a quien te invitó.";
-    public const string EmailMismatch = "Tu invitación es para {0}. Entra con la cuenta de Google o Facebook de ese correo, o crea tu cuenta con contraseña.";
+    public const string EmailMismatch = "Tu invitación es para {0}. Entra con la cuenta de Google de ese correo, o crea tu cuenta con contraseña.";
     public const string EmailTaken = "Ese correo ya tiene una cuenta en Local133. Pídele a quien te invitó que use otro correo.";
     public const string LimitReached = "El negocio ya tiene el máximo de vendedores adicionales. Pídele a quien te invitó que revise su lista.";
 

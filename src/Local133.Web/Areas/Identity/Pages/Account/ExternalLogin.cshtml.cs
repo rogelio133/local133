@@ -24,7 +24,7 @@ using Microsoft.Extensions.Options;
 namespace Local133.Web.Areas.Identity.Pages.Account;
 
 /// <summary>
-/// Login y alta con Google/Facebook. Reglas: si se conserva el correo que manda el proveedor, se da por
+/// Login y alta con Google. Reglas: si se conserva el correo que manda el proveedor, se da por
 /// confirmado; si ya existe una cuenta con ese correo no se liga sola (se entra con contraseña y se liga
 /// desde Manage/ExternalLogins).
 /// </summary>

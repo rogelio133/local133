@@ -16,7 +16,7 @@
         }
         @if (TempData[Local133.Web.Identity.InvitationMessages.LoginNoticeKey] is string invitationNotice)
         {
-            @* Entró con Google o Facebook sin cuenta y sin invitación (7.1). *@
+            @* Entró con Google sin cuenta y sin invitación (7.1). *@
             <div class="alert alert-warning" role="alert" id="invitation-required">
                 <i class="bi bi-envelope-exclamation-fill me-1" aria-hidden="true"></i>
                 @invitationNotice
