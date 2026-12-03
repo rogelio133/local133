@@ -1,15 +1,39 @@
+@using Local133.Application.Auth
 @{
-    Layout = "/Views/Shared/_Layout.cshtml";
+    // Ajustes 2026-12-03: cada portal pinta Manage dentro de su propio layout. El vendedor (dueño o adicional) entra
+    // desde «Más › Contraseña y email» y conserva su barra (pestaña «Más»); el admin, desde «Mi cuenta» de su menú.
+    var isAdmin = User.IsInRole(Roles.Admin);
+    var isMerchantArea = !isAdmin && (User.IsInRole(Roles.Merchant) || User.IsInRole(Roles.Seller));
+    Layout = isAdmin ? "/Areas/Admin/Views/Shared/_AdminLayout.cshtml"
+        : isMerchantArea ? "/Areas/Merchant/Views/Shared/_MerchantLayout.cshtml"
+        : "/Views/Shared/_Layout.cshtml";
+    ViewData["ManageNavHorizontal"] = isMerchantArea;
 }
-<h1 class="h3 mb-3">Mi cuenta</h1>
-<div class="row g-4">
-    <div class="col-md-3">
-        <partial name="_ManageNav" />
+@if (isMerchantArea)
+{
+    @* Mismo armado que las demás pantallas de «Más» (p. ej. Notificaciones). *@
+    <div class="row justify-content-center">
+        <div class="col-md-10 col-lg-8" data-manage-merchant>
+            <a class="d-inline-block mb-3" href="~/app/mas"><i class="bi bi-chevron-left" aria-hidden="true"></i> Más</a>
+            <h1 class="h4 mb-1">Contraseña y email</h1>
+            <p class="text-body-secondary mb-3">Cambia tu contraseña y email</p>
+            <partial name="_ManageNav" />
+            @RenderBody()
+        </div>
     </div>
-    <div class="col-md-9 col-lg-6">
-        @RenderBody()
+}
+else
+{
+    <h1 class="h3 mb-3">Mi cuenta</h1>
+    <div class="row g-4">
+        <div class="col-md-3">
+            <partial name="_ManageNav" />
+        </div>
+        <div class="col-md-9 col-lg-6">
+            @RenderBody()
+        </div>
     </div>
-</div>
+}
 
 @section Scripts {
     @RenderSection("Scripts", required: false)

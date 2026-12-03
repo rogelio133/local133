@@ -5,7 +5,9 @@
     // que se puede ocultar a un riel de íconos (ajustes 2026-11-26, punto 13; admin-menu.js, estado en localStorage).
     // Cada liga es una rejilla ícono | etiqueta: si la etiqueta se parte, el ícono no se mueve.
     // Activo por controlador (Clientes queda activo en todo CustomersController) y, si se indica, por acción.
-    var currentController = ViewContext.RouteData.Values["controller"] as string;
+    // Las Razor Pages de Manage (contraseña y correo) se pintan en este layout (ajustes 2026-12-03) y marcan «Mi cuenta».
+    var isManagePage = ViewContext.RouteData.Values["page"] is string pagePath && pagePath.StartsWith("/Account/Manage", StringComparison.Ordinal);
+    var currentController = isManagePage ? "Manage" : ViewContext.RouteData.Values["controller"] as string;
     var currentAction = ViewContext.RouteData.Values["action"] as string;
     var links = new (string Controller, string? Action, string Href, string Label, string Icon)[]
     {
@@ -15,8 +17,8 @@
         ("Transactions", null, "~/admin/transacciones", "Transacciones", "bi-arrow-left-right"),
         ("Webhooks", null, "~/admin/webhooks", "Webhooks", "bi-broadcast"),
         ("Settings", null, "~/admin/parametros", "Parámetros", "bi-sliders"),
-        // Contraseña y cuentas ligadas (Identity, con el layout público): nunca queda activa aquí.
-        ("", null, "~/Identity/Account/Manage/ChangePassword", "Mi cuenta", "bi-person-gear"),
+        // Contraseña y correo (Identity Manage, dentro de este layout).
+        ("Manage", null, "~/Identity/Account/Manage/ChangePassword", "Mi cuenta", "bi-person-gear"),
     };
 }
 <!DOCTYPE html>

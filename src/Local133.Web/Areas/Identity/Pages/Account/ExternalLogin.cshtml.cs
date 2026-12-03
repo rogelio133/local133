@@ -44,7 +44,7 @@ public class ExternalLoginModel(
     WelcomeOnboarding welcome) : PageModel
 {
     public const string ExistingAccountMessage =
-        "Ya tienes una cuenta con ese correo. Entra con tu contraseña y liga {0} desde Mi cuenta → Cuentas externas.";
+        "Ya tienes una cuenta con ese correo. Entra con tu contraseña.";
 
     [BindProperty]
     public InputModel Input { get; set; }
@@ -143,7 +143,7 @@ public class ExternalLoginModel(
         var providerEmail = ProviderEmail(info);
         if (providerEmail != null && await userManager.FindByEmailAsync(providerEmail) != null)
         {
-            ErrorMessage = string.Format(ExistingAccountMessage, info.ProviderDisplayName);
+            ErrorMessage = ExistingAccountMessage;
             return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
         }
 
@@ -199,7 +199,7 @@ public class ExternalLoginModel(
 
         if (ModelState.IsValid && await userManager.FindByEmailAsync(Input.Email) != null)
         {
-            ModelState.AddModelError(string.Empty, string.Format(ExistingAccountMessage, info.ProviderDisplayName));
+            ModelState.AddModelError(string.Empty, ExistingAccountMessage);
         }
 
         if (ModelState.IsValid)

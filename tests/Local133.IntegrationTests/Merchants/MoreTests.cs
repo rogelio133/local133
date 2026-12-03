@@ -9,7 +9,7 @@ namespace Local133.IntegrationTests.Merchants;
 /// <summary>
 /// «Más» (/app/mas) como lista agrupada (ajustes 2026-12-02): cada renglón liga a su pantalla y va en su grupo («Tu
 /// negocio» o «Tu cuenta»), «Mi plan» lleva la etiqueta del plan, «Invita y gana» flota con los días del parámetro,
-/// «Contraseña y acceso» lleva a «Mi cuenta» y el QR del puesto sigue apagado.
+/// «Contraseña y email» lleva a Manage dentro del portal (ajustes 2026-12-03) y el QR del puesto sigue apagado.
 /// </summary>
 public class MoreTests(Local133WebFactory factory) : SaleFlowTestBase(factory)
 {
@@ -181,15 +181,90 @@ public class MoreTests(Local133WebFactory factory) : SaleFlowTestBase(factory)
     }
 
     [Fact]
-    public async Task Contrasena_y_acceso_abre_cambiar_contrasena()
+    public async Task Contrasena_y_email_dice_su_titulo_y_subtitulo()
     {
         var client = await MerchantClientAsync(Email);
 
-        var response = await client.GetAsync("/Identity/Account/Manage/ChangePassword");
+        var html = await GetHtmlAsync(client, Url);
+
+        var row = Regex.Match(html, "data-more-account>(.*?)</a>", RegexOptions.Singleline);
+        Assert.True(row.Success);
+        Assert.Contains("<span class=\"more-row-title\">Contraseña y email</span>", row.Groups[1].Value);
+        Assert.Contains("<span class=\"more-row-text\">Cambia tu contraseña y email.</span>", row.Groups[1].Value);
+    }
+
+    [Theory]
+    [InlineData(ManageChangePassword)]
+    [InlineData(ManageEmail)]
+    public async Task Contrasena_y_email_se_ve_dentro_del_portal_con_Mas_activa(string page)
+    {
+        var client = await MerchantClientAsync(Email);
+
+        var response = await client.GetAsync(page);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("id=\"change-password\"", await response.Content.ReadAsStringAsync());
+        var html = await response.Content.ReadAsStringAsync();
+        // Barra inferior del vendedor (ajustes 2026-12-03) con «Más» activa y regreso a «Más».
+        Assert.Contains("<a class=\"nav-link active\" href=\"/app/mas\" aria-current=\"page\">", html);
+        Assert.Contains("data-manage-merchant", html);
+        Assert.Contains("<h1 class=\"h4 mb-1\">Contraseña y email</h1>", html);
+        Assert.Contains("Cambia tu contraseña y email", html);
+        // Menú: solo Contraseña y Correo.
+        Assert.Contains("id=\"change-password\"", html);
+        Assert.Contains("id=\"email\"", html);
+        Assert.DoesNotContain("id=\"profile\"", html);
+        Assert.DoesNotContain("Manage/ExternalLogins", html);
+        Assert.DoesNotContain(">Mi cuenta</h1>", html);
     }
+
+    [Fact]
+    public async Task Correo_no_pinta_el_cuadro_de_errores_vacio()
+    {
+        var client = await MerchantClientAsync(Email);
+
+        var html = await GetHtmlAsync(client, ManageEmail);
+
+        Assert.DoesNotContain("validation-summary", html);
+        Assert.Contains("id=\"change-email-button\"", html);
+    }
+
+    [Fact]
+    public async Task Contrasena_y_email_abre_con_el_plan_vencido()
+    {
+        // Con el plan vencido _MerchantLayout pintaría el banner, cuyas vistas no encuentra una Razor Page.
+        var client = await MerchantClientAsync(Email);
+        await SeedExpiredPlanAsync(Email);
+
+        var response = await client.GetAsync(ManageChangePassword);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("data-manage-merchant", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task El_vendedor_adicional_ve_Contrasena_y_email_con_su_barra()
+    {
+        const string sellerEmail = "vendedor-mas@ejemplo.com";
+        await CreateMerchantAsync(Email);
+        await SeedBasicPlanAsync(Email);
+        await CreateSellerAsync(sellerEmail, Email);
+        var client = await SellerClientAsync(sellerEmail);
+
+        var response = await client.GetAsync(ManageChangePassword);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("data-manage-merchant", html);
+        Assert.Contains("<a class=\"nav-link active\" href=\"/app/mas\" aria-current=\"page\">", html);
+        // Su barra: Cobrar · Ventas · Más, sin Inicio.
+        var tabbar = Regex.Match(html, "<nav class=\"tabbar[^\"]*\"[^>]*>(.*?)</nav>", RegexOptions.Singleline);
+        Assert.True(tabbar.Success, "Falta la barra inferior.");
+        Assert.Equal(["/app/cobrar", "/app/ventas", "/app/mas"],
+            Regex.Matches(tabbar.Groups[1].Value, "href=\"([^\"]*)\"").Select(m => m.Groups[1].Value).ToArray());
+    }
+
+    private const string ManageChangePassword = "/Identity/Account/Manage/ChangePassword";
+    private const string ManageEmail = "/Identity/Account/Manage/Email";
 
     /// <summary>Atributos <c>data-more-*</c> de los renglones del grupo, en orden.</summary>
     private static string[] RowsOf(string html, string groupId)
