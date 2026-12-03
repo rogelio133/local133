@@ -1,6 +1,6 @@
 # Notificaciones push
 
-Notas de implementación de la Fase 9 (diseño: [notificaciones_push_2026_12_02.md](../../actualizaciones/notificaciones_push_2026_12_02.md)). Léelas antes de tocar el push, el service worker o «Notificaciones», y actualízalas aquí si cambias algo de lo que describen. Hasta ahora: **9.1 Infraestructura** (2026-12-03).
+Notas de implementación de la Fase 9 (diseño: [notificaciones_push_2026_12_02.md](../../actualizaciones/notificaciones_push_2026_12_02.md)). Léelas antes de tocar el push, el service worker o «Notificaciones», y actualízalas aquí si cambias algo de lo que describen. Hasta ahora: **9.1 Infraestructura** y **9.2 Pago recibido** (2026-12-03).
 
 ## Envío
 
@@ -8,7 +8,7 @@ Notas de implementación de la Fase 9 (diseño: [notificaciones_push_2026_12_02.
 - `Application/Notifications/Push`:
   - `IPushSender.EnqueueAsync(PushAudience, PushMessage)`: **solo encola y nunca lanza**. El push es esfuerzo extra: no puede tumbar el webhook, un job ni una petición.
   - `PushMessage(title, body, url, tag, urgency, timeToLive)`: valida tamaños (título 60, cuerpo 180, JSON ≤ 3 KB) y que la URL sea **relativa** (`/…`, nunca `//host`). El JSON que llega al service worker es `{title, body, url, tag}`; `urgency` (`High` ⇒ encabezado `Urgency: high`) y `timeToLive` (24 h por defecto) van al servicio de push. Payload mínimo: nunca CLABE ni datos del pagador; celular siempre con `PhoneNumber.Mask`.
-  - `PushAudience`: `User(userId)` y `Device(userId, endpoint)`. Las de negocio y admin (`Owner`, `Member`, `Admins`) llegan con la 9.2 y la 9.3.
+  - `PushAudience`: `User(userId)` y `Device(userId, endpoint)`. Los avisos del negocio resuelven a sus usuarios (y sus preferencias) **antes** de encolar, porque el texto cambia por persona: no hay `Owner` ni `Member`. `Admins` llega con la 9.3.
 - `Infrastructure/Notifications/Push` (`AddWebPush`, desde `AddInfrastructure`):
   - `QueuedPushSender` → `PushQueue` (`Channel` acotado, `WebPush:QueueCapacity` = 1000; si se llena, se descarta con log) → `PushDispatcher` (`BackgroundService`, un mensaje a la vez, cada uno en su scope). Lo encolado se pierde si el sitio se reinicia (aceptable: el pago y el aviso en el sitio ya están guardados).
   - `PushDelivery` (scoped, público para las pruebas): resuelve la audiencia **solo a las suscripciones de la sesión vigente** (`join Users` con `SessionId == CurrentSessionId`) y aplica la respuesta: aceptado ⇒ `MarkSuccess`; 404/410 ⇒ se borra; otra falla (429, 5xx, timeout, excepción) ⇒ `MarkFailure`, y a la 5.ª seguida (`PushSubscription.MaxConsecutiveFailures`) se borra.
@@ -25,6 +25,15 @@ Notas de implementación de la Fase 9 (diseño: [notificaciones_push_2026_12_02.
   - al desactivar a un vendedor adicional (`SellerMemberActions.DeactivateAsync`, dentro de la transacción).
 - El mismo navegador con otro usuario u otra sesión **se reasigna** (upsert por `Endpoint`; `Reassign` reinicia las fallas). Con la sesión única cada usuario tiene a lo más un dispositivo vigente.
 
+## Pago recibido (M1, 9.2)
+
+- Disparo: `PaymentRecorder.RecordCodiPaymentAsync`, después de `ISaleNotifier`, **solo cuando la venta pasa a pagada** (`previousStatus != Paid`), con su propio `try/catch`. Cubre webhook, conciliación y reproceso del admin. Duplicados (`AlreadyRecorded`), pagos adicionales, `Ignored` y `Unmatched` no avisan; una venta vencida o cancelada que recibe pago sí.
+- `Infrastructure/Notifications/Push/PaymentPushNotifier` (`IPaymentPushNotifier`, nunca lanza): carga la venta, `Merchant.UserId`, el `MerchantMember` y las preferencias **sin filtro de tenant**, aplica `Domain/Notifications/PaymentPushRecipients.Resolve` y encola un `PushAudience.User` por destinatario:
+  - venta del dueño ⇒ dueño si tiene «Cobros»;
+  - venta de un vendedor adicional ⇒ el vendedor si está activo y tiene «Cobros», y el dueño si tiene «Cobros de tus vendedores adicionales» (D3). Los dos interruptores son **independientes**.
+- Texto (`Application/Notifications/Push/PaymentReceivedPush`): «Recibiste $150.00» (monto **del pago**, `C2` es-MX) o «Recibiste un pago» con «Ocultar montos»; cuerpo «Venta {Folio}» y, solo para el dueño cuando cobró un vendedor adicional, « · Cobró {SellerName}» (recortado a 60). URL `/app/ventas/{id}` (el vendedor adicional ve el detalle de las suyas), tag `sale-{id}` (M7 usará el mismo), urgencia alta, TTL 1 h.
+- Preferencias: `Domain/Notifications/NotificationPreferences` (tabla `NotificationPreferences`, una fila por usuario, `UserId` único, FK cascada, sin filtro de tenant). Sin fila valen `Defaults`: `Payments` y `PaymentsBySellers` encendidos, `HideAmounts` apagado. `INotificationPreferencesStore` (`GetAsync`, `SaveAsync` con upsert). Las subfases siguientes agregan sus columnas. No poner `HasDefaultValue(true)` en un `bool`: EF omite el `false` al insertar y la base pondría `true`.
+
 ## API y pantalla
 
 - `Controllers/PushApiController` (`/api/push`, política `PushSubscriber` = roles Merchant, Seller o Admin con el claim de sesión; antiforgery por el encabezado `RequestVerificationToken`, que es el nombre por defecto):
@@ -33,6 +42,8 @@ Notas de implementación de la Fase 9 (diseño: [notificaciones_push_2026_12_02.
   - `DELETE suscripciones` (`{endpoint}`) → 204 siempre; solo borra si es del usuario.
   - `POST prueba` (`{endpoint}`) → 202 y encola `Device` con `PushApiController.TestMessage`; 404 si el endpoint no es del usuario en su sesión vigente. Límite por usuario `aviso-de-prueba` (`Hosting/PushTestRateLimit`, `RateLimiting:PushTestPermitLimit`/`PushTestWindowSeconds`, 5 por minuto). Por eso `UseRateLimiter` va **después** de `UseAuthentication` en `Program.cs`.
 - `/app/notificaciones` (`Areas/Merchant/Controllers/NotificationsController`, política `MerchantArea`: dueño y vendedor adicional) y su renglón «Notificaciones» en «Tu cuenta» de Más (`data-more-notifications`, ícono `notifications` de `Home/_MoreIcon`, después de «Contraseña y email»). Estados en el HTML con `[data-push-state]`, ocultos; `push.js` muestra uno: `unavailable` (sin llaves, lo decide el servidor), `checking`, `unsupported`, `ios-install` (iPhone/iPad sin instalar), `denied`, `off` (botón Activar), `on` (etiqueta, «Enviar aviso de prueba», «Desactivar»). La pantalla del admin llega en la 9.3.
+- «Qué te avisamos» (9.2) en `/app/notificaciones`: `<form data-push-preferences>` con `form-switch` de Bootstrap (`data-pref-payments`, `data-pref-sellers`, `data-pref-hide-amounts`) y `POST /app/notificaciones/preferencias` (antiforgery, `TempData.NotifySuccess(NotificationsController.SavedMessage)`). «Cobros de tus vendedores adicionales» solo lo ve el dueño con algún `MerchantMember` (también desactivado); si no se muestra, el POST conserva lo guardado. Se ve aunque el push esté apagado o sin llaves.
+- Tarjeta P3 en la venta pagada (`Charge/Sale.cshtml`, solo con llaves VAPID): bloque `[data-paid-only]` con `[data-push-offer]` oculto, «Avisarme» (`data-push-offer-enable`) y «Ahora no» (`data-push-offer-dismiss`). La muestra `push.js` (ver abajo).
 - `Views/Shared/_PushSync.cshtml` (en `_MerchantLayout`): con llaves, un `<form hidden data-push-sync data-push-session>` con el token antiforgery y la huella de la sesión (16 hex del SHA-256 del id de sesión), y siempre `push.js`.
 
 ## JavaScript
@@ -40,6 +51,7 @@ Notas de implementación de la Fase 9 (diseño: [notificaciones_push_2026_12_02.
 - `wwwroot/js/push.js` (IIFE, sin npm):
   - **Resincroniza** en cada pantalla del vendedor: con permiso concedido y suscripción en el navegador, hace `POST suscripciones` solo si `localStorage['l133-push']` no es `huella|endpoint`. Así, al volver a entrar (sesión nueva, P1) el dispositivo se vuelve a registrar solo.
   - Activar: `Notification.requestPermission()` **directo en el toque** (Safari lo exige) → `GET clave-publica` → quita una suscripción vieja (otras llaves) → `pushManager.subscribe({userVisibleOnly: true, applicationServerKey})` → `POST`. Desactivar: `DELETE` y `unsubscribe()`. Prueba: `POST prueba`; con 404 se registra y reintenta una vez; con 429 avisa que espere.
+  - Tarjeta P3 (`[data-push-offer]`, 9.2): se muestra solo con `data-push-sync`, soporte, sin ser iPhone sin instalar, `Notification.permission === 'default'`, sin suscripción y sin `localStorage['l133-push-offer'] === 'done'`. «Avisarme» usa el mismo `enable()` (permiso en el toque); «Ahora no» o cualquier respuesta al permiso guardan `done` y la ocultan. `enable()` y `showState` ya no dependen de que exista `[data-push-page]`.
 - `wwwroot/sw.js` (al final): `push` (siempre `showNotification`; payload ilegible ⇒ «Tienes un aviso nuevo.»; `icon` `/icon-192.png`, `badge` `/img/push-badge-96.png`, `tag` con `renotify`), `notificationclick` (solo URLs relativas, si no `/app`; enfoca una ventana del sitio y navega, o abre una) y `pushsubscriptionchange` (vuelve a suscribir con las mismas opciones; el SW no tiene token, así que el servidor la recibe en la siguiente página con `push.js`). `PwaTests` exige que `sw.js` no tenga `.put(`.
 - Badge: `img/push-badge-96.png`, toldo blanco sobre transparente, generado por `tools/brand-assets.ps1` (`New-Badge`). Solo Web.
 
@@ -66,5 +78,5 @@ Notas de implementación de la Fase 9 (diseño: [notificaciones_push_2026_12_02.
 ## Pruebas
 
 - `Local133WebFactory`: `Factory.Push` (`FakePushSender`, registra lo encolado) y `Factory.PushTransport` (`FakeWebPushTransport`, resultado configurable), los dos se limpian en `ResetAsync`; llaves de prueba (`PushPublicKey`) para que la pantalla se vea disponible. Ninguna prueba llama a un servicio de push real.
-- Integración (SQL Server): `Push/PushApiTests`, `PushSessionTests`, `PushDeliveryTests` (base `PushTestBase`: `NewBrowser()` y `SendAsync` con el token de `/app/notificaciones` en el encabezado).
-- CI (sin SQL Server): `Push/WebPushTransportTests` (WireMock como servicio de push; descifra el `aes128gcm` como el navegador y revisa VAPID, `TTL` y `Urgency`), `Push/PushMessageTests`; unitarias `Notifications/PushSubscriptionTests` y `PushDeviceLabelTests`.
+- Integración (SQL Server): `Push/PushApiTests`, `PushSessionTests`, `PushDeliveryTests` (base `PushTestBase`: `NewBrowser()` y `SendAsync` con el token de `/app/notificaciones` en el encabezado). 9.2: `Push/PaymentPushTests` (base `SaleFlowTestBase`: webhooks firmados, vendedores adicionales, preferencias y la tarjeta P3; revisa `Factory.Push.Sent`) y la conciliación en `PaymentReconciliationJobTests`.
+- CI (sin SQL Server): `Push/WebPushTransportTests` (WireMock como servicio de push; descifra el `aes128gcm` como el navegador y revisa VAPID, `TTL` y `Urgency`), `Push/PushMessageTests`, `Push/PaymentReceivedPushTests`; unitarias `Notifications/PushSubscriptionTests`, `PushDeviceLabelTests`, `NotificationPreferencesTests` y `PaymentPushRecipientsTests`.

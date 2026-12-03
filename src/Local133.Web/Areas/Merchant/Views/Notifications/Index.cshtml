@@ -73,8 +73,41 @@
             </div>
         </div>
 
-        <p class="small text-body-secondary mt-3 mb-0">
+        <p class="small text-body-secondary mt-2 mb-4">
             Las notificaciones son por dispositivo: si entras a tu cuenta en otro celular, actívalas ahí.
         </p>
+
+        @* Preferencias (9.2): se guardan en la cuenta, aunque las notificaciones estén apagadas en este dispositivo. *@
+        <h2 class="h5 mb-2">Qué te avisamos</h2>
+        <form method="post" action="@Url.Content("~/app/notificaciones/preferencias")" class="card" data-push-preferences data-disable-on-submit>
+            @Html.AntiForgeryToken()
+            <div class="card-body">
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" role="switch" asp-for="Preferences.Payments" data-pref-payments />
+                    <label class="form-check-label" asp-for="Preferences.Payments">
+                        <span class="d-block fw-semibold">Cobros</span>
+                        <span class="d-block small text-body-secondary">Cada vez que te paguen una venta.</span>
+                    </label>
+                </div>
+                @if (Model.ShowSellersToggle)
+                {
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" asp-for="Preferences.PaymentsBySellers" data-pref-sellers />
+                        <label class="form-check-label" asp-for="Preferences.PaymentsBySellers">
+                            <span class="d-block fw-semibold">Cobros de tus vendedores adicionales</span>
+                            <span class="d-block small text-body-secondary">Te avisamos también cuando les pagan a ellos.</span>
+                        </label>
+                    </div>
+                }
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" role="switch" asp-for="Preferences.HideAmounts" data-pref-hide-amounts />
+                    <label class="form-check-label" asp-for="Preferences.HideAmounts">
+                        <span class="d-block fw-semibold">Ocultar montos</span>
+                        <span class="d-block small text-body-secondary">En la pantalla bloqueada verás «Recibiste un pago», sin el monto.</span>
+                    </label>
+                </div>
+                <button type="submit" class="btn btn-primary">Guardar</button>
+            </div>
+        </form>
     </div>
 </div>

@@ -1,7 +1,7 @@
 # Notificaciones push (2026-12-02)
 
 Diseño de las **notificaciones push** del vendedor (dueño y vendedores adicionales) y del admin, ordenadas por
-impacto. Las subfases están en la Fase 9 de `PLAN_DESARROLLO.md` (la 9.1 hecha el 2026-12-03), y la bitácora de cada
+impacto. Las subfases están en la Fase 9 de `PLAN_DESARROLLO.md` (la 9.1 y la 9.2 hechas el 2026-12-03), y la bitácora de cada
 una va en `log_plan/`. Las notas de implementación están en `docs/claude/notificaciones.md`.
 
 ## 1. Idea general
@@ -49,6 +49,8 @@ una va en `log_plan/`. Las notas de implementación están en `docs/claude/notif
 | D3 | Cobros de los vendedores adicionales | El dueño recibe «pago recibido» de los cobros de sus vendedores adicionales («Cobró Juan»). **Encendido por defecto, apagable** en sus preferencias. |
 | P1 | Suscripción y sesión única (2026-12-02, 9.1) | Confirmada como se propuso: usuario + sesión. |
 | P8 | Librería (2026-12-02, 9.1) | Confirmada: `Lib.Net.Http.WebPush` 3.3.1 (MIT; en net10 no trae BouncyCastle ni vulnerabilidades conocidas). |
+| P2 | Montos en la pantalla bloqueada (2026-12-03, 9.2) | Confirmada como se propuso: se ven; «Ocultar montos» apagado por defecto. |
+| P3 | Cuándo pedir el permiso (2026-12-03, 9.2) | Confirmada como se propuso. *(9.2: sin columna nueva; la tarjeta sale en la venta pagada mientras el dispositivo pueda recibirlas, el permiso esté sin pedir, no haya suscripción y no se haya descartado, recordado en `localStorage`.)* |
 
 ### Propuestas (confirmar antes de la subfase que las usa)
 
@@ -180,6 +182,9 @@ tiempo de P6), `Title`, `Body`, `Url`, `CreatedAt`, `EmailSentAt`, `ResolvedAt`,
     pago y el aviso ya están guardados).
   - `PushAudienceResolver`: convierte la audiencia en suscripciones vigentes (`SessionId == CurrentSessionId`),
     aplicando preferencias. Para el vendedor adicional exige `MerchantMember.IsActive`.
+    *(9.2: las preferencias y el vendedor activo se resuelven en cada notificador antes de encolar, porque el texto
+    cambia por persona; se encola un `PushAudience.User` por destinatario y no existen `Owner` ni `Member`.
+    «Cobros» y «Cobros de tus vendedores adicionales» son independientes.)*
   - `WebPushClient` (P8) con `HttpClientFactory`; 404/410 ⇒ borrar la suscripción; TTL de 1 hora para M1/M7 (un aviso
     de pago viejo ya no sirve) y de 24 horas para el resto; urgencia `high` en M1, M10 y A1–A5.
   - Nunca loguear el `Endpoint` completo ni las llaves (solo el host del servicio y el `Id`).

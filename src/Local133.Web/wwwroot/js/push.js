@@ -4,14 +4,19 @@
 //    la huella de la sesión para no repetir el POST en cada página.
 // 2. Pantalla «Notificaciones» ([data-push-page]): muestra el estado de este dispositivo ([data-push-state]) y los
 //    botones Activar, Desactivar y Enviar aviso de prueba. El permiso solo se pide con el toque del usuario.
+// 3. Tarjeta de la venta pagada ([data-push-offer], P3 de la 9.2): «¿Te avisamos cuando te paguen?». Solo se muestra si
+//    este dispositivo puede recibirlas, el permiso no se ha pedido, no hay suscripción y no se descartó antes; al
+//    aceptar, negar o tocar «Ahora no» ya no se vuelve a ofrecer en la venta (localStorage).
 // Las llamadas van a /api/push con la cookie y el token antiforgery en el encabezado RequestVerificationToken.
 (function () {
     'use strict';
 
     var STORE_KEY = 'l133-push';
+    var OFFER_KEY = 'l133-push-offer';
     var sync = document.querySelector('[data-push-sync]');
     var page = document.querySelector('[data-push-page]');
-    if (!sync && !page) {
+    var offer = document.querySelector('[data-push-offer]');
+    if (!sync && !page && !offer) {
         return;
     }
 
@@ -109,14 +114,12 @@
         return null;
     });
 
-    if (!page) {
-        return;
-    }
-
-    // 2. Pantalla «Notificaciones».
     var busy = false;
 
     function showState(name) {
+        if (!page) {
+            return;
+        }
         var states = page.querySelectorAll('[data-push-state]');
         for (var i = 0; i < states.length; i++) {
             states[i].hidden = states[i].getAttribute('data-push-state') !== name;
@@ -124,7 +127,7 @@
     }
 
     function setDevice(label) {
-        var device = page.querySelector('[data-push-device]');
+        var device = page ? page.querySelector('[data-push-device]') : null;
         if (device && label) {
             device.textContent = label;
         }
@@ -249,6 +252,47 @@
         });
     }
 
+    // 3. Tarjeta de la venta pagada (P3).
+    function offerDismissed() {
+        try { return window.localStorage.getItem(OFFER_KEY) === 'done'; } catch (e) { return false; }
+    }
+
+    function closeOffer() {
+        try { window.localStorage.setItem(OFFER_KEY, 'done'); } catch (e) { /* modo privado */ }
+        offer.hidden = true;
+    }
+
+    if (offer) {
+        // Sin sync no hay llaves ni sesión; en iPhone sin instalar no se puede pedir el permiso.
+        if (sync && supported && !(isIos && !standalone) && Notification.permission === 'default' && !offerDismissed()) {
+            synced.then(function (subscription) {
+                offer.hidden = !!subscription;
+            });
+        }
+
+        offer.addEventListener('click', function (event) {
+            var button = event.target.closest('[data-push-offer-enable], [data-push-offer-dismiss]');
+            if (!button) {
+                return;
+            }
+            if (button.hasAttribute('data-push-offer-dismiss')) {
+                closeOffer();
+                return;
+            }
+            withBusy(button, function () {
+                return enable().then(function () {
+                    // Concedido, negado o cerrado sin responder: no se vuelve a ofrecer aquí (sigue en «Notificaciones»).
+                    closeOffer();
+                });
+            });
+        });
+    }
+
+    if (!page) {
+        return;
+    }
+
+    // 2. Pantalla «Notificaciones».
     page.addEventListener('click', function (event) {
         var button = event.target.closest('[data-push-enable], [data-push-disable], [data-push-test]');
         if (!button) {

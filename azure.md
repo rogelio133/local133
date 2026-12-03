@@ -452,3 +452,7 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 - `sw.js` sigue sin huella y con `no-cache`: si se pone un CDN o Front Door delante, no cachearlo (los navegadores toman la versión nueva solos).
 - **Aviso de privacidad `2026-12-03`** (`LegalDocuments.CurrentPrivacyNoticeVersion`, compartido): publicar la portada y el portal desde el mismo commit, la portada antes o junto con el portal.
 - Sin jobs de Hangfire ni webhooks nuevos.
+
+### Fase 9.2 — Pago recibido
+- **Migración `NotificationPreferences`** (preferencias de notificaciones, una fila por usuario). Se aplica sola al arrancar el portal.
+- Sin configuración, secretos, jobs ni webhooks nuevos: el push de «pago recibido» sale del mismo webhook y de la conciliación, por la cola en memoria de la 9.1.

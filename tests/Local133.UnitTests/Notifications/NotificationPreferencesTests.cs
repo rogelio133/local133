@@ -1,0 +1,39 @@
+using Local133.Domain.Notifications;
+
+namespace Local133.UnitTests.Notifications;
+
+/// <summary>Preferencias de notificaciones (9.2): valores por defecto y cambios.</summary>
+public class NotificationPreferencesTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 3, 18, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Por_defecto_avisa_los_cobros_y_muestra_los_montos()
+    {
+        var preferences = NotificationPreferences.Defaults("user-1");
+
+        Assert.Equal("user-1", preferences.UserId);
+        Assert.True(preferences.Payments);
+        Assert.True(preferences.PaymentsBySellers);
+        Assert.False(preferences.HideAmounts);
+    }
+
+    [Fact]
+    public void Sin_usuario_no_hay_preferencias()
+    {
+        Assert.Throws<ArgumentException>(() => NotificationPreferences.Defaults(" "));
+    }
+
+    [Fact]
+    public void Update_cambia_los_tres_interruptores()
+    {
+        var preferences = NotificationPreferences.Defaults("user-1");
+
+        preferences.Update(payments: false, paymentsBySellers: false, hideAmounts: true, Now);
+
+        Assert.False(preferences.Payments);
+        Assert.False(preferences.PaymentsBySellers);
+        Assert.True(preferences.HideAmounts);
+        Assert.Equal(Now, preferences.UpdatedAt);
+    }
+}

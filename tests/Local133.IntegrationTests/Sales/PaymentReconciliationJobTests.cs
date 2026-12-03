@@ -42,6 +42,8 @@ public class PaymentReconciliationJobTests(Local133WebFactory factory) : SaleFlo
         Assert.Equal(SaleStatus.Paid, reloaded.Status);
         Assert.NotNull(reloaded.PaymentCheckedAt);
         Assert.Equal((sale.MerchantId, sale.Id, (int?)null), Assert.Single(Factory.Notifier.Notifications));
+        // 9.2: la conciliación también manda «pago recibido» por push.
+        Assert.Equal("Recibiste $150.00", Assert.Single(Factory.Push.Sent).Message.Title);
     }
 
     [Theory]

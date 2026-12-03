@@ -76,6 +76,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     /// </summary>
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
 
+    /// <summary>Preferencias de notificaciones (9.2; una fila por usuario, sin filtro como las suscripciones).</summary>
+    public DbSet<NotificationPreferences> NotificationPreferences => Set<NotificationPreferences>();
+
     /// <summary>Bitácora de cambios del admin (6.2; sin filtro: no la lee ningún vendedor).</summary>
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 

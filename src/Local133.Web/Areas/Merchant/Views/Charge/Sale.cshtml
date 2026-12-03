@@ -1,6 +1,9 @@
 @using Local133.Web.Areas.Merchant.Controllers
 @using Local133.Web.Areas.Merchant.Models
 @using Local133.Web.Hubs
+@using Local133.Infrastructure.Notifications.Push
+@using Microsoft.Extensions.Options
+@inject IOptionsMonitor<WebPushOptions> WebPush
 @model SaleQrViewModel
 @{
     ViewData["Title"] = $"Venta {Model.Folio}";
@@ -71,6 +74,26 @@
         <div class="mx-auto mb-3 sale-receipt @(Model.IsPaid ? null : "d-none")" data-paid-only>
             <partial name="_ReceiptShare" model="Model.Receipt" />
         </div>
+
+        @if (WebPush.CurrentValue.IsConfigured)
+        {
+            @* P3 (9.2): ofrecer las notificaciones después de un cobro pagado. push.js quita el hidden solo si este
+               dispositivo puede recibirlas, el permiso no se ha pedido, no hay suscripción y no se descartó antes. *@
+            <div class="mx-auto mb-3 @(Model.IsPaid ? null : "d-none")" data-paid-only>
+                <div class="card text-start" data-push-offer hidden>
+                    <div class="card-body">
+                        <p class="fw-bold mb-1"><i class="bi bi-bell me-1" aria-hidden="true"></i> ¿Te avisamos cuando te paguen?</p>
+                        <p class="small text-body-secondary mb-3">Te llega una notificación con cada cobro, aunque tengas la app cerrada.</p>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-primary" data-push-offer-enable>
+                                <i class="bi bi-bell me-1" aria-hidden="true"></i> Avisarme
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" data-push-offer-dismiss>Ahora no</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
 
         @if (Model.ShowQr)
         {
