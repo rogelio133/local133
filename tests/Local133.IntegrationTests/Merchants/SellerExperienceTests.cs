@@ -63,6 +63,14 @@ public class SellerExperienceTests(Local133WebFactory factory) : SaleFlowTestBas
             Assert.DoesNotContain(link, html);
         }
 
+        // Lista agrupada (ajustes 2026-12-02): solo «Tu cuenta», con sus tres opciones; sin «Tu negocio».
+        Assert.DoesNotContain("more-business", html);
+        var account = Regex.Match(html, "<section class=\"more-group\" aria-labelledby=\"more-account\">(.*?)</section>", RegexOptions.Singleline);
+        Assert.True(account.Success, "No está el grupo «Tu cuenta».");
+        Assert.Equal(
+            ["data-more-account", "data-more-install", "data-more-logout"],
+            Regex.Matches(account.Groups[1].Value, "data-more-(?!list\\b)[a-z-]+").Select(m => m.Value).ToArray());
+
         // El dueño no tiene «Cerrar sesión» en «Más» (lo tiene en la barra superior) y sí sus tarjetas.
         var ownerHtml = await GetHtmlAsync(owner, "/app/mas");
         Assert.DoesNotContain("data-more-logout", ownerHtml);
@@ -76,7 +84,7 @@ public class SellerExperienceTests(Local133WebFactory factory) : SaleFlowTestBas
         await CreateSellerAsync(SellerEmail, Email);
         var seller = await SellerClientAsync(SellerEmail);
         var html = await GetHtmlAsync(seller, "/app/mas");
-        var action = Regex.Match(html, "<form class=\"h-100\"[^>]*action=\"([^\"]+)\"");
+        var action = Regex.Match(html, "<form class=\"more-form\"[^>]*action=\"([^\"]+)\"");
         Assert.True(action.Success, "No está el formulario de «Cerrar sesión».");
         var url = WebUtility.HtmlDecode(action.Groups[1].Value);
         Assert.StartsWith("/Identity/Account/Logout", url);

@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Local133.Application.Subscriptions;
-using Local133.Domain.Settings;
 using Local133.Domain.Subscriptions;
 using Local133.IntegrationTests.Infrastructure;
 using Local133.IntegrationTests.Sales;
@@ -105,33 +104,6 @@ public abstract class SubscriptionPaymentTestBase(Local133WebFactory factory) : 
         change(await db.SubscriptionCharges.IgnoreQueryFilters().SingleAsync(c => c.Id == id));
         await db.SaveChangesAsync();
     });
-
-    /// <summary>
-    /// Cambia <c>SystemSettings</c> durante <paramref name="action"/> y lo restablece al final (Respawn no limpia esa
-    /// tabla: un cambio sin restablecer contamina a las demás pruebas).
-    /// </summary>
-    protected async Task WithSettingsAsync(Action<SystemSettings> change, Func<Task> action)
-    {
-        var original = await WithDbAsync(db => db.SystemSettings.AsNoTracking().SingleAsync(s => s.Id == SystemSettings.SingletonId));
-        await WithDbAsync(async db =>
-        {
-            change(await db.SystemSettings.SingleAsync(s => s.Id == SystemSettings.SingletonId));
-            await db.SaveChangesAsync();
-        });
-        try
-        {
-            await action();
-        }
-        finally
-        {
-            await WithDbAsync(async db =>
-            {
-                var settings = await db.SystemSettings.SingleAsync(s => s.Id == SystemSettings.SingletonId);
-                db.Entry(settings).CurrentValues.SetValues(original);
-                await db.SaveChangesAsync();
-            });
-        }
-    }
 
     /// <summary>Webhook <c>payment_link.status_updated</c> del cargo, con la metadata que le pusimos al crear el link.</summary>
     protected static string LinkWebhookBody(

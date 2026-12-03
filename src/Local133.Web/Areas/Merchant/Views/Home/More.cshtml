@@ -1,67 +1,91 @@
+@using Local133.Web.Areas.Merchant.Models
+@model MoreViewModel
 @{
     ViewData["Title"] = "Más";
-    // Vendedor adicional (8.6): solo «Contraseña y acceso», «Notificaciones» (9.1), «Instalar app» y «Cerrar sesión». Las tarjetas del dueño
+    // «Más» usa las fuentes de la portada (Baloo 2 + Nunito Sans): _Head las carga solo con esta bandera.
+    ViewData["MoreFonts"] = true;
+    // Vendedor adicional (8.6): solo «Contraseña y acceso», «Instalar app» y «Cerrar sesión». Los renglones del dueño
     // lo llevarían a «Acceso denegado» (política MerchantOwner).
     var isOwner = User.IsInRole(Local133.Application.Auth.Roles.Merchant);
+    var soonBadge = new ViewDataDictionary(ViewData) { ["ComingSoonClass"] = "more-soon" };
 }
-@* «Más» con tarjetas (ajustes 2026-11-26, punto 11): 2 por fila en el celular y 3 desde md. Cada tarjeta es la liga
-   completa; el color del ícono de la esquina sale de $more-card-colors (Styles/site.scss). «Instalar app» (PWA, punto 12) va
-   oculta: pwa.js la muestra solo si el navegador puede instalar la app (o en iOS, con el modal de instrucciones). *@
-<h1 class="h4 mb-3">Más</h1>
-<ul class="row row-cols-2 row-cols-md-3 g-3 list-unstyled mb-3" data-more-cards>
+@* «Más» como lista agrupada (ajustes 2026-12-02, diseño «Propuesta 1»): renglones con ícono, título, subtítulo y flecha
+   en «Tu negocio» y «Tu cuenta», con los tokens de la portada (Styles/_more.scss). «Invita y gana» es una tarjeta
+   oscura sticky: hija directa de .more-page para flotar sobre la barra inferior y quedarse en su lugar al final.
+   «Instalar app» (PWA) va oculta: pwa.js la muestra solo si el navegador puede instalar la app (o en iOS, con el
+   modal de instrucciones). Centrada en la misma columna que las demás pantallas (col-md-10 col-lg-8). *@
+<div class="row justify-content-center">
+<div class="more-page col-md-10 col-lg-8">
+    <header class="more-head">
+        <h1 class="more-title">Más</h1>
+        <p class="more-lead">Ajustes de tu negocio y tu cuenta</p>
+    </header>
+
     @if (isOwner)
     {
-        <li class="col">
-            <a class="more-card more-card-profile" href="~/app/mi-informacion" data-more-profile>
-                <i class="bi bi-person-vcard more-card-art" aria-hidden="true"></i>
-                <span class="more-card-title">Mi información</span>
-                <span class="more-card-text">Tu nombre, tu negocio y tu logo.</span>
-            </a>
-        </li>
-        <li class="col">
-            <a class="more-card more-card-plan" href="~/app/plan" data-more-plan>
-                <i class="bi bi-stars more-card-art" aria-hidden="true"></i>
-                <span class="more-card-title">Mi plan</span>
-                <span class="more-card-text">Tu plan y lo que incluye Pro.</span>
-            </a>
-        </li>
-        <li class="col">
-            <a class="more-card more-card-products" href="~/app/productos" data-more-products>
-                <i class="bi bi-box-seam more-card-art" aria-hidden="true"></i>
-                <span class="more-card-title">Productos</span>
-                <span class="more-card-text">Tu catálogo con precios y fotos.</span>
-            </a>
-        </li>
-        <li class="col">
-            <a class="more-card more-card-storefront" href="~/app/tienda" data-more-storefront>
-                <i class="bi bi-shop more-card-art" aria-hidden="true"></i>
-                <span class="more-card-title">Catálogo en línea</span>
-                <span class="more-card-text">Comparte tus productos con una liga.</span>
-            </a>
-        </li>
-        <li class="col">
-            <a class="more-card more-card-bank-account" href="~/app/cuenta-bancaria" data-more-bank-account>
-                <i class="bi bi-bank more-card-art" aria-hidden="true"></i>
-                <span class="more-card-title">Cuenta bancaria</span>
-                <span class="more-card-text">La CLABE donde recibes tus cobros.</span>
-            </a>
-        </li>
-        @* Vendedores adicionales (8.4). *@
-        <li class="col">
-            <a class="more-card more-card-sellers" href="~/app/vendedores" data-more-sellers>
-                <i class="bi bi-people more-card-art" aria-hidden="true"></i>
-                <span class="more-card-title">Vendedores adicionales</span>
-                <span class="more-card-text">Quien te ayuda cobra desde su celular.</span>
-            </a>
-        </li>
-        <li class="col">
-            <a class="more-card more-card-invite" href="~/app/invita" data-more-invite>
-                <i class="bi bi-gift more-card-art" aria-hidden="true"></i>
-                <span class="more-card-title">Invita y gana</span>
-                <span class="more-card-text">Gana días de tu plan por cada invitado.</span>
-            </a>
-        </li>
+        <section class="more-group" aria-labelledby="more-business">
+            <h2 class="more-group-title" id="more-business">Tu negocio</h2>
+            <ul class="more-list list-unstyled" data-more-list>
+                <partial name="_MoreRow" model='new MoreRowViewModel("~/app/mi-informacion", "profile", "Mi información", "Tu nombre, tu negocio y tu logo.", "data-more-profile")' />
+                <partial name="_MoreRow" model='new MoreRowViewModel("~/app/productos", "products", "Productos", "Tu catálogo con precios y fotos.", "data-more-products")' />
+                <partial name="_MoreRow" model='new MoreRowViewModel("~/app/tienda", "storefront", "Catálogo en línea", "Comparte tus productos con una liga.", "data-more-storefront")' />
+                @* Vendedores adicionales (8.4). *@
+                <partial name="_MoreRow" model='new MoreRowViewModel("~/app/vendedores", "sellers", "Vendedores adicionales", "Quien te ayuda cobra desde su celular.", "data-more-sellers")' />
+                <li>
+                    @* QR impreso del puesto (2.7): función de Pro anunciada, todavía no existe (no es liga). *@
+                    <div class="more-row is-disabled" aria-disabled="true" data-more-static-qr>
+                        <span class="more-row-icon"><partial name="_MoreIcon" model='"static-qr"' /></span>
+                        <span class="more-row-body">
+                            <span class="more-row-title">QR de tu puesto</span>
+                            <span class="more-row-text">Un QR impreso para tu puesto.</span>
+                        </span>
+                        <partial name="_ComingSoonBadge" view-data="soonBadge" />
+                    </div>
+                </li>
+            </ul>
+        </section>
     }
+
+    <section class="more-group" aria-labelledby="more-account">
+        <h2 class="more-group-title" id="more-account">Tu cuenta</h2>
+        <ul class="more-list list-unstyled" data-more-list>
+            @if (isOwner)
+            {
+                <partial name="_MoreRow" model='new MoreRowViewModel("~/app/plan", "plan", "Mi plan", "Tu plan y lo que incluye Pro.", "data-more-plan", Model.PlanLabel, Model.PlanBadgeClass)' />
+                <partial name="_MoreRow" model='new MoreRowViewModel("~/app/cuenta-bancaria", "bank-account", "Cuenta bancaria", "La CLABE donde recibes tus cobros.", "data-more-bank-account")' />
+            }
+            @* Única entrada a «Mi cuenta» (punto 4): ChangePassword manda a SetPassword si la cuenta no tiene contraseña,
+               y su menú trae «Cuentas externas». *@
+            <partial name="_MoreRow" model='new MoreRowViewModel("~/Identity/Account/Manage/ChangePassword", "account", "Contraseña y acceso", "Cambia tu contraseña y tus cuentas ligadas.", "data-more-account")' />
+            <li data-pwa-install hidden>
+                <button type="button" class="more-row" data-more-install>
+                    <span class="more-row-icon"><partial name="_MoreIcon" model='"install"' /></span>
+                    <span class="more-row-body">
+                        <span class="more-row-title">Instalar app</span>
+                        <span class="more-row-text">Ten Local133 en tu pantalla de inicio.</span>
+                    </span>
+                    <partial name="_MoreIcon" model='"chevron"' />
+                </button>
+            </li>
+            @if (!isOwner)
+            {
+                @* El vendedor adicional también tiene «Salir» en la barra superior; aquí queda a la mano en el celular. *@
+                <li>
+                    <form class="more-form" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Content("~/")" method="post" data-disable-on-submit>
+                        <button type="submit" class="more-row" data-more-logout>
+                            <span class="more-row-icon"><partial name="_MoreIcon" model='"logout"' /></span>
+                            <span class="more-row-body">
+                                <span class="more-row-title">Cerrar sesión</span>
+                                <span class="more-row-text">Sal de tu cuenta en este dispositivo.</span>
+                            </span>
+                            <partial name="_MoreIcon" model='"chevron"' />
+                        </button>
+                    </form>
+                </li>
+            }
+        </ul>
+    </section>
+
     <li class="col">
         @* Única entrada del vendedor a «Mi cuenta» (punto 4): ChangePassword manda a SetPassword si la cuenta no tiene
            contraseña, y su menú trae «Cuentas externas». *@
@@ -89,32 +113,22 @@
     </li>
     @if (isOwner)
     {
-        <li class="col">
-            @* QR impreso del puesto (2.7): función de Pro anunciada, todavía no existe. *@
-            <div class="more-card is-disabled" data-more-static-qr>
-                <i class="bi bi-qr-code more-card-art" aria-hidden="true"></i>
-                <span class="more-card-title">QR de tu puesto</span>
-                <span class="more-card-text">Un QR impreso para tu puesto.</span>
-                <span><partial name="_ComingSoonBadge" /></span>
-            </div>
-        </li>
+        <a class="more-invite" href="~/app/invita" data-more-invite>
+            <span class="more-invite-icon"><partial name="_MoreIcon" model='"invite"' /></span>
+            <span class="more-row-body">
+                <span class="more-invite-title">Invita y gana</span>
+                <span class="more-invite-text">Gana días de tu plan por cada invitado.</span>
+            </span>
+            @if (Model.ReferralRewardDays > 0)
+            {
+                <span class="more-invite-days" aria-label="@Model.RewardAriaLabel" data-more-reward-days>+@Model.ReferralRewardDays</span>
+            }
+        </a>
     }
-    else
-    {
-        @* El vendedor adicional también tiene «Salir» en la barra superior; aquí queda a la mano en el celular. *@
-        <li class="col">
-            <form class="h-100" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Content("~/")" method="post" data-disable-on-submit>
-                <button type="submit" class="more-card more-card-logout" data-more-logout>
-                    <i class="bi bi-box-arrow-right more-card-art" aria-hidden="true"></i>
-                    <span class="more-card-title">Cerrar sesión</span>
-                    <span class="more-card-text">Sal de tu cuenta en este dispositivo.</span>
-                </button>
-            </form>
-        </li>
-    }
-</ul>
+</div>
+</div>
 
-@* iOS no tiene beforeinstallprompt: la tarjeta «Instalar app» abre estas instrucciones (pwa.js). *@
+@* iOS no tiene beforeinstallprompt: «Instalar app» abre estas instrucciones (pwa.js). *@
 <div class="modal fade" id="pwa-ios-modal" tabindex="-1" aria-labelledby="pwa-ios-modal-title" aria-hidden="true" data-pwa-ios-modal>
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">

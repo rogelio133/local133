@@ -1080,3 +1080,6 @@ a.checkout-step-link:focus-visible {
   object-fit: cover;
   background-color: var(--bs-body-bg);
 }
+
+// «Más» como lista agrupada (ajustes 2026-12-02): fuentes y tokens de la portada, solo en .more-page.
+@import "more";

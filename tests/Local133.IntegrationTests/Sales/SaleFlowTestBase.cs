@@ -9,6 +9,7 @@ using Local133.Domain.BankAccounts;
 using Local133.Domain.Merchants;
 using Local133.Domain.Pey;
 using Local133.Domain.Sales;
+using Local133.Domain.Settings;
 using Local133.Infrastructure.Persistence;
 using Local133.Infrastructure.Webhooks;
 using Local133.IntegrationTests.Infrastructure;
@@ -182,6 +183,33 @@ public abstract class SaleFlowTestBase(Local133WebFactory factory) : WebTestBase
     {
         using var scope = Factory.Services.CreateScope();
         return await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    /// <summary>
+    /// Cambia <c>SystemSettings</c> durante <paramref name="action"/> y lo restablece al final (Respawn no limpia esa
+    /// tabla: un cambio sin restablecer contamina a las demás pruebas).
+    /// </summary>
+    protected async Task WithSettingsAsync(Action<SystemSettings> change, Func<Task> action)
+    {
+        var original = await WithDbAsync(db => db.SystemSettings.AsNoTracking().SingleAsync(s => s.Id == SystemSettings.SingletonId));
+        await WithDbAsync(async db =>
+        {
+            change(await db.SystemSettings.SingleAsync(s => s.Id == SystemSettings.SingletonId));
+            await db.SaveChangesAsync();
+        });
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                var settings = await db.SystemSettings.SingleAsync(s => s.Id == SystemSettings.SingletonId);
+                db.Entry(settings).CurrentValues.SetValues(original);
+                await db.SaveChangesAsync();
+            });
+        }
     }
 
     protected static async Task<Merchant> MerchantOfAsync(AppDbContext db, string email)
