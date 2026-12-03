@@ -1,6 +1,7 @@
 using Local133.Application.BankAccounts;
 using Local133.Application.Merchants;
 using Local133.Application.Notifications;
+using Local133.Application.Notifications.Push;
 using Local133.Application.Payments;
 using Local133.Application.Products;
 using Local133.Application.Sales;
@@ -106,6 +107,9 @@ public static class DependencyInjection
         services.AddScoped<INotificationService, NotificationService>();
         // Notificaciones push (9.1): cola en memoria y envío con VAPID (WebPush:*; sin llaves no se manda nada).
         services.AddWebPush(configuration);
+        // Pago recibido (9.2): preferencias por usuario y el push de la venta pagada.
+        services.AddScoped<INotificationPreferencesStore, NotificationPreferencesStore>();
+        services.AddScoped<IPaymentPushNotifier, PaymentPushNotifier>();
         // Resumen mensual del día 1 (5.7 lo llama; 5.10: aviso y correo). La clase concreta también se registra para que
         // las pruebas la usen aunque cambien la interfaz por un registrador.
         services.AddScoped<MonthlySummaryNotifier>();

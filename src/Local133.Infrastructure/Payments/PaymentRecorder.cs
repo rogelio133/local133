@@ -1,4 +1,5 @@
 using System.Globalization;
+using Local133.Application.Notifications.Push;
 using Local133.Application.Payments;
 using Local133.Application.Sales;
 using Local133.Application.Subscriptions;
@@ -13,13 +14,15 @@ namespace Local133.Infrastructure.Payments;
 
 /// <summary>
 /// Pago CoDi recibido (QR o notificación push) ⇒ <see cref="Payment"/> + venta pagada, en un
-/// solo guardado; luego empieza la prueba de Pro si es su primer cobro (5.13) y avisa al vendedor en tiempo real.
+/// solo guardado; luego empieza la prueba de Pro si es su primer cobro (5.13) y avisa al vendedor en tiempo real y,
+/// cuando la venta pasa a pagada, con una notificación push (M1, 9.2).
 /// Idempotente por <c>transactionId</c> (índice único). Sin dependencia de la sesión: lo usan los webhooks y la
 /// conciliación (2.9).
 /// </summary>
 internal sealed class PaymentRecorder(
     AppDbContext db,
     ISaleNotifier notifier,
+    IPaymentPushNotifier paymentPush,
     IChargeLimitAlerts limitAlerts,
     ITrialStarter trialStarter,
     TimeProvider clock,
@@ -129,6 +132,20 @@ internal sealed class PaymentRecorder(
         {
             // El pago ya quedó guardado; la vista también lo detecta con polling.
             logger.LogWarning(ex, "No se pudo avisar en tiempo real del pago de la venta {SaleId}", sale.Id);
+        }
+
+        if (previousStatus != SaleStatus.Paid)
+        {
+            // Notificación push (M1): solo al pasar a pagada (un pago adicional no vuelve a avisar). Solo encola: no espera
+            // al servicio de push. Nunca tumba el pago.
+            try
+            {
+                await paymentPush.PaymentReceivedAsync(sale.Id, payment.Amount, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "No se pudo avisar por push del pago de la venta {SaleId}", sale.Id);
+            }
         }
 
         if (previousStatus != SaleStatus.Paid)
