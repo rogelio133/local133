@@ -22,7 +22,7 @@ public partial class DirectSaleTests(Local133WebFactory factory) : WebTestBase(f
     private const string TestClabe = "012180015826225713";
 
     [Fact]
-    public async Task Vendedor_activo_ve_el_formulario_con_un_centavo_por_defecto()
+    public async Task Vendedor_activo_ve_el_formulario_con_el_monto_vacio()
     {
         var client = await ActiveMerchantAsync(Email);
 
@@ -30,7 +30,8 @@ public partial class DirectSaleTests(Local133WebFactory factory) : WebTestBase(f
 
         Assert.Contains("data-charge-form", html);
         Assert.Contains("name=\"Input.Amount\"", html);
-        Assert.Contains("value=\"0.01\"", html);
+        Assert.Contains("placeholder=\"0.00\"", html);
+        Assert.Matches(new Regex("name=\"Input.Amount\"[^>]*value=\"\""), html);
         Assert.Contains("inputmode=\"decimal\"", html);
         Assert.Contains("data-amount-input", html);
         Assert.Contains($"data-val-regex-pattern=\"{ChargeInputPattern}\"", html);
