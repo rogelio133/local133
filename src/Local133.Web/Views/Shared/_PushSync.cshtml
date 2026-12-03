@@ -1,0 +1,19 @@
+@using System.Security.Cryptography
+@using System.Text
+@using Local133.Application.Auth
+@using Local133.Infrastructure.Notifications.Push
+@using Microsoft.Extensions.Options
+@inject IOptionsMonitor<WebPushOptions> WebPush
+@* Notificaciones push (9.1). push.js usa este token antiforgery (encabezado RequestVerificationToken) y la huella de
+   la sesión: si el navegador ya tiene permiso y suscripción pero el servidor no la tiene para esta sesión (sesión nueva,
+   P1), la vuelve a registrar sola. La huella son 16 caracteres del SHA-256 del id de sesión: no sirve para obtenerlo.
+   Sin llaves VAPID no se pinta nada. *@
+@{
+    var sessionId = User.FindFirst(AppClaimTypes.SessionId)?.Value;
+}
+@if (WebPush.CurrentValue.IsConfigured && !string.IsNullOrEmpty(sessionId))
+{
+    var sessionTag = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sessionId)))[..16].ToLowerInvariant();
+    <form hidden data-push-sync data-push-session="@sessionTag">@Html.AntiForgeryToken()</form>
+}
+<script src="~/js/push.js" asp-append-version="true"></script>

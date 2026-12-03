@@ -1,8 +1,8 @@
 # Notificaciones push (2026-12-02)
 
 Diseño de las **notificaciones push** del vendedor (dueño y vendedores adicionales) y del admin, ordenadas por
-impacto. Las subfases están en la Fase 9 de `PLAN_DESARROLLO.md` (ninguna hecha todavía), y la bitácora de cada una
-va en `log_plan/`.
+impacto. Las subfases están en la Fase 9 de `PLAN_DESARROLLO.md` (la 9.1 hecha el 2026-12-03), y la bitácora de cada
+una va en `log_plan/`. Las notas de implementación están en `docs/claude/notificaciones.md`.
 
 ## 1. Idea general
 
@@ -47,6 +47,8 @@ va en `log_plan/`.
 | D1 | Alcance | **Todas** las notificaciones del catálogo (sección 4), repartidas en subfases ordenadas por impacto. |
 | D2 | Canal de las críticas del admin | **Push + correo** (Resend). Sin Telegram. |
 | D3 | Cobros de los vendedores adicionales | El dueño recibe «pago recibido» de los cobros de sus vendedores adicionales («Cobró Juan»). **Encendido por defecto, apagable** en sus preferencias. |
+| P1 | Suscripción y sesión única (2026-12-02, 9.1) | Confirmada como se propuso: usuario + sesión. |
+| P8 | Librería (2026-12-02, 9.1) | Confirmada: `Lib.Net.Http.WebPush` 3.3.1 (MIT; en net10 no trae BouncyCastle ni vulnerabilidades conocidas). |
 
 ### Propuestas (confirmar antes de la subfase que las usa)
 
@@ -120,7 +122,11 @@ de A2.
 
 ## 5. Modelo de datos
 
-### `PushSubscription` (nueva, en Infrastructure)
+### `PushSubscription` (nueva, en Domain)
+
+*(9.1: va en `Domain/Notifications/Push`, como el resto de las entidades; la FK a `AspNetUsers` se configura en
+Infrastructure. Con la sesión única, cada usuario tiene a lo más un dispositivo vigente: «Notificaciones» muestra «este
+dispositivo», no una lista.)*
 
 **No** es entidad de negocio ni lleva filtro de tenant: pertenece a un usuario (dueño, vendedor adicional o admin) y
 siempre se consulta por `UserId`.
@@ -221,7 +227,8 @@ tiempo de P6), `Title`, `Body`, `Url`, `CreatedAt`, `EmailSentAt`, `ResolvedAt`,
   - `push`: `showNotification(title, { body, icon, badge, tag, data: { url } })`. Siempre muestra algo
     (`userVisibleOnly`).
   - `notificationclick`: enfoca una ventana del sitio y navega a `data.url`, o abre una nueva. Solo URLs relativas.
-  - `pushsubscriptionchange`: vuelve a suscribir y hace `POST` al servidor.
+  - `pushsubscriptionchange`: vuelve a suscribir. *(9.1: sin `POST`, porque el service worker no tiene token
+    antiforgery; `push.js` la manda al servidor en la siguiente página.)*
 - `wwwroot/js/push.js`: detecta soporte (`PushManager`), iOS sin instalar (`navigator.standalone`), pide el permiso con
   el toque, suscribe con la clave pública y sincroniza con el servidor. Mismo estilo que `pwa.js` (sin npm).
 - Ícono `badge` monocromático de 96 px (nuevo, junto a los del bloque 1 de la PWA).
