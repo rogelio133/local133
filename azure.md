@@ -144,6 +144,14 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 - **Migración `MerchantActivationEmail`** (agrega `Merchants.ActivationEmailSentAt`, nula, no destructiva). Se aplica sola al arrancar.
 - Sin recursos ni secretos nuevos. El envío sigue por Resend (`Resend__ApiKey`).
 
+### Fase 5.2 — CLABE única
+- **Migración `UniqueClabe`** (no destructiva): crea el índice único filtrado `IX_BankAccounts_Clabe` (`WHERE [CodiStatus] <> 'Error'`). Antes revisa si hay CLABEs repetidas fuera de `Error`. Si las hay, se detiene con `THROW 50000` («UniqueClabe: hay CLABEs repetidas…»), y el portal **no arranca**, porque las migraciones se aplican al arrancar.
+- **Antes de publicar**, correr en Azure SQL la consulta de repetidas y depurarlas a mano (con el vendedor y una aclaración, nunca a ciegas). Debe regresar 0 filas:
+  `SELECT Clabe, COUNT(*) FROM BankAccounts WHERE CodiStatus <> 'Error' GROUP BY Clabe HAVING COUNT(*) > 1;`
+  Según el usuario (2026-12-03), producción ya tiene CLABEs únicas. Aun así, conviene correrla justo antes de publicar.
+- Desde aquí, la CLABE de prueba de Pey (`012180015826225713`) solo la puede tener un vendedor por base.
+- Sin recursos, App Settings, secretos, jobs ni webhooks nuevos.
+
 ### Fase 5.3 — Planes y vigencia
 - **Migración `Subscriptions`** (no destructiva). Hace tres cosas:
   - agrega 15 columnas a `SystemSettings`, con los precios, la prueba, los límites del gratuito y los referidos, y llena sus valores por defecto;

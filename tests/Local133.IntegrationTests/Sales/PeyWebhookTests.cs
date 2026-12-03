@@ -325,7 +325,7 @@ public class PeyWebhookTests(Local133WebFactory factory) : SaleFlowTestBase(fact
         {
             var merchant = await MerchantOfAsync(db, Email);
             merchant.Status = MerchantStatus.BankAccountInReview;
-            var account = BankAccount.Submit(merchant.Id, "Ramón Orraca Lascurain", TestClabe, "Puesto", PeyEntity.Person,
+            var account = BankAccount.Submit(merchant.Id, "Ramón Orraca Lascurain", TestClabes.For(merchant.Id), "Puesto", PeyEntity.Person,
                 peyId, PeyCodiStatus.Processing, DateTimeOffset.UtcNow.AddDays(-1));
             db.BankAccounts.Add(account);
             await db.SaveChangesAsync();
@@ -348,8 +348,8 @@ public class PeyWebhookTests(Local133WebFactory factory) : SaleFlowTestBase(fact
         var sent = Assert.Single(ActivationEmails());
         Assert.Equal(Email, sent.To);
         Assert.Equal(ActivationEmailLink, sent.Link);
-        Assert.Contains("•••• 5713", System.Net.WebUtility.HtmlDecode(sent.Html));
-        Assert.DoesNotContain(TestClabe, sent.Html);
+        Assert.Contains(Clabe.Mask(account.Clabe), System.Net.WebUtility.HtmlDecode(sent.Html));
+        Assert.DoesNotContain(account.Clabe, sent.Html);
         Assert.NotNull(merchant.ActivationEmailSentAt);
     }
 
@@ -374,7 +374,7 @@ public class PeyWebhookTests(Local133WebFactory factory) : SaleFlowTestBase(fact
         {
             var merchant = await MerchantOfAsync(db, Email);
             merchant.Status = MerchantStatus.BankAccountInReview;
-            db.BankAccounts.Add(BankAccount.Submit(merchant.Id, "Ramón Orraca Lascurain", TestClabe, "Puesto", PeyEntity.Person,
+            db.BankAccounts.Add(BankAccount.Submit(merchant.Id, "Ramón Orraca Lascurain", TestClabes.For(merchant.Id), "Puesto", PeyEntity.Person,
                 peyId, PeyCodiStatus.Processing, DateTimeOffset.UtcNow.AddDays(-1)));
             await db.SaveChangesAsync();
             return merchant.Id;
@@ -401,7 +401,7 @@ public class PeyWebhookTests(Local133WebFactory factory) : SaleFlowTestBase(fact
         {
             var merchant = await MerchantOfAsync(db, Email);
             merchant.Status = MerchantStatus.BankAccountInReview;
-            db.BankAccounts.Add(BankAccount.Submit(merchant.Id, "Ramón Orraca Lascurain", TestClabe, "Puesto", PeyEntity.Person,
+            db.BankAccounts.Add(BankAccount.Submit(merchant.Id, "Ramón Orraca Lascurain", TestClabes.For(merchant.Id), "Puesto", PeyEntity.Person,
                 peyId, PeyCodiStatus.Processing, DateTimeOffset.UtcNow.AddDays(-1)));
             await db.SaveChangesAsync();
         });

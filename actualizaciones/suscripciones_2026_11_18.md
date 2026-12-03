@@ -224,6 +224,11 @@ Los pasos están en el plan. Para el vendedor solo cambian dos cosas: desaparece
 - El cambio de cuenta de la 4.2 sigue la misma regla.
 - En el admin (Fase 6): ver qué vendedor tiene una CLABE y liberarla tras una aclaración.
 - **Pruebas**: otro vendedor con la misma CLABE (error, sin llamada a Pey), la misma CLABE después de un `Error` (permitido), el mismo vendedor que reintenta la suya (permitido) y dos altas simultáneas.
+- *(Hecho el 2026-12-03, [bitácora](../log_plan/fase-5.2-clabe-unica.md).)* Decisiones de la implementación:
+  - si dos altas simultáneas pasan la revisión, la que pierde el índice ve el mismo error del campo y su cuenta queda huérfana en Pey (log `Error`);
+  - el sondeo y el webhook no reviven una cuenta en `Error` si otro vendedor ya registró la CLABE: se deja como está, con log `Error`;
+  - la CLABE de prueba se quedó en desarrollo solo con el vendedor del usuario. Las demás cuentas de prueba recibieron CLABEs válidas ficticias;
+  - la parte del admin (ver quién tiene una CLABE y liberarla) sigue en la 6.3.
 
 ### 5.3 Planes y vigencia
 - `Domain/Subscriptions`:

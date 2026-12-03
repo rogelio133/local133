@@ -5,6 +5,8 @@ using Local133.Domain.BankAccounts;
 using Local133.Domain.Merchants;
 using Local133.Domain.Pey;
 using Local133.Infrastructure.Persistence;
+using Local133.Infrastructure.Persistence.Configurations;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -51,6 +53,15 @@ internal sealed class BankAccountRegistration(
         var clabe = Clabe.Normalize(command.Clabe);
         var holderName = command.HolderName.Trim();
         var alias = command.Alias.Trim();
+
+        // CLABE única (5.2): se revisa antes de llamar a Pey. Una cuenta en Error no la aparta; la de un vendedor
+        // dado de baja sí. El índice IX_BankAccounts_Clabe frena dos altas simultáneas.
+        if (await ClabeTakenByOtherAsync(db, clabe, merchant.Id, cancellationToken))
+        {
+            logger.LogWarning("La CLABE {Clabe} que capturó el vendedor {MerchantId} ya es de otra cuenta; no se llamó a Pey",
+                Clabe.Mask(clabe), merchant.Id);
+            return Invalid(nameof(RegisterBankAccountCommand.Clabe), ClabeMessages.AlreadyRegistered);
+        }
 
         RegisteredBankAccount registered;
         try
@@ -115,6 +126,13 @@ internal sealed class BankAccountRegistration(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
+        catch (DbUpdateException ex) when (IsClabeUniqueViolation(ex))
+        {
+            // Dos altas simultáneas con la misma CLABE: las dos pasaron la revisión y Pey aceptó las dos.
+            logger.LogError(ex, "No se guardó la cuenta Pey {PeyBankAccountId} del vendedor {MerchantId}: la CLABE {Clabe} la registró otra cuenta al mismo tiempo; queda huérfana en Pey",
+                registered.Id, merchant.Id, Clabe.Mask(clabe));
+            return Invalid(nameof(RegisterBankAccountCommand.Clabe), ClabeMessages.AlreadyRegistered);
+        }
         catch (DbUpdateException ex)
         {
             // Doble envío simultáneo: el índice único de MerchantId dejó pasar solo uno; esta alta quedó huérfana en Pey.
@@ -139,6 +157,16 @@ internal sealed class BankAccountRegistration(
 
         return new RegisterBankAccountResult.Submitted(registered.CodiStatus);
     }
+
+    /// <summary>Otra cuenta (de otro vendedor, sin filtro de tenant) tiene la CLABE y no está en <c>Error</c>.</summary>
+    internal static Task<bool> ClabeTakenByOtherAsync(
+        AppDbContext db, string clabe, int merchantId, CancellationToken cancellationToken) =>
+        db.BankAccounts.IgnoreQueryFilters().AnyAsync(
+            b => b.Clabe == clabe && b.MerchantId != merchantId && b.CodiStatus != PeyCodiStatus.Error, cancellationToken);
+
+    private static bool IsClabeUniqueViolation(DbUpdateException ex) =>
+        ex.InnerException is SqlException { Number: 2601 or 2627 } sql
+        && sql.Message.Contains(BankAccountConfiguration.ClabeIndexName, StringComparison.Ordinal);
 
     private static RegisterBankAccountResult.Invalid Invalid(string field, string message) =>
         new(new Dictionary<string, string[]> { [field] = [message] });

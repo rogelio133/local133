@@ -27,6 +27,7 @@ public abstract class SaleFlowTestBase(Local133WebFactory factory) : WebTestBase
 {
     protected const string Email = "vendedor@prueba.mx";
     protected const string OtherEmail = "otro@prueba.mx";
+    /// <summary>CLABE de prueba de Pey; solo para payloads: las cuentas sembradas usan <see cref="TestClabes.For"/> (5.2).</summary>
     protected const string TestClabe = "012180015826225713";
     protected const string WebhookUrl = "/api/webhooks/pey";
 
@@ -44,7 +45,7 @@ public abstract class SaleFlowTestBase(Local133WebFactory factory) : WebTestBase
             merchant.Status = status;
             merchant.BusinessName = "Tacos Don Ramón";
             db.BankAccounts.Add(BankAccount.Submit(
-                merchant.Id, "Ramón Orraca Lascurain", TestClabe, "Puesto", PeyEntity.Person,
+                merchant.Id, "Ramón Orraca Lascurain", TestClabes.For(merchant.Id), "Puesto", PeyEntity.Person,
                 $"01PEY{merchant.Id:D10}", codiStatus, DateTimeOffset.UtcNow));
             await db.SaveChangesAsync();
         });
@@ -172,6 +173,13 @@ public abstract class SaleFlowTestBase(Local133WebFactory factory) : WebTestBase
     });
 
     protected Task<int> MerchantIdAsync(string email) => WithDbAsync(async db => (await MerchantOfAsync(db, email)).Id);
+
+    /// <summary>CLABE de la cuenta del vendedor (5.2: cada vendedor sembrado tiene la suya).</summary>
+    protected Task<string> ClabeOfAsync(string email) => WithDbAsync(async db =>
+    {
+        var merchant = await MerchantOfAsync(db, email);
+        return await db.BankAccounts.IgnoreQueryFilters().Where(b => b.MerchantId == merchant.Id).Select(b => b.Clabe).SingleAsync();
+    });
 
     protected async Task WithDbAsync(Func<AppDbContext, Task> action)
     {

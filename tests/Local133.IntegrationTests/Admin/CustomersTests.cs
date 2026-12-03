@@ -309,9 +309,10 @@ public partial class CustomersTests(Local133WebFactory factory) : SaleFlowTestBa
         Assert.Matches(new Regex("aria-current=\"page\"\\s+data-customer-tab=\"General\""), general);
         Assert.DoesNotMatch(new Regex("aria-current=\"page\"\\s+data-customer-tab=\"Plan\""), general);
 
+        var clabe = await ClabeOfAsync(Email);
         var account = await GetHtmlAsync(admin, $"{ListUrl}/{id}/cuenta");
-        Assert.Contains(Clabe.Mask(TestClabe), WebUtility.HtmlDecode(account));
-        Assert.DoesNotContain(TestClabe, account);
+        Assert.Contains(Clabe.Mask(clabe), WebUtility.HtmlDecode(account));
+        Assert.DoesNotContain(clabe, account);
         Assert.Contains("data-codi-status=\"Active\"", account);
 
         var plan = await GetHtmlAsync(admin, $"{ListUrl}/{id}/plan");

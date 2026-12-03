@@ -71,7 +71,7 @@ public class StorefrontTests(Local133WebFactory factory) : SaleFlowTestBase(fact
         Assert.Equal(merchant.ReferralCode, storefront.ReferralCode);
         Assert.Equal(2, storefront.TotalCount);
         // Nada interno.
-        Assert.DoesNotContain(TestClabe, json);
+        Assert.DoesNotContain(await ClabeOfAsync(Email), json);
     }
 
     [Fact]

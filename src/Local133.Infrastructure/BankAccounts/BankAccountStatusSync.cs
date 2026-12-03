@@ -102,6 +102,16 @@ internal sealed class BankAccountStatusSync(
         string source, CancellationToken cancellationToken)
     {
         var previous = account.CodiStatus;
+        if (previous == PeyCodiStatus.Error && codiStatus != PeyCodiStatus.Error
+            && await BankAccountRegistration.ClabeTakenByOtherAsync(db, account.Clabe, merchant.Id, cancellationToken))
+        {
+            // CLABE única (5.2): mientras estuvo en Error otro vendedor la registró. Revivirla rompería el índice
+            // (y el webhook respondería 500 para siempre): se deja como está para revisarla a mano.
+            logger.LogError("La cuenta Pey {PeyBankAccountId} del vendedor {MerchantId} pasó de Error a {CodiStatus} ({Source}), pero la CLABE {Clabe} ya es de otra cuenta; no se aplicó",
+                account.PeyBankAccountId, merchant.Id, codiStatus, source, Clabe.Mask(account.Clabe));
+            return new BankAccountStatusSyncResult.Synced(previous, previous, merchant.Status, Changed: false);
+        }
+
         var now = clock.GetUtcNow();
         var accountChanged = isStatusCheck
             ? account.RecordStatusCheck(codiStatus, errorMessage, now)

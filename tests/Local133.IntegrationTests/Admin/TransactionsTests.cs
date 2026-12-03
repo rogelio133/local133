@@ -112,7 +112,7 @@ public partial class TransactionsTests(Local133WebFactory factory) : AdminTestBa
         Assert.Contains($"data-sale-payment=\"{transactionId}\"", html);
         Assert.Contains($"data-sale-webhook=\"{webhookId}\"", html);
         Assert.Contains(sale.PeyQrId!, html);
-        Assert.DoesNotContain(TestClabe, html);
+        Assert.DoesNotContain(await ClabeOfAsync(Email), html);
         Assert.Contains("Taco al pastor", cartHtml);
         Assert.Contains("data-sale-no-payments", cartHtml);
         Assert.Contains("data-sale-no-webhooks", cartHtml);

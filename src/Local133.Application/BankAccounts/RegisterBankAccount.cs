@@ -35,6 +35,9 @@ public static class ClabeMessages
     public const string Invalid = "La CLABE debe tener 18 dígitos y un dígito verificador válido. Revísala en tu app o estado de cuenta del banco.";
 
     public const string RejectedByGateway = "El banco no aceptó esta CLABE. Revisa el número o confirma que tu banco tenga CoDi.";
+
+    /// <summary>5.2: otra cuenta de Local133 (fuera de <c>Error</c>) ya tiene esta CLABE.</summary>
+    public const string AlreadyRegistered = "Esta CLABE ya está registrada en otra cuenta de Local133. Si es tuya, contáctanos para aclararlo.";
 }
 
 /// <summary>Resultado del alta de la cuenta bancaria.</summary>

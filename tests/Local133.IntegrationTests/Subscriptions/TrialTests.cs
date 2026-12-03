@@ -283,7 +283,7 @@ public class TrialTests(Local133WebFactory factory) : SaleFlowTestBase(factory)
         {
             var merchant = await MerchantOfAsync(db, email);
             merchant.Status = MerchantStatus.BankAccountInReview;
-            db.BankAccounts.Add(BankAccount.Submit(merchant.Id, "Ramón Orraca Lascurain", TestClabe, "Puesto", PeyEntity.Person,
+            db.BankAccounts.Add(BankAccount.Submit(merchant.Id, "Ramón Orraca Lascurain", TestClabes.For(merchant.Id), "Puesto", PeyEntity.Person,
                 peyId, PeyCodiStatus.Processing, DateTimeOffset.UtcNow.AddDays(-1)));
             await db.SaveChangesAsync();
             return merchant.Id;
