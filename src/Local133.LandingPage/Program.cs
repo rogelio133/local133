@@ -4,6 +4,7 @@ using Local133.Web.Hosting;
 using Local133.Web.PublicPages;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Rewrite;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -74,6 +75,20 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseStatusCodePages();
+
+// Video del hero en desarrollo (2026-12-02): al correr desde bin, MapStaticAssets pasa los archivos por su manejador de
+// desarrollo, que a un Range le responde 206 con el Content-Length y el cuerpo del archivo completo. Chrome de
+// escritorio lo tolera, pero Safari del iPhone no reproduce el video. Aquí /media lo sirve UseStaticFiles antes del
+// enrutamiento, que sí respeta los rangos. Publicado, MapStaticAssets responde bien y esto no aplica.
+if (app.Environment.IsDevelopment())
+{
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        RequestPath = "/media",
+        FileProvider = new PhysicalFileProvider(Path.Combine(app.Environment.WebRootPath, "media")),
+    });
+}
+
 app.UseRouting();
 app.UseRateLimiter();
 app.MapStaticAssets();

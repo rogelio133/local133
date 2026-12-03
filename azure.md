@@ -429,3 +429,6 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 - Sin App Settings, secretos, migraciones ni jobs nuevos.
 - **Términos y Aviso de privacidad `2026-12-02`** (correo de contacto, responsable y domicilio en lugar de los marcadores; los Términos sin el cuadro de borrador): `LegalDocuments` es compartido, así que publicar la portada y el portal desde el mismo commit, la portada antes o junto con el portal.
 - **Migración `MarketingEmailsConsent`** (casilla opcional de correos de novedades y promociones en el alta): agrega `AspNetUsers.MarketingEmailsAcceptedAt` (nullable). Se aplica sola al arrancar el portal (`Database:MigrateOnStartup`). Sin App Settings ni secretos nuevos.
+### Ajuste 2026-12-02 — Cobro simulado para videos
+- `/app/cobrar/demo` responde 404 salvo con `Demo__SimulatedSale=true`. **En producción dejarlo sin definir (o `false`)**: si se prende para grabar un video, apagarlo al terminar (cualquier vendedor con sesión podría mostrar un QR que no cobra).
+- Sin migración, secretos, jobs ni webhooks nuevos.

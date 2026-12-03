@@ -8,6 +8,8 @@
 //    2 minutos después de la expiración. Un pago tardío (venta vencida o cancelada) también cambia la pantalla.
 // 4. Sesión única (8.1): si el mismo usuario entra en otro dispositivo llega "SessionEnded" por SignalR (o el
 //    polling recibe 401 con el header X-Session-Ended) y la pantalla lleva al login con el aviso.
+// Cobro simulado (/app/cobrar/demo, data-demo-paid-after): en lugar de esperar el pago, pasa a "Pago recibido"
+// a los milisegundos indicados, sin SignalR ni polling.
 (function () {
     'use strict';
 
@@ -210,7 +212,12 @@
 
     var connection = null;
 
-    if (!paid) {
+    var demo = root.querySelector('[data-demo-paid-after]');
+    var demoPaidAfter = demo ? parseInt(demo.getAttribute('data-demo-paid-after'), 10) : NaN;
+
+    if (!paid && !isNaN(demoPaidAfter)) {
+        window.setTimeout(function () { showPaid(null); }, demoPaidAfter);
+    } else if (!paid) {
         if (window.signalR && hubUrl) {
             connection = new window.signalR.HubConnectionBuilder()
                 .withUrl(hubUrl)

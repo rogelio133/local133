@@ -8,12 +8,14 @@ using Local133.Domain.Sales;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Models;
 using Local133.Web.Areas.Merchant.Services;
+using Local133.Web.Hosting;
 using Local133.Web.Identity;
 using Local133.Web.Models;
 using Local133.Web.Notifications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Local133.Web.Areas.Merchant.Controllers;
 
@@ -31,6 +33,7 @@ public class ChargeController(
     IPlanAccess plans,
     ReceiptLinks receiptLinks,
     ITenantContext tenant,
+    IOptions<DemoOptions> demo,
     TimeProvider clock) : Controller
 {
     private const string PhoneKey = $"Input.{nameof(ChargeOptionsInput.PhoneNumber)}";
@@ -173,6 +176,57 @@ public class ChargeController(
             sale.PhoneNumber, SalesUrls.CustomerWhatsApp(sale.Id));
         return View(SaleQrViewModel.From(sale, clock.GetUtcNow(), receipt));
     }
+
+    /// <summary>
+    /// Cobro simulado para grabar videos (<see cref="DemoOptions"/>; 404 si está apagado): la pantalla real del QR
+    /// con un QR que lleva a <see cref="DemoOptions.QrUrl"/>, que <c>sale-qr.js</c> pasa a «Pago recibido» a los
+    /// <paramref name="segundos"/> segundos. No llama a Pey, no escucha webhooks ni guarda nada en la base.
+    /// </summary>
+    /// <param name="monto">Monto a mostrar (como en Cobrar); por defecto $85.00.</param>
+    /// <param name="concepto">Concepto a mostrar; por defecto el de «Mi información» o «Tacos al pastor».</param>
+    /// <param name="segundos">Espera antes de «Pago recibido» (1 a 120); por defecto 3.</param>
+    [HttpGet("demo")]
+    public async Task<IActionResult> Demo(string? monto, string? concepto, int? segundos, CancellationToken cancellationToken)
+    {
+        if (!demo.Value.SimulatedSale)
+        {
+            return NotFound();
+        }
+
+        var amount = monto is not null
+            && System.Text.RegularExpressions.Regex.IsMatch(monto, ChargeInput.AmountPattern)
+            && ChargeInput.TryParseAmount(monto, out var parsed)
+            && parsed > 0
+                ? parsed
+                : 85m;
+        var merchant = await db.GetCurrentMerchantAsync(User, cancellationToken);
+        var concept = new[] { concepto?.Trim(), merchant.DefaultConcept, "Tacos al pastor" }
+            .First(c => !string.IsNullOrEmpty(c) && c.Length <= Domain.Sales.Sale.ConceptTextMaxLength
+                && System.Text.RegularExpressions.Regex.IsMatch(c, Domain.Sales.Sale.ConceptTextPattern))!;
+        var delay = Math.Clamp(segundos ?? 3, 1, 120);
+        var amountText = SaleQrViewModel.FormatAmount(amount);
+        var receipt = receiptLinks.ShareFor("demo", merchant.BusinessName, 1, amountText);
+
+        var model = new SaleQrViewModel(
+            Id: 0,
+            Folio: 1,
+            AmountText: amountText,
+            Concept: concept,
+            Status: SaleStatus.Pending,
+            Method: ChargeMethod.DynamicQr,
+            QrString: demo.Value.QrUrl,
+            MaskedPhone: null,
+            HasPaymentRequest: true,
+            RemainingSeconds: Domain.Settings.SystemSettings.DefaultSaleQrExpirationSeconds,
+            PaidAtText: SaleQrViewModel.FormatPaidAt(clock.GetUtcNow().AddSeconds(delay)),
+            Items: [],
+            Receipt: receipt);
+        ViewData[DemoPaidAfterMsKey] = delay * 1000;
+        return View(nameof(Sale), model);
+    }
+
+    /// <summary>Milisegundos tras los que la vista de la venta simula el pago (solo <see cref="Demo"/>).</summary>
+    public const string DemoPaidAfterMsKey = "DemoPaidAfterMs";
 
     /// <summary>Cancela un cobro pendiente (solo local: el QR sigue vigente en CoDi hasta que expire).</summary>
     [HttpPost("venta/{id:int}/cancelar")]

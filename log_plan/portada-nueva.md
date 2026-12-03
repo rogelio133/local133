@@ -138,5 +138,5 @@ Sitio en `http://localhost:5241` (Development, `Sass__Watch=false`). Capturas en
 - **Por confirmar con Pey o con el abogado**:
   - «con CoDi® o tarjeta», porque con tarjeta Pey podría cobrarle una comisión extra al cliente; aparece en la nota de precios y en «¿Cómo pago mi plan?»;
   - «Precio congelado si renuevas a tiempo» (Pro anual).
-- **Video del hero**: todavía no existe. La maqueta está en `_HeroPhone.cshtml`; se cambia por `<video autoplay muted loop playsinline>` (también hay que respetar «reducir movimiento»).
+- **Video del hero**: hecho el 2026-12-02. `_HeroPhone.cshtml` muestra `media/hero-cobro-qr.mp4` dentro del marco del celular, con `img/hero-cobro-qr.png` de póster; respeta «reducir movimiento» y tiene botón de pausa (detalle en `docs/claude/portada.md`).
 - Revisar en un celular real (Android e iPhone): carruseles con el dedo, menú y la fuente Baloo 2.
