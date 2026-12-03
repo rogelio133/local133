@@ -1,6 +1,6 @@
 @{
     ViewData["Title"] = "Más";
-    // Vendedor adicional (8.6): solo «Contraseña y acceso», «Instalar app» y «Cerrar sesión». Las tarjetas del dueño
+    // Vendedor adicional (8.6): solo «Contraseña y acceso», «Notificaciones» (9.1), «Instalar app» y «Cerrar sesión». Las tarjetas del dueño
     // lo llevarían a «Acceso denegado» (política MerchantOwner).
     var isOwner = User.IsInRole(Local133.Application.Auth.Roles.Merchant);
 }
@@ -69,6 +69,15 @@
             <i class="bi bi-shield-lock more-card-art" aria-hidden="true"></i>
             <span class="more-card-title">Contraseña y acceso</span>
             <span class="more-card-text">Cambia tu contraseña y tus cuentas ligadas.</span>
+        </a>
+    </li>
+    @* Notificaciones push (9.1): dueño y vendedor adicional. *@
+    <li class="col">
+        <a class="more-card more-card-notifications" href="~/app/notificaciones" data-more-notifications>
+            <i class="bi bi-bell more-card-art" aria-hidden="true"></i>
+            @* &shy;: a 375 px «Notificaciones» no cabe en una línea; se parte con guion solo si hace falta. *@
+            <span class="more-card-title">Notifica&shy;ciones</span>
+            <span class="more-card-text">Avisos en este celular, aunque la app esté cerrada.</span>
         </a>
     </li>
     <li class="col" data-pwa-install hidden>

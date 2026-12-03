@@ -25,6 +25,8 @@ public class MerchantAuthorizationTests
         typeof(SalesController),
         typeof(Local133.Web.Areas.Merchant.Controllers.HomeController),
         typeof(ProductPhotosController),
+        // «Notificaciones» (9.1): el dispositivo es de la persona.
+        typeof(NotificationsController),
         typeof(SalesApiController),
         typeof(SalesHub),
     ];

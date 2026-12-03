@@ -16,6 +16,7 @@ using Local133.Infrastructure.Email;
 using Local133.Infrastructure.Jobs;
 using Local133.Infrastructure.Merchants;
 using Local133.Infrastructure.Notifications;
+using Local133.Infrastructure.Notifications.Push;
 using Local133.Infrastructure.Payments;
 using Local133.Infrastructure.Persistence;
 using Local133.Infrastructure.Pey;
@@ -103,6 +104,8 @@ public static class DependencyInjection
         services.AddScoped<ISubscriptionPaymentNotifier, SubscriptionPaymentEmailNotifier>();
         // Avisos en el sitio con correo opcional, idempotentes por DedupKey (base de la 5.4, adelantada en la 5.7).
         services.AddScoped<INotificationService, NotificationService>();
+        // Notificaciones push (9.1): cola en memoria y envío con VAPID (WebPush:*; sin llaves no se manda nada).
+        services.AddWebPush(configuration);
         // Resumen mensual del día 1 (5.7 lo llama; 5.10: aviso y correo). La clase concreta también se registra para que
         // las pruebas la usen aunque cambien la interfaz por un registrador.
         services.AddScoped<MonthlySummaryNotifier>();

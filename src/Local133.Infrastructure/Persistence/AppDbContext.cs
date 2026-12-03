@@ -3,6 +3,7 @@ using Local133.Domain.Audit;
 using Local133.Domain.BankAccounts;
 using Local133.Domain.Merchants;
 using Local133.Domain.Notifications;
+using Local133.Domain.Notifications.Push;
 using Local133.Domain.Payments;
 using Local133.Domain.Products;
 using Local133.Domain.Sales;
@@ -68,6 +69,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
 
     /// <summary>Avisos al vendedor en el sitio (únicos por vendedor y <c>DedupKey</c>).</summary>
     public DbSet<Notification> Notifications => Set<Notification>();
+
+    /// <summary>
+    /// Dispositivos suscritos a las notificaciones push (9.1; sin filtro: son del usuario, no del negocio, y siempre se
+    /// consultan por <c>UserId</c>).
+    /// </summary>
+    public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
 
     /// <summary>Bitácora de cambios del admin (6.2; sin filtro: no la lee ningún vendedor).</summary>
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();

@@ -199,6 +199,19 @@ public partial class LegalPagesTests
     }
 
     [Fact]
+    public async Task El_aviso_de_privacidad_explica_las_notificaciones_en_el_dispositivo()
+    {
+        var text = await TextAsync("/aviso-de-privacidad");
+
+        // 9.1 (versión 2026-12-03): qué se guarda, para qué, quién lo entrega, cómo limitarlo y cuándo se borra.
+        Assert.Contains("el identificador que el servicio de notificaciones de tu navegador le asigna a tu dispositivo", text);
+        Assert.Contains("Enviarte notificaciones a tu dispositivo, solo si las activas", text);
+        Assert.Contains("el servicio de notificaciones de tu navegador (Google, Mozilla, Apple o Microsoft", text);
+        Assert.Contains("Desactiva las notificaciones en la pantalla «Notificaciones»", text);
+        Assert.Contains("cuando cierras sesión, cuando entras a tu cuenta en otro dispositivo", text);
+    }
+
+    [Fact]
     public async Task El_aviso_de_privacidad_nombra_al_responsable_y_su_domicilio()
     {
         var text = await TextAsync("/aviso-de-privacidad");
