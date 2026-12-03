@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Local133.Application.Admin.Alerts;
 using Local133.Application.BankAccounts;
 using Local133.Application.Payments;
 using Local133.Application.Subscriptions;
@@ -24,6 +25,7 @@ internal sealed class PeyWebhookProcessor(
     IPaymentRecorder payments,
     IBankAccountStatusSync bankAccounts,
     ISubscriptionPaymentRecorder subscriptionPayments,
+    IAdminAlerts alerts,
     TimeProvider clock,
     ILogger<PeyWebhookProcessor> logger) : IPeyWebhookProcessor
 {
@@ -127,6 +129,15 @@ internal sealed class PeyWebhookProcessor(
         {
             logger.LogError("Webhook {WebhookId} ({EventType}) sin procesar: {Reason}", webhookId, type, outcome.Reason);
         }
+
+        if (outcome.Unmatched is { } unmatched)
+        {
+            // A4 (9.3): después de guardar el evento, para que la alerta lleve a su detalle. La llave es la transacción:
+            // un reintento, el reproceso del admin o la conciliación del mismo pago no la repiten.
+            await alerts.RaiseAsync(AdminAlertMessages.UnmatchedPayment(
+                unmatched.TransactionId, unmatched.Amount, outcome.Reason ?? "Sin venta.",
+                AdminAlertMessages.WebhookUrl(webhook.Id)), CancellationToken.None);
+        }
         else
         {
             logger.LogInformation("Webhook {WebhookId} ({EventType}): {Result} {Reason}", webhookId, type, outcome.Result, outcome.Reason);
@@ -222,7 +233,10 @@ internal sealed class PeyWebhookProcessor(
             PaymentRecordResult.Recorded recorded => Outcome.Process($"Pago {recorded.PaymentId} en la venta {recorded.SaleId}."),
             PaymentRecordResult.AlreadyRecorded already => Outcome.Process($"Pago ya registrado en la venta {already.SaleId}."),
             PaymentRecordResult.Ignored ignored => Outcome.Ignore(ignored.Reason),
-            PaymentRecordResult.Unmatched unmatched => Outcome.Fail(unmatched.Reason),
+            PaymentRecordResult.Unmatched unmatched => Outcome.Fail(unmatched.Reason) with
+            {
+                Unmatched = new UnmatchedPayment(transactionId.Trim(), paidAmount),
+            },
             _ => throw new InvalidOperationException($"Resultado inesperado: {result}"),
         };
     }
@@ -312,8 +326,13 @@ internal sealed class PeyWebhookProcessor(
         }
     }
 
+    /// <summary>Pago sin venta (A4): lo que la alerta necesita.</summary>
+    private sealed record UnmatchedPayment(string TransactionId, decimal Amount);
+
     private readonly record struct Outcome(WebhookHandlingResult Result, string? Reason)
     {
+        public UnmatchedPayment? Unmatched { get; init; }
+
         public static Outcome Process(string? note = null) => new(WebhookHandlingResult.Processed, note);
 
         public static Outcome Ignore(string reason) => new(WebhookHandlingResult.Ignored, reason);

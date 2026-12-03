@@ -1,7 +1,7 @@
 # Notificaciones push (2026-12-02)
 
 Diseño de las **notificaciones push** del vendedor (dueño y vendedores adicionales) y del admin, ordenadas por
-impacto. Las subfases están en la Fase 9 de `PLAN_DESARROLLO.md` (la 9.1 y la 9.2 hechas el 2026-12-03), y la bitácora de cada
+impacto. Las subfases están en la Fase 9 de `PLAN_DESARROLLO.md` (la 9.1, la 9.2 y la 9.3 hechas el 2026-12-03), y la bitácora de cada
 una va en `log_plan/`. Las notas de implementación están en `docs/claude/notificaciones.md`.
 
 ## 1. Idea general
@@ -50,6 +50,7 @@ una va en `log_plan/`. Las notas de implementación están en `docs/claude/notif
 | P1 | Suscripción y sesión única (2026-12-02, 9.1) | Confirmada como se propuso: usuario + sesión. |
 | P8 | Librería (2026-12-02, 9.1) | Confirmada: `Lib.Net.Http.WebPush` 3.3.1 (MIT; en net10 no trae BouncyCastle ni vulnerabilidades conocidas). |
 | P2 | Montos en la pantalla bloqueada (2026-12-03, 9.2) | Confirmada como se propuso: se ven; «Ocultar montos» apagado por defecto. |
+| P6 | Agrupar alertas del admin (2026-12-03, 9.3) | Confirmada como se propuso: una por tipo cada hora (bloque UTC `yyyyMMddHH` en la `DedupKey`), A4 una por transacción, correo a todos los admins con correo confirmado. Umbrales de A2/A3 en `appsettings.json` (sección `AdminAlerts`), cambiables por App Settings sin pantalla. |
 | P3 | Cuándo pedir el permiso (2026-12-03, 9.2) | Confirmada como se propuso. *(9.2: sin columna nueva; la tarjeta sale en la venta pagada mientras el dispositivo pueda recibirlas, el permiso esté sin pedir, no haya suscripción y no se haya descartado, recordado en `localStorage`.)* |
 
 ### Propuestas (confirmar antes de la subfase que las usa)
@@ -212,6 +213,11 @@ tiempo de P6), `Title`, `Body`, `Url`, `CreatedAt`, `EmailSentAt`, `ResolvedAt`,
 - `IPeyHealthSignals` (singleton, en memoria): `PeyClient` reporta 401/403 y «no disponible» **sin tocar la base
   dentro del `HttpClient`**; un `BackgroundService` revisa los contadores y llama a `IAdminAlerts` (A1, A3).
 - Hangfire: `JobFailureAlertFilter : IApplyStateFilter` registrado global en `JobsSetup` (A5).
+- *(9.3, ajustes)*: A4 sale de los **llamadores** de `PaymentRecorder` (el procesador del webhook, después de guardar el evento, y la
+  conciliación), para que la URL lleve al webhook (`/admin/webhooks/{id}`) o a la venta (`/admin/transacciones/ventas/{id}`).
+  Las firmas inválidas de A2 se cuentan en memoria (`IOperationSignals`, junto con A1 y A3) y las revisa el monitor, no
+  `vigilar-webhooks`. «Sin webhooks y con pagos por conciliación» no necesita columna: sin ningún `WebhookEvent` en la ventana,
+  todo `Payment` creado en ella llegó por la conciliación. `IAdminAlerts` guarda en su propio scope.
 - Job `vigilar-webhooks` (`*/15 * * * *`, A2) y `resumen-admin` (`0 21 * * *`, A11), en `America/Mexico_City`.
 
 ### Endpoints y pantallas

@@ -39,9 +39,13 @@ public class PushApiController(
 
     public sealed record SubscribeResponse(string DeviceLabel);
 
-    /// <summary>El aviso de prueba que se manda a «este dispositivo».</summary>
+    /// <summary>El aviso de prueba que se manda a «este dispositivo» del vendedor.</summary>
     public static PushMessage TestMessage { get; } = new(
         "Local133", "Así te avisaremos cuando te paguen.", "/app/notificaciones", "prueba", PushUrgency.High);
+
+    /// <summary>El del admin (9.3): su pantalla es otra (el vendedor no entra a <c>/admin</c> ni el admin a <c>/app</c>).</summary>
+    public static PushMessage AdminTestMessage { get; } = new(
+        "Local133", "Así te avisaremos de las alertas de Local133.", "/admin/notificaciones", "prueba", PushUrgency.High);
 
     [HttpGet("clave-publica")]
     public ActionResult<PublicKeyResponse> PublicKey()
@@ -112,7 +116,8 @@ public class PushApiController(
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: "Activa las notificaciones en este dispositivo.");
         }
 
-        await push.EnqueueAsync(new PushAudience.Device(userId, request.Endpoint!), TestMessage, cancellationToken);
+        var message = User.IsInRole(Roles.Admin) ? AdminTestMessage : TestMessage;
+        await push.EnqueueAsync(new PushAudience.Device(userId, request.Endpoint!), message, cancellationToken);
         return Accepted();
     }
 

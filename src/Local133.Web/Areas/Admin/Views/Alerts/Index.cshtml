@@ -1,0 +1,88 @@
+@using Local133.Domain.Alerts
+@model AlertListViewModel
+@{
+    ViewData["Title"] = "Alertas";
+    var pager = new PagerViewModel(Model.Page, p => Url.Content("~" + Model.UrlFor(p)), "Páginas de alertas");
+    var back = Model.UrlFor(Model.Page.Page);
+}
+@* Alertas críticas del admin (9.3): también salieron por push y correo. Los avisos de «resolver» salen como toast. *@
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+    <h1 class="h4 mb-0">Alertas</h1>
+    <a class="btn btn-outline-secondary btn-sm" href="@Url.Content("~/admin/notificaciones")">
+        <i class="bi bi-bell me-1" aria-hidden="true"></i>Notificaciones
+    </a>
+</div>
+<p class="text-body-secondary mb-3">
+    Problemas de operación: Pey, webhooks, pagos sin venta y jobs. Las críticas te llegan por push y correo.
+</p>
+
+<nav class="filter-chips mb-3" aria-label="Estado" data-filter-chips>
+    @foreach (var state in AlertStates.All)
+    {
+        var active = Model.State == state;
+        var count = Model.Counts.TryGetValue(state, out var c) ? c : 0;
+        <a class="filter-chip @(active ? "is-active" : null)" aria-current="@(active ? "page" : null)"
+           href="@Url.Content("~" + AlertUrls.List(state))" data-alert-tab="@AlertStates.Slug(state)">
+            @AlertStates.Label(state) <span class="filter-chip-count @(count == 0 ? "is-zero" : null)">@count.ToString("N0")</span>
+        </a>
+    }
+</nav>
+
+@if (Model.Rows.Count == 0)
+{
+    <div class="card" data-alerts-empty>
+        <div class="card-body text-center text-body-secondary">
+            <i class="bi bi-check-circle d-block fs-3 mb-1" aria-hidden="true"></i>
+            @(Model.State == AlertStateFilter.Pending ? "No hay alertas sin resolver." : "No hay alertas aquí.")
+        </div>
+    </div>
+}
+else
+{
+    <div class="list-group mb-3">
+        @foreach (var row in Model.Rows)
+        {
+            <div class="list-group-item" data-admin-alert="@row.Id" data-alert-type="@row.Type" data-alert-resolved="@(row.IsResolved ? "true" : "false")">
+                <div class="d-flex align-items-start gap-2">
+                    <i class="bi @AlertLabels.Icon(row.Type) fs-5 @(row.IsResolved ? "text-body-secondary" : "text-danger")" aria-hidden="true"></i>
+                    <div class="flex-grow-1 text-break">
+                        <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
+                            <span class="badge @AlertLabels.SeverityBadge(row.Severity)">@AlertLabels.Severity(row.Severity)</span>
+                            <span class="badge text-bg-light border">@AlertLabels.Type(row.Type)</span>
+                        </div>
+                        <div class="fw-semibold">@row.Title</div>
+                        <div class="small">@row.Body</div>
+                        <div class="small text-body-secondary">
+                            @row.CreatedAtText · @(row.EmailSent ? "Correo enviado" : "Sin correo")
+                        </div>
+                        @if (row.ResolvedText is not null)
+                        {
+                            <div class="small text-success" data-alert-resolved-text><i class="bi bi-check2 me-1" aria-hidden="true"></i>@row.ResolvedText</div>
+                        }
+                        @if (row.HasLink || !row.IsResolved)
+                        {
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                @if (row.HasLink)
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary" href="@Url.Content("~" + row.Url)" data-alert-link>Ver</a>
+                                }
+                                @if (!row.IsResolved)
+                                {
+                                    <form method="post" action="@Url.Content("~" + AlertUrls.Resolve(row.Id))" data-disable-on-submit data-alert-resolve>
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="volver" value="@back" />
+                                        <button type="submit" class="btn btn-sm btn-primary">
+                                            <i class="bi bi-check2 me-1" aria-hidden="true"></i>Marcar como resuelta
+                                        </button>
+                                    </form>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <partial name="_Pager" model="pager" />
+}

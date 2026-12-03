@@ -21,6 +21,15 @@
     </a>
 </div>
 
+@if (Model.UnresolvedAlerts > 0)
+{
+    <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert" data-dashboard-alerts="@Model.UnresolvedAlerts">
+        <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+        <span class="me-auto">@(Model.UnresolvedAlerts == 1 ? "Hay 1 alerta sin resolver." : $"Hay {DashboardViewModel.Count(Model.UnresolvedAlerts)} alertas sin resolver.")</span>
+        <a class="btn btn-sm btn-outline-dark" href="@Url.Content("~" + AlertUrls.Base)">Ver alertas</a>
+    </div>
+}
+
 @if (Model.FailedWebhooks > 0 || Model.StuckWebhooks > 0)
 {
     <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2" role="alert" data-dashboard-webhook-alert>

@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using Local133.Application.Admin.Alerts;
 using Local133.Application.Payments;
 using Local133.Infrastructure.Pey;
 using Microsoft.Extensions.Configuration;
@@ -40,6 +41,7 @@ public sealed class PeyFixture : IDisposable
         services.ConfigureHttpClientDefaults(http => http.AddHttpMessageHandler(() => new RecordingHandler(SentUris)));
         _services = services.BuildServiceProvider();
         Gateway = _services.GetRequiredService<IPaymentGateway>();
+        Signals = _services.GetRequiredService<IOperationSignals>();
     }
 
     public WireMockServer Server { get; }
@@ -48,6 +50,13 @@ public sealed class PeyFixture : IDisposable
     public List<string> SentUris { get; } = [];
 
     public IPaymentGateway Gateway { get; }
+
+    /// <summary>Señales en memoria que reporta el cliente (alertas del admin, 9.3).</summary>
+    public IOperationSignals Signals { get; }
+
+    /// <summary>Lo que el cliente reportó en la última hora.</summary>
+    public OperationSignalCounts SignalCounts() =>
+        Signals.CountsSince(DateTimeOffset.UtcNow.AddSeconds(1), TimeSpan.FromHours(1), TimeSpan.FromHours(1), TimeSpan.FromHours(1));
 
     /// <summary>Peticiones que recibió el Pey simulado, en orden.</summary>
     public IReadOnlyList<IRequestMessage> Requests =>

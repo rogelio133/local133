@@ -16,7 +16,10 @@
         ("Home", "Dashboard", "~/admin/tablero", "Tablero", "bi-speedometer2"),
         ("Transactions", null, "~/admin/transacciones", "Transacciones", "bi-arrow-left-right"),
         ("Webhooks", null, "~/admin/webhooks", "Webhooks", "bi-broadcast"),
+        // Alertas críticas (9.3) y el push de este dispositivo.
+        ("Alerts", null, "~/admin/alertas", "Alertas", "bi-exclamation-octagon"),
         ("Settings", null, "~/admin/parametros", "Parámetros", "bi-sliders"),
+        ("Notifications", null, "~/admin/notificaciones", "Notificaciones", "bi-bell"),
         // Contraseña y correo (Identity Manage, dentro de este layout).
         ("Manage", null, "~/Identity/Account/Manage/ChangePassword", "Mi cuenta", "bi-person-gear"),
     };
@@ -74,6 +77,8 @@
     </div>
 
     <partial name="_Scripts" />
+    @* Push del admin (9.3): resincroniza la suscripción de este dispositivo y maneja /admin/notificaciones. *@
+    <partial name="_PushSync" />
     <script src="~/js/admin-menu.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

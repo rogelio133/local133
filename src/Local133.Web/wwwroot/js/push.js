@@ -1,4 +1,4 @@
-// Notificaciones push (9.1). Se carga en todas las pantallas del vendedor (_PushSync en _MerchantLayout).
+// Notificaciones push (9.1). Se carga en las pantallas del vendedor (_PushSync en _MerchantLayout) y, desde la 9.3, del admin.
 // 1. Resincroniza: si este navegador ya dio permiso y tiene suscripción, pero el servidor no la tiene para esta sesión
 //    (P1: al cerrar sesión o entrar en otro dispositivo se borran), la vuelve a mandar. Se recuerda en localStorage con
 //    la huella de la sesión para no repetir el POST en cada página.

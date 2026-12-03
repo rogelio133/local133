@@ -1,0 +1,65 @@
+@model Local133.Web.Models.PushDeviceCardViewModel
+@* Tarjeta «este dispositivo» de las notificaciones push (9.1; compartida con el admin en la 9.3). Todos los estados
+   vienen en el HTML ocultos y push.js muestra el que toca según el navegador (soporte, iPhone sin instalar, permiso y
+   suscripción). Sin llaves VAPID solo se ve «no disponibles». *@
+<div data-push-page data-push-available="@(Model.IsAvailable ? "true" : "false")">
+    <div class="card" aria-live="polite">
+        <div class="card-body">
+            @if (!Model.IsAvailable)
+            {
+                <p class="mb-0" data-push-state="unavailable">
+                    <i class="bi bi-bell-slash me-1" aria-hidden="true"></i>
+                    Las notificaciones no están disponibles por ahora.
+                </p>
+            }
+            else
+            {
+                <p class="mb-0 text-body-secondary" data-push-state="checking">
+                    <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                    Revisando este dispositivo…
+                </p>
+
+                <div data-push-state="unsupported" hidden>
+                    <p class="fw-bold mb-1"><i class="bi bi-bell-slash me-1" aria-hidden="true"></i> Este navegador no recibe notificaciones</p>
+                    <p class="mb-0 text-body-secondary">Prueba con Chrome, Edge, Firefox o Safari actualizados.</p>
+                </div>
+
+                <div data-push-state="ios-install" hidden>
+                    <p class="fw-bold mb-1"><i class="bi bi-phone me-1" aria-hidden="true"></i> Instala la app para recibir avisos</p>
+                    <p class="text-body-secondary mb-2">En iPhone, las notificaciones solo llegan a Local133 instalada en tu pantalla de inicio (iOS 16.4 o posterior).</p>
+                    <ol class="mb-0">
+                        <li class="mb-1">Toca <strong>Compartir</strong> <i class="bi bi-box-arrow-up" aria-hidden="true"></i> y elige <strong>Agregar a inicio</strong>.</li>
+                        <li>Abre Local133 desde el ícono, inicia sesión y vuelve a esta pantalla.</li>
+                    </ol>
+                </div>
+
+                <div data-push-state="denied" hidden>
+                    <p class="fw-bold mb-1"><i class="bi bi-bell-slash me-1" aria-hidden="true"></i> Bloqueaste las notificaciones</p>
+                    <p class="mb-0 text-body-secondary">
+                        Para activarlas, permite las notificaciones de Local133 en los ajustes del navegador (el ícono junto
+                        a la dirección) o del celular, y vuelve a esta pantalla.
+                    </p>
+                </div>
+
+                <div data-push-state="off" hidden>
+                    <p class="fw-bold mb-1"><i class="bi bi-bell me-1" aria-hidden="true"></i> Apagadas en este dispositivo</p>
+                    <p class="text-body-secondary mb-3">Tu navegador te pedirá permiso para mostrar notificaciones.</p>
+                    <button type="button" class="btn btn-primary" data-push-enable>
+                        <i class="bi bi-bell me-1" aria-hidden="true"></i> Activar en este dispositivo
+                    </button>
+                </div>
+
+                <div data-push-state="on" hidden>
+                    <p class="fw-bold mb-1 text-success"><i class="bi bi-bell-fill me-1" aria-hidden="true"></i> Activas en este dispositivo</p>
+                    <p class="text-body-secondary mb-3" data-push-device>@(Model.DeviceLabel ?? "Este dispositivo")</p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-primary" data-push-test>
+                            <i class="bi bi-send me-1" aria-hidden="true"></i> Enviar aviso de prueba
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" data-push-disable>Desactivar</button>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>

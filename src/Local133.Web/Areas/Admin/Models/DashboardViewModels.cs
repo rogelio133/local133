@@ -77,6 +77,9 @@ public sealed class DashboardViewModel
 
     public required int StuckWebhooks { get; init; }
 
+    /// <summary>Alertas del admin sin resolver (9.3).</summary>
+    public required int UnresolvedAlerts { get; init; }
+
     public required int FairUseLimit { get; init; }
 
     public required IReadOnlyList<FairUseRow> FairUse { get; init; }

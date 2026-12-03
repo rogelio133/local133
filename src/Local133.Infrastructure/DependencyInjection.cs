@@ -7,6 +7,7 @@ using Local133.Application.Products;
 using Local133.Application.Sales;
 using Local133.Application.Storage;
 using Local133.Application.Admin;
+using Local133.Application.Admin.Alerts;
 using Local133.Application.Subscriptions;
 using Local133.Application.Tenancy;
 using Local133.Application.Waitlist;
@@ -25,6 +26,7 @@ using Local133.Infrastructure.Products;
 using Local133.Infrastructure.Sales;
 using Local133.Infrastructure.Storage;
 using Local133.Infrastructure.Admin;
+using Local133.Infrastructure.Admin.Alerts;
 using Local133.Infrastructure.Subscriptions;
 using Local133.Infrastructure.Webhooks;
 using Microsoft.AspNetCore.Identity.UI.Services;
@@ -118,6 +120,12 @@ public static class DependencyInjection
         services.AddScoped<IAdminPlanActions, AdminPlanActions>();
         services.AddScoped<IAdminWebhookActions, AdminWebhookActions>();
         services.AddScoped<ISystemSettingsEditor, SystemSettingsEditor>();
+        // Alertas críticas del admin (9.3): AdminAlert + push y correo a los admins; las señales en memoria (A1, A3,
+        // firmas) se registran en AddPeyGateway y las revisa un monitor en segundo plano (AdminAlerts:MonitorEnabled).
+        services.Configure<AdminAlertOptions>(configuration.GetSection(AdminAlertOptions.SectionName));
+        services.AddScoped<IAdminAlerts, AdminAlerts>();
+        services.AddScoped<OperationSignalsCheck>();
+        services.AddHostedService<OperationSignalsMonitor>();
         // Lista de espera e invitaciones (7.1): alta pública y acciones del admin (con auditoría y correo).
         services.AddScoped<IWaitlistSignup, WaitlistSignup>();
         services.AddScoped<IAdminWaitlistActions, AdminWaitlistActions>();
@@ -133,6 +141,7 @@ public static class DependencyInjection
         services.AddScoped<PaymentReconciliationJob>();
         services.AddScoped<PaymentLinkReconciliationJob>();
         services.AddScoped<SubscriptionDailyJob>();
+        services.AddScoped<WebhookWatchJob>();
 
         return services;
     }

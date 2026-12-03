@@ -1,6 +1,7 @@
 using Local133.Application.Notifications.Push;
 using Local133.Domain.Notifications.Push;
 using Local133.Infrastructure.Persistence;
+using Local133.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -72,6 +73,8 @@ public sealed class PushDelivery(
         {
             PushAudience.User user => current.Where(p => p.UserId == user.UserId),
             PushAudience.Device device => current.Where(p => p.UserId == device.UserId && p.Endpoint == device.Endpoint),
+            PushAudience.Admins => current.Where(p =>
+                db.UserRoles.Any(r => r.UserId == p.UserId && r.RoleId == IdentityRoleConfiguration.AdminRoleId)),
             _ => throw new ArgumentOutOfRangeException(nameof(audience), audience, "Audiencia de push desconocida."),
         };
     }
