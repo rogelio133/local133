@@ -68,7 +68,7 @@ public class SellerExperienceTests(Local133WebFactory factory) : SaleFlowTestBas
         var account = Regex.Match(html, "<section class=\"more-group\" aria-labelledby=\"more-account\">(.*?)</section>", RegexOptions.Singleline);
         Assert.True(account.Success, "No está el grupo «Tu cuenta».");
         Assert.Equal(
-            ["data-more-account", "data-more-install", "data-more-logout"],
+            ["data-more-account", "data-more-notifications", "data-more-install", "data-more-logout"],
             Regex.Matches(account.Groups[1].Value, "data-more-(?!list\\b)[a-z-]+").Select(m => m.Value).ToArray());
 
         // El dueño no tiene «Cerrar sesión» en «Más» (lo tiene en la barra superior) y sí sus tarjetas.

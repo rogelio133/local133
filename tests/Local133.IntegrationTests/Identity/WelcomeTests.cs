@@ -38,6 +38,7 @@ public class WelcomeTests(Local133WebFactory factory) : WebTestBase(factory)
         Assert.Contains("<strong>2. Completa tu información:</strong> nombre del negocio", html);
         Assert.Contains("<strong>3. Carga tus productos:</strong> arma tu catálogo", html);
         Assert.Contains("<strong>4. Instala la app:</strong> para una mejor experiencia, entra a Más › Instalar app", html);
+        Assert.Contains("<strong>5. Activa las notificaciones:</strong> entra a Más › Notificaciones y actívalas", html);
         Assert.EndsWith("/app/cuenta-bancaria", welcome.Link);
         Assert.DoesNotContain(Factory.Emails.Sent, e => e.Subject == AccountEmails.ConfirmSubject);
         Assert.Equal(1, await WelcomeNotificationsAsync());
@@ -103,6 +104,8 @@ public class WelcomeTests(Local133WebFactory factory) : WebTestBase(factory)
         Assert.Contains("4. Instala la app", first);
         Assert.Contains("href=\"/app/mas\"", first);
         Assert.Contains("data-welcome-install-step=\"4\"", first);
+        Assert.Contains("5. Activa las notificaciones", first);
+        Assert.Contains("href=\"/app/notificaciones\"", first);
 
         var second = await HtmlAsync(client, "/app");
         Assert.DoesNotContain(Modal, second);

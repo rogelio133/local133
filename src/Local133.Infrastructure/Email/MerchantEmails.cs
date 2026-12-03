@@ -485,7 +485,7 @@ public static class MerchantEmails
     public static SubscriptionReminderMessage Welcome(string? greetingName)
     {
         const string title = "Te damos la bienvenida a Local133";
-        const string body = "Tus primeros pasos: registra tu CLABE, completa tu información, carga tus productos e instala la app.";
+        const string body = "Tus primeros pasos: registra tu CLABE, completa tu información, carga tus productos, instala la app y activa las notificaciones.";
         var paragraphs = new List<string>
         {
             Greeting(greetingName),

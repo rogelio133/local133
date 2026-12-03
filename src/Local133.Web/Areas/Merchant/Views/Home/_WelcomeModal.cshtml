@@ -5,7 +5,7 @@
    paso «Instala la app» (su número en data-welcome-install-step) si ya corre instalada, igual que la tarjeta de «Más».
    Ojo: Razor no quita un data-* con valor null (lo pinta vacío), por eso no se marca el <li> con un atributo condicional. *@
 @{
-    var icons = new[] { "bi-bank", "bi-person-vcard", "bi-box-seam", "bi-phone" };
+    var icons = new[] { "bi-bank", "bi-person-vcard", "bi-box-seam", "bi-phone", "bi-bell" };
 }
 <div class="modal fade" id="welcome-modal" tabindex="-1" aria-labelledby="welcome-modal-title" aria-hidden="true" data-welcome-modal
      data-welcome-install-step="@WelcomeSteps.InstallStepNumber">

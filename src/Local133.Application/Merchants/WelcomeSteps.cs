@@ -6,7 +6,7 @@ public sealed record WelcomeStep(string Title, string Description, string Path);
 /// <summary>
 /// Primeros pasos del vendedor nuevo (ajustes 2026-12-02): los mismos en el correo de bienvenida y en la ventana de
 /// bienvenida de Inicio, que sale una sola vez. El catálogo es de Pro (en Básico queda de solo lectura): el texto lo dice.
-/// El último paso invita a instalar la PWA desde «Más».
+/// Los dos últimos mandan a «Más»: instalar la PWA y activar las notificaciones push (9.1).
 /// </summary>
 public static class WelcomeSteps
 {
@@ -16,6 +16,9 @@ public static class WelcomeSteps
 
     /// <summary>«Más», donde está la tarjeta «Instalar app» (PWA; solo aparece donde se puede instalar).</summary>
     public const string MorePath = "/app/mas";
+
+    /// <summary>«Notificaciones» (9.1), el renglón de «Más» para activar las notificaciones push en el dispositivo.</summary>
+    public const string NotificationsPath = "/app/notificaciones";
 
     /// <summary>Texto del botón principal (correo y ventana): el primer paso.</summary>
     public const string PrimaryAction = "Registrar mi CLABE";
@@ -34,6 +37,9 @@ public static class WelcomeSteps
         new("Instala la app",
             "Para una mejor experiencia, entra a Más › Instalar app y tenla a la mano en tu celular como cualquier otra app.",
             MorePath),
+        new("Activa las notificaciones",
+            "Entra a Más › Notificaciones y actívalas para recibir avisos en tu celular, aunque la app esté cerrada.",
+            NotificationsPath),
     ];
 
     /// <summary>Número (base 1) del paso de instalar la app: la ventana lo oculta si ya corre instalada.</summary>
