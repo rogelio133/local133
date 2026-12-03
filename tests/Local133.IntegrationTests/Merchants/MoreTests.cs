@@ -52,7 +52,7 @@ public class MoreTests(Local133WebFactory factory) : SaleFlowTestBase(factory)
             ["data-more-profile", "data-more-products", "data-more-storefront", "data-more-sellers", "data-more-static-qr"],
             RowsOf(html, "more-business"));
         Assert.Equal(
-            ["data-more-plan", "data-more-bank-account", "data-more-account", "data-more-install"],
+            ["data-more-plan", "data-more-bank-account", "data-more-account", "data-more-notifications", "data-more-install"],
             RowsOf(html, "more-account"));
         // «Invita y gana» va fuera de los grupos (hija directa de .more-page, para que flote).
         Assert.Matches("</section>\\s*<a class=\"more-invite\"", html);
