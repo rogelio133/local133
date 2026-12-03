@@ -7,7 +7,9 @@
 <h2 class="h5">@ViewData["Title"]</h2>
 <partial name="_StatusMessage" for="StatusMessage" />
 <form id="email-form" method="post" data-disable-on-submit>
-    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+    @* ModelOnly: con "All" el resumen se pinta siempre (con un <li> oculto para la validación en cliente) y quedaba
+       un cuadro rojo vacío arriba. Los errores del campo salen debajo de él. *@
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
     @if (Model.IsEmailConfirmed)
     {
         <div class="form-floating mb-3 input-group">

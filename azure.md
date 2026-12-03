@@ -441,6 +441,9 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 ### Ajustes 2026-12-02 (menú «Más»)
 - Sin cambios para Azure: solo vista, SCSS (compilado en el publish) y una segunda hoja de Google Fonts que pide el navegador en «Más». Sin migraciones, configuración, secretos, jobs ni webhooks nuevos.
 
+### Ajustes 2026-12-03 («Contraseña y email»)
+- Sin cambios para Azure: solo vistas de Identity y layouts. Sin migraciones, configuración, secretos, jobs ni webhooks nuevos.
+
 ### Fase 9.1 — Infraestructura de notificaciones push
 - **Migración `PushSubscriptions`**: tabla `PushSubscriptions` (dispositivos suscritos, ligados al usuario y a su sesión). Se aplica sola al arrancar el portal (`Database:MigrateOnStartup`).
 - **Llaves VAPID** en App Settings / Key Vault: `WebPush__PublicKey` y `WebPush__PrivateKey` (ver la tabla de arriba). Generar un par **solo para producción**; nunca reutilizar el de desarrollo. No se rotan sin un plan: los navegadores rechazan las suscripciones hechas con la llave vieja.

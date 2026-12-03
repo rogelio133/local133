@@ -69,14 +69,17 @@ public partial class NavigationTests(Local133WebFactory factory) : WebTestBase(f
         Assert.DoesNotContain("/Identity/Account/Manage\"", app);
         Assert.DoesNotContain("navbar-admin-badge", app);
 
-        // Layout público (Identity) con sesión de vendedor: el logo lleva a /app y ya no hay «Mi puesto».
+        // Manage con sesión de vendedor (ajustes 2026-12-03): dentro de _MerchantLayout, el logo lleva a /app y ya no hay
+        // «Mi puesto». Su menú solo trae Contraseña y Correo (sin «Perfil» ni «Cuentas externas»).
         var manage = await HtmlAsync(client, "/Identity/Account/Manage/ChangePassword");
         Assert.Contains("class=\"navbar-brand d-flex align-items-center gap-2\" href=\"/app\"", manage);
         Assert.Contains("navbar-wordmark", manage);
         Assert.DoesNotContain("Mi puesto", manage);
-        // Menú de «Mi cuenta» (Manage/_ViewStart): desde Contraseña se llega a las cuentas externas.
+        Assert.Contains("class=\"tabbar ", manage);
         Assert.Contains("id=\"change-password\"", manage);
-        Assert.Contains("href=\"/Identity/Account/Manage/ExternalLogins\"", manage);
+        Assert.Contains("id=\"email\"", manage);
+        Assert.DoesNotContain("id=\"profile\"", manage);
+        Assert.DoesNotContain("href=\"/Identity/Account/Manage/ExternalLogins\"", manage);
     }
 
     [Fact]
@@ -98,10 +101,16 @@ public partial class NavigationTests(Local133WebFactory factory) : WebTestBase(f
         Assert.Contains("href=\"/Identity/Account/Manage/ChangePassword\"", html);
         Assert.Contains("Mi cuenta", html);
 
-        // En Identity, el logo del admin lleva a Clientes y no hay liga «Admin» aparte.
+        // Manage del admin (ajustes 2026-12-03): dentro de _AdminLayout, con «Mi cuenta» activa en su menú; el logo
+        // lleva a Clientes y no hay liga «Admin» aparte.
         var manage = await HtmlAsync(client, "/Identity/Account/Manage/ChangePassword");
         Assert.Contains("class=\"navbar-brand d-flex align-items-center gap-2\" href=\"/admin/clientes\"", manage);
         Assert.DoesNotContain("href=\"/admin\"", manage);
+        Assert.Contains("id=\"admin-menu\"", manage);
+        Assert.Contains("class=\"nav-link admin-nav-link active\" href=\"/Identity/Account/Manage/ChangePassword\"", manage);
+        Assert.Contains(">Mi cuenta</h1>", manage);
+        Assert.DoesNotContain("id=\"profile\"", manage);
+        Assert.DoesNotContain("tabbar", manage);
         Assert.DoesNotContain("data-manage-profile-link", await HtmlAsync(client, "/Identity/Account/Manage"));
     }
 

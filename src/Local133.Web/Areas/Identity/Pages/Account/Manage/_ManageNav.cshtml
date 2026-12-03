@@ -1,14 +1,10 @@
-@inject SignInManager<ApplicationUser> SignInManager
+@* Solo Contraseña y Correo (ajustes 2026-12-03). «Perfil» (Index) y «Cuentas externas» (ExternalLogins) ya no
+   tienen liga, aunque las páginas siguen por URL. 2FA y datos personales no están habilitados (no se scaffoldearon).
+   Vendedor: pills horizontales arriba del formulario; admin y demás: columna a la izquierda desde md. *@
 @{
-    var hasExternalLogins = (await SignInManager.GetExternalAuthenticationSchemesAsync()).Any();
+    var horizontal = ViewData["ManageNavHorizontal"] as bool? == true;
 }
-@* 2FA y datos personales no están habilitados (no se scaffoldearon). *@
-<nav class="nav nav-pills flex-md-column">
-    <a class="nav-link @ManageNavPages.IndexNavClass(ViewContext)" id="profile" asp-page="./Index">Perfil</a>
-    <a class="nav-link @ManageNavPages.EmailNavClass(ViewContext)" id="email" asp-page="./Email">Correo</a>
+<nav class="nav nav-pills @(horizontal ? "mb-3" : "flex-md-column")" aria-label="Menú de la cuenta">
     <a class="nav-link @ManageNavPages.ChangePasswordNavClass(ViewContext)" id="change-password" asp-page="./ChangePassword">Contraseña</a>
-    @if (hasExternalLogins)
-    {
-        <a id="external-login" class="nav-link @ManageNavPages.ExternalLoginsNavClass(ViewContext)" asp-page="./ExternalLogins">Cuentas externas</a>
-    }
+    <a class="nav-link @ManageNavPages.EmailNavClass(ViewContext)" id="email" asp-page="./Email">Correo</a>
 </nav>

@@ -3,7 +3,8 @@
     ViewData["Pwa"] = true;
     // Portal del vendedor: móvil primero (pestañas inferiores); en ≥md las pestañas pasan a la barra superior.
     // Pestaña activa: las acciones de Home tienen la suya; Charge (cobro y QR) marca "Cobrar"; Sales (historial y
-    // detalle) marca "Ventas"; las demás pantallas (cuenta bancaria…) viven en "Más".
+    // detalle) marca "Ventas"; las demás pantallas (cuenta bancaria…) viven en "Más". Las Razor Pages de Manage
+    // (contraseña y correo) no tienen controlador: también caen en "Más".
     var current = (ViewContext.RouteData.Values["controller"] as string) switch
     {
         "Home" => ViewContext.RouteData.Values["action"] as string,
@@ -45,9 +46,11 @@
     </nav>
 
     <main class="container app-main pt-3">
-        @if (ViewContext.RouteData.Values["controller"] as string != "Plan")
+        @if (ViewContext.RouteData.Values["controller"] as string != "Plan" && ViewContext.RouteData.Values["page"] is null)
         {
-            @* Gracia y vencido (5.7, 5.14): en «Mi plan» no hace falta, la tarjeta del plan ya lo dice. *@
+            @* Gracia y vencido (5.7, 5.14): en «Mi plan» no hace falta, la tarjeta del plan ya lo dice. Tampoco en las
+               Razor Pages de Identity (Manage, ajustes 2026-12-03): no encontrarían las vistas del componente, que viven
+               en Areas/Merchant/Views/Shared/Components. *@
             <div class="d-print-none">@await Component.InvokeAsync("PlanBanner")</div>
         }
         @RenderBody()
