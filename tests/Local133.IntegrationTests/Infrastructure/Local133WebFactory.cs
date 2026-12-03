@@ -1,6 +1,8 @@
+using Local133.Application.Notifications.Push;
 using Local133.Application.Payments;
 using Local133.Application.Sales;
 using Local133.Application.Subscriptions;
+using Local133.Infrastructure.Notifications.Push;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Hosting;
 using Local133.Web.Hubs;
@@ -66,6 +68,15 @@ public class Local133WebFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Meses del resumen mensual que pidió el job diario (5.7).</summary>
     public RecordingMonthlySummaryNotifier MonthlySummaries { get; } = new();
 
+    /// <summary>Notificaciones push encoladas (9.1): ninguna sale a un servicio de push real.</summary>
+    public FakePushSender Push { get; } = new();
+
+    /// <summary>Servicio de push simulado detrás de <see cref="PushDelivery"/> (9.1).</summary>
+    public FakeWebPushTransport PushTransport { get; } = new();
+
+    /// <summary>Clave VAPID pública de prueba (<c>WebPush:PublicKey</c>); la privada nunca se usa (transporte simulado).</summary>
+    public const string PushPublicKey = "BPruebaClavePublicaVapid0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXY";
+
     /// <summary>Secreto Standard Webhooks de prueba (<c>Pey:WebhookSecret</c>).</summary>
     public const string WebhookSecret = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
 
@@ -106,6 +117,11 @@ public class Local133WebFactory : WebApplicationFactory<Program>, IAsyncLifetime
             [RegistrationOptions.SectionName + ":Mode"] = nameof(RegistrationMode.Open),
             // Límite por IP alto: todas las pruebas comparten IP y el limitador vive mientras viva el sitio.
             [WaitlistRateLimitOptions.SectionName + ":" + nameof(WaitlistRateLimitOptions.WaitlistPermitLimit)] = "100000",
+            [WaitlistRateLimitOptions.SectionName + ":" + nameof(PushTestRateLimitOptions.PushTestPermitLimit)] = "100000",
+            // Llaves VAPID de prueba (9.1): «Notificaciones» se ve disponible; el envío real nunca ocurre.
+            ["WebPush:PublicKey"] = PushPublicKey,
+            ["WebPush:PrivateKey"] = "prueba-sin-uso",
+            ["WebPush:Subject"] = "mailto:pruebas@local133.com.mx",
         }));
 
         builder.ConfigureTestServices(services =>
@@ -138,6 +154,11 @@ public class Local133WebFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.Remove(trialStarter);
             services.AddScoped<ITrialStarter>(sp => new FaultyTrialStarter(
                 TrialFaults, (ITrialStarter)ActivatorUtilities.CreateInstance(sp, trialStarter.ImplementationType!)));
+
+            services.RemoveAll<IPushSender>();
+            services.AddSingleton<IPushSender>(Push);
+            services.RemoveAll<IWebPushTransport>();
+            services.AddSingleton<IWebPushTransport>(PushTransport);
 
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
@@ -188,6 +209,8 @@ public class Local133WebFactory : WebApplicationFactory<Program>, IAsyncLifetime
         LimitNotifier.Reset();
         MonthlySummaries.Reset();
         TrialFaults.Reset();
+        Push.Reset();
+        PushTransport.Reset();
         Clock.Reset();
         Services.GetRequiredService<Local133.Web.Areas.Admin.Services.DashboardCache>().Clear();
         var defaults = new FakeExternalUser();

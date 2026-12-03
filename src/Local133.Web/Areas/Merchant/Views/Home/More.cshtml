@@ -86,6 +86,31 @@
         </ul>
     </section>
 
+    <li class="col">
+        @* Única entrada del vendedor a «Mi cuenta» (punto 4): ChangePassword manda a SetPassword si la cuenta no tiene
+           contraseña, y su menú trae «Cuentas externas». *@
+        <a class="more-card more-card-account" href="~/Identity/Account/Manage/ChangePassword" data-more-account>
+            <i class="bi bi-shield-lock more-card-art" aria-hidden="true"></i>
+            <span class="more-card-title">Contraseña y acceso</span>
+            <span class="more-card-text">Cambia tu contraseña y tus cuentas ligadas.</span>
+        </a>
+    </li>
+    @* Notificaciones push (9.1): dueño y vendedor adicional. *@
+    <li class="col">
+        <a class="more-card more-card-notifications" href="~/app/notificaciones" data-more-notifications>
+            <i class="bi bi-bell more-card-art" aria-hidden="true"></i>
+            @* &shy;: a 375 px «Notificaciones» no cabe en una línea; se parte con guion solo si hace falta. *@
+            <span class="more-card-title">Notifica&shy;ciones</span>
+            <span class="more-card-text">Avisos en este celular, aunque la app esté cerrada.</span>
+        </a>
+    </li>
+    <li class="col" data-pwa-install hidden>
+        <button type="button" class="more-card more-card-install" data-more-install>
+            <i class="bi bi-phone more-card-art" aria-hidden="true"></i>
+            <span class="more-card-title">Instalar app</span>
+            <span class="more-card-text">Ten Local133 en tu pantalla de inicio.</span>
+        </button>
+    </li>
     @if (isOwner)
     {
         <a class="more-invite" href="~/app/invita" data-more-invite>

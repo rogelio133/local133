@@ -15,7 +15,8 @@ namespace Local133.Web.Identity;
 /// Sesión única (8.1). Todo inicio de sesión (contraseña, Google, alta, confirmación de correo) pasa por
 /// <see cref="SignInWithClaimsAsync"/>: genera una sesión nueva, la guarda en <c>CurrentSessionId</c>, la pone en el
 /// claim <see cref="AppClaimTypes.SessionId"/> y avisa a la sesión anterior (<see cref="SalesHub.SessionEndedEvent"/>).
-/// <see cref="RefreshSignInAsync"/> conserva la sesión de la cookie; <see cref="SignOutAsync"/> la limpia.
+/// <see cref="RefreshSignInAsync"/> conserva la sesión de la cookie; <see cref="SignOutAsync"/> la limpia. Las dos
+/// borran los dispositivos suscritos a push de la sesión que termina (9.1).
 /// </summary>
 public sealed class AppSignInManager(
     UserManager<ApplicationUser> userManager,
@@ -76,6 +77,10 @@ public sealed class AppSignInManager(
             await db.Users
                 .Where(u => u.Id == userId && u.CurrentSessionId == sessionId)
                 .ExecuteUpdateAsync(s => s.SetProperty(u => u.CurrentSessionId, (Guid?)null));
+            // Push (9.1, P1): los dispositivos de esta sesión dejan de recibir avisos.
+            await db.PushSubscriptions
+                .Where(p => p.UserId == userId && p.SessionId == sessionId)
+                .ExecuteDeleteAsync();
         }
         await base.SignOutAsync();
     }
@@ -93,6 +98,10 @@ public sealed class AppSignInManager(
             .Where(u => u.Id == user.Id)
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.CurrentSessionId, sessionId));
         user.CurrentSessionId = sessionId;
+
+        // Push (9.1, P1): la sesión anterior pierde sus dispositivos; el nuevo se vuelve a suscribir solo (push.js).
+        // La 9.5 (M10) encola aquí «Tu sesión se abrió en otro dispositivo» a estas suscripciones antes de borrarlas.
+        await db.PushSubscriptions.Where(p => p.UserId == user.Id).ExecuteDeleteAsync();
 
         if (previous is { } old)
         {

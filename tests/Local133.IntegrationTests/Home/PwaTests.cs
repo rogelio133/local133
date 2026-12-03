@@ -61,6 +61,23 @@ public partial class PwaTests(Local133WebFactory factory) : SaleFlowTestBase(fac
     }
 
     [Fact]
+    public async Task El_service_worker_muestra_las_notificaciones_push_con_su_badge()
+    {
+        var script = await CreateClient().GetStringAsync("/sw.js");
+
+        // 9.1: push, clic (solo URLs relativas) y cambio de suscripción.
+        Assert.Contains("addEventListener('push'", script);
+        Assert.Contains("addEventListener('notificationclick'", script);
+        Assert.Contains("addEventListener('pushsubscriptionchange'", script);
+        Assert.Contains("function safeUrl(", script);
+        Assert.Contains("/img/push-badge-96.png", script);
+
+        var badge = await CreateClient().GetAsync("/img/push-badge-96.png");
+        Assert.Equal(HttpStatusCode.OK, badge.StatusCode);
+        Assert.Equal("image/png", badge.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
     public async Task La_pagina_sin_conexion_existe()
     {
         var response = await CreateClient().GetAsync("/offline.html");

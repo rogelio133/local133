@@ -68,6 +68,8 @@ try
     // POST /lista-de-espera (RateLimiting:Waitlist*).
     builder.Services.Configure<RegistrationOptions>(builder.Configuration.GetSection(RegistrationOptions.SectionName));
     builder.Services.AddWaitlistRateLimit(builder.Configuration);
+    // «Enviar aviso de prueba» de las notificaciones push (9.1): límite por usuario (RateLimiting:PushTest*).
+    builder.Services.AddPushTestRateLimit(builder.Configuration);
 
     // Portada: palabras que rotan en el título (Home:RotatingWords; por defecto en appsettings.json).
     builder.Services.Configure<HomeHeroOptions>(builder.Configuration.GetSection(HomeHeroOptions.SectionName));
@@ -127,8 +129,9 @@ try
 #endif
     app.UseHttpsRedirection();
     app.UseRouting();
-    app.UseRateLimiter();
     app.UseAuthentication();
+    // Después de la autenticación: el límite del aviso de prueba (9.1) es por usuario.
+    app.UseRateLimiter();
     app.UseAuthorization();
 
     app.MapStaticAssets();

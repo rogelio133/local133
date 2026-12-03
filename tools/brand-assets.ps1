@@ -12,6 +12,7 @@
     icon-192.png, icon-512.png                       PWA (solo Web usa el de 512)
     icon-maskable-512.png                            PWA, logo al 78 % para que Android no recorte el toldo
     img/email/local133-email-logo.png                correo, 192 px con esquinas redondeadas y fuera transparente
+    img/push-badge-96.png                            notificaciones push (9.1): toldo blanco sobre transparente
 
   Lo compartido se copia a Local133.Web/wwwroot y Local133.LandingPage/wwwroot (SharedAssetsTests los compara).
   Usa System.Drawing (incluido en Windows PowerShell 5.1): sin npm ni DLL propias (Smart App Control).
@@ -127,6 +128,30 @@ function New-Rounded([System.Drawing.Bitmap]$clean, [int]$size, [double]$radiusR
     return $bmp
 }
 
+# Ícono «badge» de las notificaciones push (Android lo pinta con su color usando solo la transparencia): lo blanco del
+# logo queda blanco y opaco, y lo rosa, transparente (el antialias pasa a alfa intermedio).
+function New-Badge([System.Drawing.Bitmap]$clean, [int]$size) {
+    $square = New-Square $clean $size
+    $bmp = New-Canvas $size ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $rect = New-Object System.Drawing.Rectangle 0, 0, $size, $size
+    $srcData = $square.LockBits($rect, [System.Drawing.Imaging.ImageLockMode]::ReadOnly, $square.PixelFormat)
+    $srcBytes = New-Object byte[] ($srcData.Stride * $size)
+    [System.Runtime.InteropServices.Marshal]::Copy($srcData.Scan0, $srcBytes, 0, $srcBytes.Length)
+    $dstData = $bmp.LockBits($rect, [System.Drawing.Imaging.ImageLockMode]::WriteOnly, $bmp.PixelFormat)
+    $dstBytes = New-Object byte[] ($dstData.Stride * $size)
+    for ($y = 0; $y -lt $size; $y++) {
+        for ($x = 0; $x -lt $size; $x++) {
+            $gv = $srcBytes[$y * $srcData.Stride + $x * 3 + 1]   # verde: rosa ≈ 2, blanco = 255
+            $alpha = [byte][Math]::Round([Math]::Min(1.0, [Math]::Max(0.0, ($gv - $pink.G) / (255.0 - $pink.G))) * 255)
+            $i = $y * $dstData.Stride + $x * 4                    # BGRA
+            $dstBytes[$i] = 255; $dstBytes[$i + 1] = 255; $dstBytes[$i + 2] = 255; $dstBytes[$i + 3] = $alpha
+        }
+    }
+    [System.Runtime.InteropServices.Marshal]::Copy($dstBytes, 0, $dstData.Scan0, $dstBytes.Length)
+    $bmp.UnlockBits($dstData); $square.UnlockBits($srcData); $square.Dispose()
+    return $bmp
+}
+
 function Save-Png([System.Drawing.Bitmap]$bmp, [string]$path) {
     $dir = Split-Path $path -Parent
     if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force $dir | Out-Null }
@@ -190,6 +215,8 @@ $bmp = New-Square $clean 512; Save-Png $bmp (Join-Path $web 'icon-512.png'); $bm
 $bmp = New-Square $clean 512 0.78; Save-Png $bmp (Join-Path $web 'icon-maskable-512.png'); $bmp.Dispose()
 
 $bmp = New-Rounded $clean 192 0.22; Save-Png $bmp (Join-Path $web 'img/email/local133-email-logo.png'); $bmp.Dispose()
+
+$bmp = New-Badge $clean 96; Save-Png $bmp (Join-Path $web 'img/push-badge-96.png'); $bmp.Dispose()
 
 $clean.Dispose()
 

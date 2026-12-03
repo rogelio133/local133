@@ -38,7 +38,7 @@ public class SellerExperienceTests(Local133WebFactory factory) : SaleFlowTestBas
     }
 
     [Fact]
-    public async Task Mas_del_vendedor_adicional_solo_trae_su_cuenta_instalar_y_cerrar_sesion()
+    public async Task Mas_del_vendedor_adicional_solo_trae_su_cuenta_notificaciones_instalar_y_cerrar_sesion()
     {
         var owner = await ActiveMerchantAsync(Email);
         await SeedTrialAsync(Email);
@@ -48,6 +48,8 @@ public class SellerExperienceTests(Local133WebFactory factory) : SaleFlowTestBas
         var html = await GetHtmlAsync(seller, "/app/mas");
 
         Assert.Contains("data-more-account", html);
+        // Notificaciones push (9.1): el dispositivo es de la persona, también del vendedor adicional.
+        Assert.Contains("data-more-notifications", html);
         Assert.Contains("data-more-install", html);
         Assert.Contains("data-more-logout", html);
         foreach (var card in new[] { "data-more-profile", "data-more-plan", "data-more-products", "data-more-storefront",

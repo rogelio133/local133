@@ -65,6 +65,8 @@
     </nav>
 
     <partial name="_Scripts" />
+    @* Notificaciones push (9.1): token y sesión para que push.js vuelva a registrar este dispositivo. *@
+    <partial name="_PushSync" />
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

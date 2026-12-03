@@ -33,6 +33,8 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 | `App__LandingUrl` | Portada pública sin diagonal final. Por defecto `https://local133.com.mx`. «Cobrado con Local133» del recibo y el pie del catálogo público llevan a `{LandingUrl}/?codigo=…` | Fase 5.10 |
 | `Resend__ApiKey` | Referencia a Key Vault. Llave de **solo envío** restringida al dominio de envío. Sin ella los correos se guardan en disco y **no salen** | Mantenimiento 2026-11-17 |
 | `Email__From` | Opcional: `appsettings.json` ya trae `Local133 <hola@notificaciones.local133.com.mx>`. Si se cambia, debe ser de un dominio verificado en Resend | Mantenimiento 2026-11-17 |
+| `WebPush__PublicKey` / `WebPush__PrivateKey` | Llaves VAPID **de producción** (P-256 en base64url; la privada como referencia a Key Vault). Distintas de las de desarrollo y **sin rotar** (cambiarlas invalida todas las suscripciones). Sin ellas el sitio arranca y no manda notificaciones push. Cómo generarlas: `docs/claude/notificaciones.md` | Fase 9.1 |
+| `WebPush__Subject` | Opcional: `appsettings.json` ya trae `mailto:contacto@local133.com.mx` | Fase 9.1 |
 
 ## Por subfase
 
@@ -438,3 +440,12 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 - Sin recursos, secretos, jobs ni webhooks nuevos.
 ### Ajustes 2026-12-02 (menú «Más»)
 - Sin cambios para Azure: solo vista, SCSS (compilado en el publish) y una segunda hoja de Google Fonts que pide el navegador en «Más». Sin migraciones, configuración, secretos, jobs ni webhooks nuevos.
+
+### Fase 9.1 — Infraestructura de notificaciones push
+- **Migración `PushSubscriptions`**: tabla `PushSubscriptions` (dispositivos suscritos, ligados al usuario y a su sesión). Se aplica sola al arrancar el portal (`Database:MigrateOnStartup`).
+- **Llaves VAPID** en App Settings / Key Vault: `WebPush__PublicKey` y `WebPush__PrivateKey` (ver la tabla de arriba). Generar un par **solo para producción**; nunca reutilizar el de desarrollo. No se rotan sin un plan: los navegadores rechazan las suscripciones hechas con la llave vieja.
+- **Salida HTTPS** a los servicios de push (`fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com`, `*.notify.windows.com`). App Service la permite por defecto; revisarlo si se agrega VNet, NAT o reglas de salida.
+- **Cola en memoria** por instancia (`PushDispatcher`, un `BackgroundService` dentro del mismo App Service): sin recursos nuevos. Lo encolado se pierde si la instancia se reinicia; con varias instancias cada una manda lo suyo.
+- `sw.js` sigue sin huella y con `no-cache`: si se pone un CDN o Front Door delante, no cachearlo (los navegadores toman la versión nueva solos).
+- **Aviso de privacidad `2026-12-03`** (`LegalDocuments.CurrentPrivacyNoticeVersion`, compartido): publicar la portada y el portal desde el mismo commit, la portada antes o junto con el portal.
+- Sin jobs de Hangfire ni webhooks nuevos.

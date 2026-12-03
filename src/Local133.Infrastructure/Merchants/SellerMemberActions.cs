@@ -51,6 +51,8 @@ internal sealed class SellerMemberActions(
         await db.Users
             .Where(u => u.Id == member.UserId)
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.CurrentSessionId, (Guid?)null), cancellationToken);
+        // Push (9.1): sus dispositivos dejan de recibir avisos del negocio.
+        await db.PushSubscriptions.Where(p => p.UserId == member.UserId).ExecuteDeleteAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         logger.LogInformation("Dueño {ActorUserId} desactivó al vendedor adicional {MemberId} del vendedor {MerchantId}",
