@@ -2,6 +2,7 @@ using System.Net;
 using Lib.Net.Http.WebPush;
 using Lib.Net.Http.WebPush.Authentication;
 using Local133.Application.Notifications.Push;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using LibPushMessage = Lib.Net.Http.WebPush.PushMessage;
 using LibPushSubscription = Lib.Net.Http.WebPush.PushSubscription;
@@ -34,7 +35,10 @@ public interface IWebPushTransport
 /// <see cref="IWebPushTransport"/> con <c>Lib.Net.Http.WebPush</c> (P8): cifrado <c>aes128gcm</c> y VAPID con el
 /// esquema <c>vapid</c> (RFC 8292). Sin reintentos: si falla, el aviso se pierde y se cuenta la falla.
 /// </summary>
-internal sealed class LibWebPushTransport(HttpClient http, IOptionsMonitor<WebPushOptions> options) : IWebPushTransport
+internal sealed class LibWebPushTransport(
+    HttpClient http,
+    IOptionsMonitor<WebPushOptions> options,
+    ILogger<LibWebPushTransport> logger) : IWebPushTransport
 {
     private readonly PushServiceClient _client = new(http)
     {
@@ -68,15 +72,23 @@ internal sealed class LibWebPushTransport(HttpClient http, IOptionsMonitor<WebPu
         try
         {
             await _client.RequestPushMessageDeliveryAsync(subscription, payload, vapid, cancellationToken);
+            logger.LogInformation("El servicio de push {PushHost} aceptó el aviso {Tag}", PushLog.HostOf(target.Endpoint), message.Tag);
             return PushDeliveryOutcome.Delivered;
         }
         catch (PushServiceClientException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
         {
             return PushDeliveryOutcome.Gone;
         }
-        catch (PushServiceClientException)
+        catch (PushServiceClientException ex)
         {
+            // El motivo del servicio (Apple: {"reason":"BadJwtToken"}, FCM: texto) es lo único que explica un rechazo.
+            // No trae llaves ni el endpoint; se recorta por si acaso.
+            logger.LogWarning("El servicio de push {PushHost} rechazó el aviso {Tag}: {StatusCode} {Reason}",
+                PushLog.HostOf(target.Endpoint), message.Tag, (int)ex.StatusCode, Truncate(ex.Body));
             return PushDeliveryOutcome.Failed;
         }
     }
+
+    private static string Truncate(string? body) =>
+        string.IsNullOrWhiteSpace(body) ? "(sin cuerpo)" : body.Length <= 300 ? body : body[..300] + "…";
 }

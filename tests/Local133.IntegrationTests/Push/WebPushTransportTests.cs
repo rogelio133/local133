@@ -94,6 +94,42 @@ public sealed class WebPushTransportTests : IDisposable
     }
 
     [Fact]
+    public async Task El_JWT_de_VAPID_cumple_lo_que_exige_Apple()
+    {
+        // Apple (web.push.apple.com) responde 403 BadJwtToken si el token no es ES256 con firma r||s de 64 bytes, si
+        // aud no es el origen del endpoint, si falta sub (mailto: o https) o si exp no está dentro de las próximas 24 h.
+        Respond(201);
+
+        await Transport.SendAsync(Target, new PushMessage("Local133", "Aviso", "/app", "prueba"));
+
+        var authorization = Header(SingleRequest(), "Authorization");
+        var token = authorization["vapid t=".Length..authorization.IndexOf(',', StringComparison.Ordinal)];
+        var parts = token.Split('.');
+        Assert.Equal(3, parts.Length);
+
+        using var header = JsonDocument.Parse(Base64Url.DecodeFromChars(parts[0]));
+        Assert.Equal("ES256", header.RootElement.GetProperty("alg").GetString());
+
+        using var claims = JsonDocument.Parse(Base64Url.DecodeFromChars(parts[1]));
+        // La librería omite el puerto (en producción es el 443 por defecto, p. ej. https://web.push.apple.com).
+        var endpoint = new Uri(_server.Url!);
+        Assert.Equal($"{endpoint.Scheme}://{endpoint.Host}", claims.RootElement.GetProperty("aud").GetString());
+        Assert.Equal("mailto:pruebas@local133.com.mx", claims.RootElement.GetProperty("sub").GetString());
+        var expiresAt = DateTimeOffset.FromUnixTimeSeconds(claims.RootElement.GetProperty("exp").GetInt64());
+        Assert.InRange(expiresAt, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddHours(24));
+
+        var signature = Base64Url.DecodeFromChars(parts[2]);
+        Assert.Equal(64, signature.Length);
+        var publicKey = Base64Url.DecodeFromChars(_vapidPublicKey);
+        using var verifier = ECDsa.Create(new ECParameters
+        {
+            Curve = ECCurve.NamedCurves.nistP256,
+            Q = new ECPoint { X = publicKey[1..33], Y = publicKey[33..] },
+        });
+        Assert.True(verifier.VerifyData(Encoding.ASCII.GetBytes($"{parts[0]}.{parts[1]}"), signature, HashAlgorithmName.SHA256));
+    }
+
+    [Fact]
     public async Task Sin_urgencia_ni_vigencia_usa_normal_y_24_horas()
     {
         Respond(201);

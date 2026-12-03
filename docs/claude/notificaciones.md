@@ -14,6 +14,7 @@ Notas de implementación de la Fase 9 (diseño: [notificaciones_push_2026_12_02.
   - `PushDelivery` (scoped, público para las pruebas): resuelve la audiencia **solo a las suscripciones de la sesión vigente** (`join Users` con `SessionId == CurrentSessionId`) y aplica la respuesta: aceptado ⇒ `MarkSuccess`; 404/410 ⇒ se borra; otra falla (429, 5xx, timeout, excepción) ⇒ `MarkFailure`, y a la 5.ª seguida (`PushSubscription.MaxConsecutiveFailures`) se borra.
   - `IWebPushTransport` → `LibWebPushTransport`: `PushServiceClient` sobre `AddHttpClient` (timeout `WebPush:Timeout`, 10 s), esquema VAPID `vapid` (RFC 8292), `aes128gcm`, **sin reintentos** (`AutoRetryAfter = false`, sin resiliencia): un POST repetido duplicaría la notificación.
   - Log: solo el `Id` de la suscripción y el **host** del endpoint (`PushLog.HostOf`); nunca la URL completa ni las llaves.
+  - Diagnóstico (2026-12-03, iPhone sin aviso en producción): `LibWebPushTransport` registra cada aceptación (`Information`, host y tag) y cada rechazo con el **código y el cuerpo** del servicio (`Warning`, recortado a 300; Apple manda `{"reason":"BadJwtToken"}` y similares). `PushDelivery` avisa cuando la audiencia no tiene suscripciones vigentes. `WebPushTransportTests` revisa que el JWT de VAPID cumpla lo que pide Apple (ES256 con firma de 64 bytes, `aud` = origen del endpoint sin puerto, `sub`, `exp` dentro de 24 h).
 
 ## Suscripción y sesión (P1)
 

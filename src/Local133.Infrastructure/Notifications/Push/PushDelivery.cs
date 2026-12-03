@@ -23,6 +23,12 @@ public sealed class PushDelivery(
     {
         ArgumentNullException.ThrowIfNull(job);
         var subscriptions = await Resolve(job.Audience).ToListAsync(cancellationToken);
+        if (subscriptions.Count == 0)
+        {
+            logger.LogInformation("El aviso {Tag} no tiene suscripciones vigentes ({Audience}): no se manda",
+                job.Message.Tag, job.Audience.GetType().Name);
+        }
+
         foreach (var subscription in subscriptions)
         {
             var outcome = await SendAsync(subscription, job.Message, cancellationToken);
