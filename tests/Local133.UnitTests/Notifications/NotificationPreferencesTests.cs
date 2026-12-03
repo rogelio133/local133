@@ -2,7 +2,7 @@ using Local133.Domain.Notifications;
 
 namespace Local133.UnitTests.Notifications;
 
-/// <summary>Preferencias de notificaciones (9.2): valores por defecto y cambios.</summary>
+/// <summary>Preferencias de notificaciones (9.2 y 9.4): valores por defecto y cambios.</summary>
 public class NotificationPreferencesTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 3, 18, 0, 0, TimeSpan.Zero);
@@ -16,6 +16,7 @@ public class NotificationPreferencesTests
         Assert.True(preferences.Payments);
         Assert.True(preferences.PaymentsBySellers);
         Assert.False(preferences.HideAmounts);
+        Assert.True(preferences.SummariesAndRewards);
     }
 
     [Fact]
@@ -25,15 +26,16 @@ public class NotificationPreferencesTests
     }
 
     [Fact]
-    public void Update_cambia_los_tres_interruptores()
+    public void Update_cambia_los_cuatro_interruptores()
     {
         var preferences = NotificationPreferences.Defaults("user-1");
 
-        preferences.Update(payments: false, paymentsBySellers: false, hideAmounts: true, Now);
+        preferences.Update(payments: false, paymentsBySellers: false, hideAmounts: true, summariesAndRewards: false, Now);
 
         Assert.False(preferences.Payments);
         Assert.False(preferences.PaymentsBySellers);
         Assert.True(preferences.HideAmounts);
+        Assert.False(preferences.SummariesAndRewards);
         Assert.Equal(Now, preferences.UpdatedAt);
     }
 }

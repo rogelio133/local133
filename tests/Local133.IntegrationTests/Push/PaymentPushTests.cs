@@ -274,7 +274,7 @@ public class PaymentPushTests(Local133WebFactory factory) : SaleFlowTestBase(fac
         {
             var userId = await db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync();
             var preferences = NotificationPreferences.Defaults(userId);
-            preferences.Update(payments, paymentsBySellers, hideAmounts, DateTimeOffset.UtcNow);
+            preferences.Update(payments, paymentsBySellers, hideAmounts, summariesAndRewards: true, DateTimeOffset.UtcNow);
             db.NotificationPreferences.Add(preferences);
             await db.SaveChangesAsync();
         });

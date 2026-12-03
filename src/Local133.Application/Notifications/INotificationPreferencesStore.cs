@@ -9,6 +9,16 @@ public interface INotificationPreferencesStore
     Task<NotificationPreferences> GetAsync(string userId, CancellationToken cancellationToken = default);
 
     /// <summary>Alta o cambio (una fila por usuario).</summary>
-    Task SaveAsync(
-        string userId, bool payments, bool paymentsBySellers, bool hideAmounts, CancellationToken cancellationToken = default);
+    Task SaveAsync(string userId, NotificationPreferenceChoices choices, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Los interruptores de «Qué te avisamos» (9.2 y 9.4).</summary>
+public sealed record NotificationPreferenceChoices(
+    bool Payments, bool PaymentsBySellers, bool HideAmounts, bool SummariesAndRewards)
+{
+    public static NotificationPreferenceChoices From(NotificationPreferences preferences)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        return new(preferences.Payments, preferences.PaymentsBySellers, preferences.HideAmounts, preferences.SummariesAndRewards);
+    }
 }

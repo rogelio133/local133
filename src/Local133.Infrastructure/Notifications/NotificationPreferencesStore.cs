@@ -17,20 +17,21 @@ internal sealed class NotificationPreferencesStore(AppDbContext db, TimeProvider
     }
 
     public async Task SaveAsync(
-        string userId, bool payments, bool paymentsBySellers, bool hideAmounts, CancellationToken cancellationToken = default)
+        string userId, NotificationPreferenceChoices choices, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+        ArgumentNullException.ThrowIfNull(choices);
         var now = clock.GetUtcNow();
         var existing = await db.NotificationPreferences.SingleOrDefaultAsync(p => p.UserId == userId, cancellationToken);
         if (existing is null)
         {
             var created = NotificationPreferences.Defaults(userId);
-            created.Update(payments, paymentsBySellers, hideAmounts, now);
+            Apply(created, choices, now);
             db.NotificationPreferences.Add(created);
         }
         else
         {
-            existing.Update(payments, paymentsBySellers, hideAmounts, now);
+            Apply(existing, choices, now);
         }
 
         try
@@ -42,8 +43,11 @@ internal sealed class NotificationPreferencesStore(AppDbContext db, TimeProvider
             // Dos guardados a la vez (dos pestañas): la otra creó la fila; se actualiza esa.
             db.ChangeTracker.Clear();
             var winner = await db.NotificationPreferences.SingleAsync(p => p.UserId == userId, cancellationToken);
-            winner.Update(payments, paymentsBySellers, hideAmounts, now);
+            Apply(winner, choices, now);
             await db.SaveChangesAsync(cancellationToken);
         }
     }
+
+    private static void Apply(NotificationPreferences preferences, NotificationPreferenceChoices choices, DateTimeOffset now) =>
+        preferences.Update(choices.Payments, choices.PaymentsBySellers, choices.HideAmounts, choices.SummariesAndRewards, now);
 }

@@ -12,3 +12,18 @@ public interface IBankAccountActivationNotifier
 {
     Task NotifyActivatedAsync(int merchantId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// Avisos de la cuenta bancaria en el sitio y por push (9.4), aparte del correo de activación de
+/// <see cref="IBankAccountActivationNotifier"/>: <b>activa</b> (M3) y <b>con error</b> (M4, con correo, y la alerta A9 al
+/// admin). Se llaman después de guardar la transición de la cuenta. Idempotentes por la llave del aviso (por id de la
+/// cuenta en Pey, que cambia al reenviar la CLABE) y nunca lanzan.
+/// </summary>
+public interface IBankAccountNotices
+{
+    /// <summary>La cuenta pasó a <c>ACTIVE</c> (alta, webhook, sondeo o «Verificar estatus»).</summary>
+    Task ActivatedAsync(int bankAccountId, CancellationToken cancellationToken = default);
+
+    /// <summary>La cuenta pasó a <c>ERROR</c> (webhook, sondeo o «Verificar estatus»).</summary>
+    Task FailedAsync(int bankAccountId, CancellationToken cancellationToken = default);
+}

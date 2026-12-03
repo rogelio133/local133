@@ -75,6 +75,27 @@ public static class AdminAlertMessages
             AdminAlertKeys.JobFailed(jobName, now));
     }
 
+    /// <summary>
+    /// A9 (operación, 9.4): la cuenta bancaria de un vendedor pasó a ERROR. Liga a la pestaña «Cuenta» del cliente.
+    /// </summary>
+    /// <param name="businessName">Nombre del negocio; sin él, «un vendedor».</param>
+    /// <param name="maskedClabe">CLABE enmascarada (<c>Clabe.Mask</c>); nunca la completa.</param>
+    /// <param name="day">Día (en México) en que pasó a ERROR: va en la llave, una por cuenta y día.</param>
+    public static AdminAlertRequest BankAccountError(
+        int merchantId, string? businessName, int bankAccountId, string maskedClabe, DateOnly day)
+    {
+        var who = string.IsNullOrWhiteSpace(businessName) ? "un vendedor" : businessName.Trim();
+        return new AdminAlertRequest(
+            AdminAlertType.BankAccountError,
+            AdminAlert.Fit($"La cuenta bancaria de {who} pasó a ERROR", AdminAlert.TitleMaxLength),
+            $"CoDi rechazó la CLABE {maskedClabe}. El vendedor ya recibió el aviso.",
+            CustomerAccountUrl(merchantId),
+            AdminAlertKeys.BankAccountError(bankAccountId, day));
+    }
+
+    /// <summary>Pestaña «Cuenta» del cliente: <c>/admin/clientes/{id}/cuenta</c>.</summary>
+    public static string CustomerAccountUrl(int merchantId) => $"/admin/clientes/{Id(merchantId)}/cuenta";
+
     /// <summary>Webhook del admin: <c>/admin/webhooks/{id}</c>.</summary>
     public static string WebhookUrl(int webhookEventId) => $"{WebhooksUrl}/{Id(webhookEventId)}";
 

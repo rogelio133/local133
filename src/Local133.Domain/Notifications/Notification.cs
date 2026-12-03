@@ -52,6 +52,15 @@ public enum NotificationType
 
     /// <summary>Bienvenida al registrarse, con los primeros pasos (ajustes 2026-12-02).</summary>
     Welcome,
+
+    /// <summary>La cuenta bancaria quedó activa en CoDi: ya puede cobrar (M3, 9.4).</summary>
+    BankAccountActive,
+
+    /// <summary>La cuenta bancaria pasó a <c>ERROR</c> en CoDi: hay que revisar la CLABE (M4, 9.4).</summary>
+    BankAccountError,
+
+    /// <summary>Se abonó el pago de su suscripción (M6, 9.4).</summary>
+    SubscriptionPaid,
 }
 
 /// <summary>

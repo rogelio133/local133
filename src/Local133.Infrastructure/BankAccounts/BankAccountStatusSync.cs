@@ -17,6 +17,7 @@ internal sealed class BankAccountStatusSync(
     AppDbContext db,
     IPaymentGateway gateway,
     IBankAccountActivationNotifier activationNotifier,
+    IBankAccountNotices notices,
     TimeProvider clock,
     ILogger<BankAccountStatusSync> logger) : IBankAccountStatusSync
 {
@@ -120,6 +121,16 @@ internal sealed class BankAccountStatusSync(
         {
             // Después de guardar: el aviso tiene su propio candado (un correo por vendedor) y nunca lanza.
             await activationNotifier.NotifyActivatedAsync(merchant.Id, cancellationToken);
+        }
+
+        // Avisos en el sitio y push (9.4): solo en la transición de la cuenta; los dos son idempotentes y nunca lanzan.
+        if (previous != PeyCodiStatus.Active && account.CodiStatus == PeyCodiStatus.Active)
+        {
+            await notices.ActivatedAsync(account.Id, cancellationToken);
+        }
+        else if (previous != PeyCodiStatus.Error && account.CodiStatus == PeyCodiStatus.Error)
+        {
+            await notices.FailedAsync(account.Id, cancellationToken);
         }
 
         return new BankAccountStatusSyncResult.Synced(previous, account.CodiStatus, merchant.Status, changed);

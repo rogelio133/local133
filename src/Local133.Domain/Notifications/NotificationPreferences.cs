@@ -6,8 +6,8 @@ namespace Local133.Domain.Notifications;
 /// Qué notificaciones push quiere recibir un usuario (9.2). Una fila por usuario (dueño, vendedor adicional o admin);
 /// sin fila valen los de <see cref="Defaults"/>. Como <c>PushSubscription</c>, pertenece al usuario y no al negocio: sin
 /// filtro de tenant, siempre por <see cref="UserId"/>. Las subfases siguientes agregan sus interruptores (equipo,
-/// resúmenes, corte del día, novedades, operación del admin). Cuenta y plan, la sesión en otro dispositivo y las
-/// alertas críticas del admin no se pueden apagar.
+/// corte del día, novedades, operación del admin). Cuenta y plan, la sesión en otro dispositivo y las alertas críticas
+/// del admin no se pueden apagar.
 /// </summary>
 public class NotificationPreferences : Entity
 {
@@ -23,6 +23,9 @@ public class NotificationPreferences : Entity
     /// <summary>«Ocultar montos» (P2): «Recibiste un pago» en lugar de «Recibiste $150.00».</summary>
     public bool HideAmounts { get; private set; }
 
+    /// <summary>«Resúmenes y premios» (M13, M14, 9.4): resumen del mes, premios de referidos y días regalados. Solo el dueño.</summary>
+    public bool SummariesAndRewards { get; private set; } = true;
+
     public DateTimeOffset UpdatedAt { get; private set; }
 
     /// <summary>Los valores de quien nunca ha guardado sus preferencias (no se guarda).</summary>
@@ -32,11 +35,12 @@ public class NotificationPreferences : Entity
         return new NotificationPreferences { UserId = userId };
     }
 
-    public void Update(bool payments, bool paymentsBySellers, bool hideAmounts, DateTimeOffset now)
+    public void Update(bool payments, bool paymentsBySellers, bool hideAmounts, bool summariesAndRewards, DateTimeOffset now)
     {
         Payments = payments;
         PaymentsBySellers = paymentsBySellers;
         HideAmounts = hideAmounts;
+        SummariesAndRewards = summariesAndRewards;
         UpdatedAt = now;
     }
 }

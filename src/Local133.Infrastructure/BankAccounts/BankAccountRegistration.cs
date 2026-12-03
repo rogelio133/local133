@@ -3,6 +3,7 @@ using Local133.Application.BankAccounts;
 using Local133.Application.Payments;
 using Local133.Domain.BankAccounts;
 using Local133.Domain.Merchants;
+using Local133.Domain.Pey;
 using Local133.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -18,6 +19,7 @@ internal sealed class BankAccountRegistration(
     IPaymentGateway gateway,
     IValidator<RegisterBankAccountCommand> validator,
     IBankAccountActivationNotifier activationNotifier,
+    IBankAccountNotices notices,
     TimeProvider clock,
     ILogger<BankAccountRegistration> logger) : IBankAccountRegistration
 {
@@ -89,14 +91,16 @@ internal sealed class BankAccountRegistration(
         }
 
         var now = clock.GetUtcNow();
-        if (current is null)
+        var account = current;
+        if (account is null)
         {
-            db.BankAccounts.Add(BankAccount.Submit(
-                merchant.Id, holderName, clabe, alias, command.Entity, registered.Id, registered.CodiStatus, now));
+            account = BankAccount.Submit(
+                merchant.Id, holderName, clabe, alias, command.Entity, registered.Id, registered.CodiStatus, now);
+            db.BankAccounts.Add(account);
         }
         else
         {
-            current.Resubmit(holderName, clabe, alias, command.Entity, registered.Id, registered.CodiStatus, now);
+            account.Resubmit(holderName, clabe, alias, command.Entity, registered.Id, registered.CodiStatus, now);
         }
 
         var activated = merchant.ApplyBankAccountStatus(registered.CodiStatus) && merchant.Status == MerchantStatus.Active;
@@ -125,6 +129,12 @@ internal sealed class BankAccountRegistration(
         {
             // Pey la activó en el alta (p. ej. la CLABE de prueba): el mismo aviso que con el webhook o el sondeo.
             await activationNotifier.NotifyActivatedAsync(merchant.Id, cancellationToken);
+        }
+
+        if (registered.CodiStatus == PeyCodiStatus.Active)
+        {
+            // Aviso en el sitio y push (9.4), por id de Pey: también si es un reintento que quedó activo de inmediato.
+            await notices.ActivatedAsync(account.Id, cancellationToken);
         }
 
         return new RegisterBankAccountResult.Submitted(registered.CodiStatus);

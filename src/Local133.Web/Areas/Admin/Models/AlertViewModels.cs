@@ -61,6 +61,7 @@ public static class AlertLabels
         AdminAlertType.PeyUnavailable => "Pey no responde",
         AdminAlertType.UnmatchedPayment => "Pago sin venta",
         AdminAlertType.JobFailed => "Job fallido",
+        AdminAlertType.BankAccountError => "Cuenta bancaria con error",
         _ => type.ToString(),
     };
 
@@ -71,6 +72,7 @@ public static class AlertLabels
         AdminAlertType.PeyUnavailable => "bi-cloud-slash",
         AdminAlertType.UnmatchedPayment => "bi-cash-coin",
         AdminAlertType.JobFailed => "bi-gear",
+        AdminAlertType.BankAccountError => "bi-bank",
         _ => "bi-exclamation-octagon",
     };
 

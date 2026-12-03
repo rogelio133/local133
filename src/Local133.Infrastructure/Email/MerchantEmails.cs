@@ -532,6 +532,53 @@ public static class MerchantEmails
     public static string FirstChargeTrialText(int trialDays) =>
         $"Haz tu primer cobro: ese día empiezan tus {trialDays.ToString(Mexico)} días de Pro.";
 
+    /// <summary>Ruta de la cuenta bancaria del vendedor (botón del aviso de error, 9.4).</summary>
+    public const string BankAccountPath = "/app/cuenta-bancaria";
+
+    /// <summary>Aviso en el sitio y push de la cuenta activa (M3, 9.4); el correo es <see cref="BankAccountActiveBody"/>.</summary>
+    public static (string Title, string Body) BankAccountActiveNotice() =>
+        ("Tu cuenta bancaria ya está activa", "Ya puedes cobrar con QR o al celular de tus clientes.");
+
+    /// <summary>
+    /// Aviso, push y correo de la cuenta con error (M4, 9.4): CoDi la rechazó y hay que revisar la CLABE. El motivo de
+    /// Pey no va aquí: se ve en «Cuenta bancaria».
+    /// </summary>
+    /// <param name="maskedClabe">CLABE enmascarada (<c>Clabe.Mask</c>); nunca la completa.</param>
+    public static SubscriptionReminderMessage BankAccountError(string? greetingName, string maskedClabe)
+    {
+        const string title = "Tu cuenta bancaria tiene un problema";
+        const string body = "CoDi no pudo activarla. Revisa tu CLABE para cobrar.";
+        return new SubscriptionReminderMessage(
+            title,
+            body,
+            new NotificationEmail(
+                $"{title} · Local133",
+                body,
+                title,
+                [
+                    Greeting(greetingName),
+                    $"CoDi no pudo activar tu cuenta bancaria {maskedClabe}, así que por ahora no puedes recibir cobros en ella.",
+                    "Entra a «Cuenta bancaria» para ver el motivo, revisar la CLABE y el nombre del titular, y volver a enviarla.",
+                ],
+                "Revisar mi cuenta",
+                BankAccountPath,
+                "Recibiste este correo porque registraste tu cuenta bancaria en Local133."));
+    }
+
+    /// <summary>
+    /// Aviso en el sitio y push del pago de la suscripción (M6, 9.4): hasta cuándo sigue el plan pagado. El correo es
+    /// <see cref="SubscriptionPaidBody"/>.
+    /// </summary>
+    public static (string Title, string Body) SubscriptionPaidNotice(SubscriptionPaymentCredited payment)
+    {
+        ArgumentNullException.ThrowIfNull(payment);
+        var plan = payment.Plan.Label();
+        var body = payment.PeriodEndsAt is { } endsAt
+            ? $"Tu plan {plan} sigue hasta el {LongDate(MexicoTime.DateOf(endsAt.AddTicks(-1)))}."
+            : $"Tu plan {plan} empieza cuando termine tu prueba.";
+        return ("Recibimos tu pago", body);
+    }
+
     public const string BankAccountActiveSubject = "Tu cuenta ya está activa: ya puedes cobrar · Local133";
 
     /// <summary>Ruta del botón: la pantalla de cobro (sin sesión, el sitio manda al login y regresa).</summary>
