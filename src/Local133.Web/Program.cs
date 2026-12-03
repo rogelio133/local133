@@ -72,6 +72,9 @@ try
     // Portada: palabras que rotan en el título (Home:RotatingWords; por defecto en appsettings.json).
     builder.Services.Configure<HomeHeroOptions>(builder.Configuration.GetSection(HomeHeroOptions.SectionName));
 
+    // Cobro simulado para grabar videos (Demo:SimulatedSale; apagado por defecto): /app/cobrar/demo.
+    builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.SectionName));
+
 #if DEBUG
     // Estilos: Styles/*.scss → wwwroot/css/site.css. El build y el publish compilan con dart-sass
     // (AspNetCore.SassCompiler); en Debug además se recompila al guardar. Sass:Watch=false lo apaga (pruebas).

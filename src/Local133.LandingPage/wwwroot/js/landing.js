@@ -1,4 +1,4 @@
-// Portada: menú del celular, secciones que aparecen al hacer scroll y carruseles (pasos y precios). Sin librerías. Sin
+// Portada: menú del celular, secciones que aparecen al hacer scroll, video del hero y carruseles (pasos y precios). Sin librerías. Sin
 // JS la página se ve completa: el panel del menú queda abierto, nada se oculta y las pistas se deslizan con el dedo
 // (@media (scripting: none) en el SCSS).
 (function () {
@@ -196,6 +196,75 @@
                 observer.observe(el);
             }
         });
+    })();
+
+    // --- Video del hero --------------------------------------------------------
+    // [data-hero-video] no lleva autoplay: corre solo mientras se ve en pantalla y la pestaña está visible. Con
+    // «reducir movimiento» empieza quieto (queda el póster) y el botón [data-hero-video-toggle] lo puede arrancar.
+    (function initHeroVideo() {
+        var video = document.querySelector('[data-hero-video]');
+        var toggle = document.querySelector('[data-hero-video-toggle]');
+        if (!video || !toggle) {
+            return;
+        }
+
+        var paused = reducedMotion.matches; // pausado por la persona (o por «reducir movimiento»)
+        var inView = !('IntersectionObserver' in window);
+
+        function sync() {
+            toggle.classList.toggle('is-paused', paused);
+            toggle.setAttribute('aria-label', paused ? 'Reproducir el video' : 'Pausar el video');
+        }
+
+        function update() {
+            if (!paused && inView && !document.hidden) {
+                if (video.paused) {
+                    var playing = video.play();
+                    if (playing && playing.catch) {
+                        playing.catch(function (error) {
+                            // AbortError: un pause() (salió de pantalla al deslizar) interrumpió la carga; se
+                            // reanuda solo al volver. Cualquier otro (ahorro de datos o de batería, sin permiso): queda
+                            // el póster y el botón ofrece reproducir.
+                            if (error && error.name === 'AbortError') {
+                                return;
+                            }
+                            paused = true;
+                            sync();
+                        });
+                    }
+                }
+            } else if (!video.paused) {
+                video.pause();
+            }
+            sync();
+        }
+
+        // Safari (WebKit) con loop: al llegar al final regresa al inicio y se queda en pausa (pause sin play), y el
+        // botón seguía diciendo «Pausar». Si el video se detuvo solo cuando debía correr, se vuelve a arrancar.
+        video.addEventListener('pause', function () {
+            if (!paused && inView && !document.hidden) {
+                update();
+            }
+        });
+
+        toggle.hidden = false;
+        toggle.addEventListener('click', function () {
+            paused = !paused;
+            update();
+        });
+        reducedMotion.addEventListener('change', function (event) {
+            paused = event.matches;
+            update();
+        });
+        document.addEventListener('visibilitychange', update);
+
+        if ('IntersectionObserver' in window) {
+            new IntersectionObserver(function (entries) {
+                inView = entries[entries.length - 1].isIntersecting;
+                update();
+            }, { threshold: 0.25 }).observe(video);
+        }
+        update();
     })();
 
     // --- Carruseles -----------------------------------------------------------

@@ -21,6 +21,11 @@
          data-status-url="@Url.Content($"~/api/sales/{Model.Id}")"
          data-hub-url="@Url.Content($"~{SalesHub.Path}")"
          data-session-ended-url="@sessionEndedUrl">
+        @if (ViewData[ChargeController.DemoPaidAfterMsKey] is int demoPaidAfter)
+        {
+            @* Cobro simulado (/app/cobrar/demo): sale-qr.js pasa a «Pago recibido» a los milisegundos indicados. *@
+            <span hidden data-demo-paid-after="@demoPaidAfter"></span>
+        }
         @if (notice is not null)
         {
             <div class="alert alert-info text-start" role="status" data-sale-notice>@notice</div>
