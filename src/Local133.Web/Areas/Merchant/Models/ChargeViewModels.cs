@@ -19,13 +19,10 @@ public sealed class ChargeInput : ChargeOptionsInput
     /// <summary>Hasta 6 enteros y 2 decimales, sin signo. La misma regla aplica <c>amount-input.js</c> al teclear.</summary>
     public const string AmountPattern = @"^\d{1,6}(\.\d{1,2})?$";
 
-    /// <summary>Valor inicial del campo: un centavo (lo mínimo que acepta CoDi, útil para probar).</summary>
-    public const string DefaultAmount = "0.01";
-
     [Required(ErrorMessage = SaleAmountMessages.Required)]
     [RegularExpression(AmountPattern, ErrorMessage = SaleAmountMessages.Invalid)]
     [Display(Name = "Monto a cobrar")]
-    public string? Amount { get; set; } = DefaultAmount;
+    public string? Amount { get; set; }
 
     public bool TryGetAmount(out decimal amount) => TryParseAmount(Amount, out amount);
 

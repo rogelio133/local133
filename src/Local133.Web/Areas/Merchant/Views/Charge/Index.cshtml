@@ -37,7 +37,7 @@
                     <div class="input-group input-group-lg amount-input-group">
                         <span class="input-group-text" aria-hidden="true">$</span>
                         <input asp-for="Input.Amount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"
-                               maxlength="9" class="form-control amount-input" aria-required="true" data-amount-input />
+                               maxlength="9" class="form-control amount-input" aria-required="true" placeholder="0.00" data-amount-input />
                         <span class="input-group-text" aria-hidden="true">MXN</span>
                     </div>
                     <span asp-validation-for="Input.Amount" class="d-block text-danger small mt-1"></span>

@@ -89,7 +89,7 @@
             }
         });
 
-        // Al entrar se selecciona todo: el primer dígito reemplaza el 0.01 inicial.
+        // Al entrar se selecciona todo: el primer dígito reemplaza el monto que ya tenía.
         input.addEventListener('focus', function () {
             window.setTimeout(function () { input.select(); }, 0);
         });
