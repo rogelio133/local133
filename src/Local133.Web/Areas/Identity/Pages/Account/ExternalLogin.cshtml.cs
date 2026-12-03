@@ -40,7 +40,8 @@ public class ExternalLoginModel(
     TimeProvider clock,
     AppDbContext db,
     ILogger<ExternalLoginModel> logger,
-    IEmailSender emailSender) : PageModel
+    IEmailSender emailSender,
+    WelcomeOnboarding welcome) : PageModel
 {
     public const string ExistingAccountMessage =
         "Ya tienes una cuenta con ese correo. Entra con tu contraseña y liga {0} desde Mi cuenta → Cuentas externas.";
@@ -219,6 +220,8 @@ public class ExternalLoginModel(
 
                 if (emailConfirmed)
                 {
+                    // Nació confirmada: la bienvenida sale ya. Si no, sale al confirmar el correo.
+                    await welcome.SendAsync(user, HttpContext.RequestAborted);
                     await signInManager.SignInAsync(user, isPersistent: true, info.LoginProvider);
                     return await RedirectAfterLoginAsync(returnUrl, user);
                 }

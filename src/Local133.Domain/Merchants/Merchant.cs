@@ -52,6 +52,13 @@ public class Merchant : Entity
     public DateTimeOffset? ActivationEmailSentAt { get; set; }
 
     /// <summary>
+    /// Cuándo vio la ventana de bienvenida de Inicio (ajustes 2026-12-02), que sale una sola vez. La migración
+    /// <c>MerchantWelcome</c> la llenó para los vendedores anteriores, que no la ven. Inicio la marca con una
+    /// actualización condicional (nula ⇒ ahora): solo la petición que la cambia muestra la ventana.
+    /// </summary>
+    public DateTimeOffset? WelcomeShownAt { get; set; }
+
+    /// <summary>
     /// Código de invitación (<see cref="Merchants.ReferralCode"/>, 5.8), único. Se genera al registrarse y no cambia.
     /// </summary>
     public string ReferralCode { get; set; } = string.Empty;

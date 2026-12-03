@@ -35,7 +35,8 @@ public class ExternalLoginTests(Local133WebFactory factory) : WebTestBase(factor
         var confirm = await ConfirmExternalAsync(client, callback, ProviderEmail);
         Assert.Equal("/app", Location(confirm));
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/app")).StatusCode);
-        Assert.Empty(Factory.Emails.Sent);
+        // Sin correo de confirmación: solo la bienvenida (ajustes 2026-12-02).
+        Assert.Equal([Local133.Infrastructure.Email.MerchantEmails.WelcomeSubject], Factory.Emails.Sent.Select(e => e.Subject));
 
         using var scope = Factory.Services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();

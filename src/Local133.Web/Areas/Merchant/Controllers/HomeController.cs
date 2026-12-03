@@ -44,6 +44,13 @@ public class HomeController(AppDbContext db, IPlanAccess plans, ITenantContext t
             ? await DaySummaryQuery.BuildAsync(db, SalesViewer.For(merchant.Id, tenant), now, cancellationToken)
             : null;
 
+        // Ventana de bienvenida (ajustes 2026-12-02): una sola vez, al mostrarla. Se marca aquí y no al cerrarla, así no
+        // vuelve a salir si toca una liga de la ventana o recarga. Condicional: con dos pestañas a la vez, sale en una.
+        var showWelcome = merchant.WelcomeShownAt is null && merchant.CanEditProfile
+            && await db.Merchants
+                .Where(m => m.Id == merchant.Id && m.WelcomeShownAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.WelcomeShownAt, now), cancellationToken) == 1;
+
         // Paso opcional «Completa tu información» (4.1): el teléfono es el celular de la cuenta.
         var phone = await db.Users.Where(u => u.Id == merchant.UserId).Select(u => u.PhoneNumber).SingleOrDefaultAsync(cancellationToken);
 
@@ -58,6 +65,7 @@ public class HomeController(AppDbContext db, IPlanAccess plans, ITenantContext t
             ProfileIncomplete = merchant.CanEditProfile && !merchant.HasCompleteProfile(phone),
             // Activo sin suscripción: su prueba empieza con su primer cobro pagado (5.13).
             TrialStartsOnFirstCharge = plan.Tier == PlanTier.Onboarding,
+            ShowWelcome = showWelcome,
         });
     }
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Local133.Application.Merchants;
 using Local133.Application.Notifications;
 using Local133.Application.Subscriptions;
 using Local133.Domain.Common;
@@ -469,6 +470,45 @@ public static class MerchantEmails
                 "Ver los planes",
                 SubscriptionPaths.Checkout,
                 ReminderFooter));
+    }
+
+    /// <summary>Llave del aviso de bienvenida: uno por vendedor, aunque se confirme el correo dos veces.</summary>
+    public const string WelcomeDedupKey = "bienvenida";
+
+    public const string WelcomeSubject = "Te damos la bienvenida a Local133";
+
+    /// <summary>
+    /// Bienvenida al registrarse (ajustes 2026-12-02): los primeros pasos de <see cref="WelcomeSteps"/>, numerados, y
+    /// el botón al primero (la CLABE). Es un correo de la cuenta, no de promociones: no depende de esa casilla.
+    /// </summary>
+    /// <param name="greetingName">Con quién saludar (<c>Merchant.GreetingName</c>); <c>null</c> ⇒ «¡Hola!».</param>
+    public static SubscriptionReminderMessage Welcome(string? greetingName)
+    {
+        const string title = "Te damos la bienvenida a Local133";
+        const string body = "Tus primeros pasos: registra tu CLABE, completa tu información, carga tus productos e instala la app.";
+        var paragraphs = new List<string>
+        {
+            Greeting(greetingName),
+            "Gracias por crear tu cuenta. Con Local133 cobras con CoDi y el dinero llega directo a tu cuenta bancaria. Para empezar:",
+        };
+        // Título en negritas (el layout pone los dos puntos) y el texto en minúscula: «1. Registra tu CLABE: con ella…».
+        var steps = WelcomeSteps.All
+            .Select((step, i) => new EmailItem(
+                $"{(i + 1).ToString(Mexico)}. {step.Title}",
+                $"{char.ToLower(step.Description[0], Mexico)}{step.Description[1..]}"))
+            .ToList();
+        return new SubscriptionReminderMessage(
+            title,
+            body,
+            new NotificationEmail(
+                WelcomeSubject,
+                body,
+                title,
+                paragraphs,
+                WelcomeSteps.PrimaryAction,
+                WelcomeSteps.BankAccountPath,
+                "Recibiste este correo porque creaste tu cuenta en Local133.",
+                steps));
     }
 
     /// <summary>«$18,400» si no hay centavos; si los hay, «$18,400.50».</summary>

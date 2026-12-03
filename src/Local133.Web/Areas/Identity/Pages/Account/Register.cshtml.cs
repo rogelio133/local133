@@ -30,7 +30,8 @@ public class RegisterModel(
     IOptions<RegistrationOptions> registrationOptions,
     TimeProvider clock,
     ILogger<RegisterModel> logger,
-    IEmailSender emailSender) : PageModel
+    IEmailSender emailSender,
+    WelcomeOnboarding welcome) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; }
@@ -161,6 +162,9 @@ public class RegisterModel(
 
         if (user.EmailConfirmed)
         {
+            // Nació confirmada (invitación): la bienvenida sale ya. Si no, sale al confirmar el correo.
+            await welcome.SendAsync(user, HttpContext.RequestAborted);
+
             // Persistente, como el alta con proveedor: en la PWA de Android una cookie de sesión se pierde al cerrarla.
             await signInManager.SignInAsync(user, isPersistent: true);
             return LocalRedirect(await PostLoginRedirect.ResolveAsync(userManager, user, returnUrl, Url.IsLocalUrl));

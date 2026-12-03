@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
+using Local133.Application.Notifications;
 
 namespace Local133.Infrastructure.Email;
 
@@ -12,6 +13,7 @@ namespace Local133.Infrastructure.Email;
 /// <param name="ActionText">Texto del botón.</param>
 /// <param name="ActionUrl">Liga absoluta del botón. Es la primera liga del correo.</param>
 /// <param name="Footer">Nota en gris debajo del botón (p. ej. «Si no creaste una cuenta, ignora este mensaje.»).</param>
+/// <param name="Items">Renglones con el título en negritas, después de los párrafos (p. ej. los primeros pasos); opcional.</param>
 public sealed record EmailContent(
     string Subject,
     string Preheader,
@@ -19,7 +21,8 @@ public sealed record EmailContent(
     IReadOnlyList<string> Paragraphs,
     string ActionText,
     string ActionUrl,
-    string? Footer);
+    string? Footer,
+    IReadOnlyList<EmailItem>? Items = null);
 
 /// <summary>
 /// Layout HTML de todos los correos: encabezado rosa mexicano con el logo, título en Bungee, texto en Atkinson
@@ -74,6 +77,11 @@ public static class EmailLayout
         foreach (var paragraph in content.Paragraphs)
         {
             paragraphs.Append($"""<p style="margin:0 0 16px;">{E(paragraph)}</p>""").Append('\n');
+        }
+
+        foreach (var item in content.Items ?? [])
+        {
+            paragraphs.Append($"""<p style="margin:0 0 16px;"><strong>{E(item.Title)}:</strong> {E(item.Text)}</p>""").Append('\n');
         }
 
         var footer = string.IsNullOrWhiteSpace(content.Footer)
