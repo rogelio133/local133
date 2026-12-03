@@ -90,6 +90,7 @@ public static class IdentitySetup
         services.AddScoped<Invitations>();
         services.AddScoped<SellerInvitations>();
         services.AddScoped<AccountRegistration>();
+        services.AddScoped<WelcomeOnboarding>();
         services.AddScoped<AdminSeeder>();
 
         return services;

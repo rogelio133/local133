@@ -6,7 +6,8 @@ namespace Local133.Web.Areas.Merchant.Models;
 public sealed record MerchantHomeViewModel(
     string DisplayName, MerchantStatus Status, IReadOnlyList<OnboardingStepViewModel> Steps, string? BankAccountRejection = null,
     DaySummaryViewModel? Today = null, PlanSummaryViewModel? Plan = null, int TrialDays = 0,
-    PlanExpiredViewModel? PlanExpired = null, bool ProfileIncomplete = false, bool TrialStartsOnFirstCharge = false)
+    PlanExpiredViewModel? PlanExpired = null, bool ProfileIncomplete = false, bool TrialStartsOnFirstCharge = false,
+    bool ShowWelcome = false)
 {
     /// <summary>Paso opcional de Inicio (4.1): falta el nombre del negocio o el teléfono en «Mi información».</summary>
     public const string ProfileStepTitle = "Completa tu información";

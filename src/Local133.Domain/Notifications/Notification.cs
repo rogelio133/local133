@@ -49,6 +49,9 @@ public enum NotificationType
 
     /// <summary>El admin le regaló días de Pro (6.2).</summary>
     ProDaysGranted,
+
+    /// <summary>Bienvenida al registrarse, con los primeros pasos (ajustes 2026-12-02).</summary>
+    Welcome,
 }
 
 /// <summary>

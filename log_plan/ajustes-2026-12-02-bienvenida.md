@@ -1,0 +1,22 @@
+# Ajustes 2026-12-02 — Bienvenida al vendedor nuevo
+
+## Qué se hizo
+- **Primeros pasos en una sola fuente**: `Application/Merchants/WelcomeSteps` (registrar la CLABE para empezar la revisión de Banxico; completar «Mi información»: nombre del negocio, concepto por defecto, logo, foto del local y teléfono; cargar los productos, «incluido en Pro y en tu prueba», porque en Básico el catálogo queda de solo lectura).
+- **Correo de bienvenida** (`MerchantEmails.Welcome`, asunto «Te damos la bienvenida a Local133», botón «Registrar mi CLABE» a `/app/cuenta-bancaria`). Lo manda `Web/Identity/WelcomeOnboarding` por `INotificationService` (`NotificationType.Welcome`, llave `bienvenida`: una vez por vendedor) **cuando la cuenta ya sirve**: en Register y ExternalLogin si nace confirmada, y en ConfirmEmail al confirmar. Así nunca llegan juntos el de confirmación y el de bienvenida. Solo al dueño; el vendedor adicional no lo recibe. Es un correo de la cuenta: no depende de la casilla de promociones. Una falla queda en el log y no rompe el alta.
+- **Paso «Instala la app»** (mismo día, a pedido): cuarto paso «Para una mejor experiencia, entra a Más › Instalar app…», con liga a `/app/mas`, en el correo y en la ventana. La tarjeta «Instalar app» de Más solo aparece donde se puede instalar; la ventana oculta este paso si ya corre instalada (`display-mode: standalone`, mismo criterio que `pwa.js`). El correo siempre lo lleva (no sabe dónde lo van a abrir).
+- **Títulos en negritas en el correo** (mismo día, a pedido): «**1. Registra tu CLABE:** con ella…». `EmailLayout` codifica todo el texto, así que en lugar de marcar negritas dentro del texto (lo que también afectaría a lo que escriben los vendedores, como el nombre del negocio) se agregó `EmailItem(Title, Text)` (Application/Notifications) y la lista opcional `Items` en `NotificationEmail` y `EmailContent`: el layout pinta `<p><strong>Título:</strong> texto</p>` después de los párrafos. Los demás correos no cambian.
+- **Ventana de bienvenida** en la primera entrada del dueño a Inicio (`Home/_WelcomeModal`, `welcome-modal.js`): los mismos tres pasos con liga, «Ahora no» y «Registrar mi CLABE». Sale una sola vez: `Merchant.WelcomeShownAt` se marca al mostrarla con un `ExecuteUpdate` condicional (migración `MerchantWelcome`, que la llena con `CreatedAt` para los vendedores anteriores). Ni el vendedor adicional ni el dado de baja la ven.
+- Decisión sobre lo intrusivo: el correo es esperado (transaccional) y sale después de confirmar para no mandar dos a la vez. La ventana sale una sola vez, se cierra con «Ahora no» y tiene una sola acción principal.
+
+## Pruebas
+- `Identity/WelcomeTests` (nueva, 7): alta con invitación ⇒ una bienvenida con los cuatro pasos y sin correo de confirmación; alta abierta ⇒ solo confirmación, la bienvenida al confirmar y no se repite al abrir la liga otra vez; alta con proveedor externo ⇒ bienvenida; vendedor adicional ⇒ sin bienvenida; la ventana sale la primera vez y no la segunda, no sale si ya la vio, y el vendedor adicional no la ve ni la gasta.
+- `ExternalLoginTests.Usuario_nuevo_que_conserva_el_correo_entra_directo_como_merchant`: antes esperaba cero correos; ahora solo el de bienvenida.
+- `dotnet test`: 892 unitarias, 109 de la portada y 1234 de integración, todas pasan. `has-pending-model-changes`: sin cambios.
+
+## Revisión con Playwright
+- Paso «Instala la app»: la ventana con cuatro pasos en 375, 768 y 1280 px, sin scroll horizontal ni scroll dentro de la ventana en 375. Con `display-mode: standalone` simulado (`addInitScript` sobre `matchMedia`), solo se oculta el paso 4. La primera versión marcaba el `<li>` con `data-welcome-install="@(… ? "" : null)"` y ocultaba el paso 1: Razor no quita un `data-*` con valor `null`. Se cambió a `data-welcome-install-step` en el modal. Consola sin errores.
+- Alta con registro abierto (`Registration__Mode=Open`, `Resend__ApiKey=` vacío): solo el correo de confirmación; al confirmar sale el de bienvenida en `App_Data/emails` (texto y liga revisados). Ahí se vio «Registra tu CLABE: Con ella…» y se pasó a minúscula después de los dos puntos (solo en el correo).
+- Inicio en 375, 768 y 1280 px: la ventana se abre sola, centrada, sin scroll horizontal; en 375 ocupa casi toda la pantalla y «Registrar mi CLABE» se parte en dos renglones. «Ahora no» la cierra sin dejar el fondo; al recargar `/app` ya no sale. Consola sin errores ni avisos; recursos sin 404.
+
+## Pendientes
+- Ninguno. En la base de desarrollo quedó el vendedor de prueba `bienvenida-pw@prueba.mx`.

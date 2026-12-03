@@ -146,3 +146,15 @@
         <partial name="_DaySummary" model="today" />
     }
 </div>
+
+@if (Model.ShowWelcome)
+{
+    <partial name="_WelcomeModal" model="Model.DisplayName" />
+}
+
+@section Scripts {
+    @if (Model.ShowWelcome)
+    {
+        <script src="~/js/welcome-modal.js" asp-append-version="true"></script>
+    }
+}

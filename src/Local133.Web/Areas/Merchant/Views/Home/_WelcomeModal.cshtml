@@ -1,0 +1,40 @@
+@using Local133.Application.Merchants
+@model string
+@* Ventana de bienvenida (ajustes 2026-12-02): sale una sola vez, en la primera entrada a Inicio después del registro.
+   Los pasos son los mismos del correo de bienvenida (WelcomeSteps). La abre wwwroot/js/welcome-modal.js, que oculta el
+   paso «Instala la app» (su número en data-welcome-install-step) si ya corre instalada, igual que la tarjeta de «Más».
+   Ojo: Razor no quita un data-* con valor null (lo pinta vacío), por eso no se marca el <li> con un atributo condicional. *@
+@{
+    var icons = new[] { "bi-bank", "bi-person-vcard", "bi-box-seam", "bi-phone" };
+}
+<div class="modal fade" id="welcome-modal" tabindex="-1" aria-labelledby="welcome-modal-title" aria-hidden="true" data-welcome-modal
+     data-welcome-install-step="@WelcomeSteps.InstallStepNumber">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="welcome-modal-title">¡Te damos la bienvenida, @Model!</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-3">Para empezar a cobrar con CoDi:</p>
+                <ol class="list-unstyled mb-0 d-grid gap-3">
+                    @for (var i = 0; i < WelcomeSteps.All.Count; i++)
+                    {
+                        var step = WelcomeSteps.All[i];
+                        <li class="d-flex gap-3 align-items-start" data-welcome-step="@(i + 1)">
+                            <i class="bi @icons[i] fs-4 lh-1 text-primary" aria-hidden="true"></i>
+                            <div>
+                                <a class="fw-semibold" href="@Url.Content("~" + step.Path)">@(i + 1). @step.Title</a>
+                                <div class="small text-body-secondary">@step.Description</div>
+                            </div>
+                        </li>
+                    }
+                </ol>
+            </div>
+            <div class="modal-footer flex-nowrap">
+                <button type="button" class="btn btn-outline-secondary w-100" data-bs-dismiss="modal">Ahora no</button>
+                <a class="btn btn-primary w-100" href="@Url.Content("~" + WelcomeSteps.BankAccountPath)">@WelcomeSteps.PrimaryAction</a>
+            </div>
+        </div>
+    </div>
+</div>

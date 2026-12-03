@@ -25,6 +25,7 @@ public sealed record NotificationRequest(
 
 /// <summary>Correo del aviso, sin HTML: el servicio lo arma con el layout de la marca y la base pública del sitio.</summary>
 /// <param name="ActionPath">Ruta del botón (relativa al sitio); se vuelve absoluta con <c>App:PublicBaseUrl</c>.</param>
+/// <param name="Items">Renglones con título en negritas, después de los párrafos (<see cref="EmailItem"/>); opcional.</param>
 public sealed record NotificationEmail(
     string Subject,
     string Preheader,
@@ -32,7 +33,14 @@ public sealed record NotificationEmail(
     IReadOnlyList<string> Paragraphs,
     string ActionText,
     string ActionPath,
-    string? Footer);
+    string? Footer,
+    IReadOnlyList<EmailItem>? Items = null);
+
+/// <summary>
+/// Renglón de un correo con su título en negritas: «<b>1. Registra tu CLABE:</b> con ella…». Los dos textos van sin
+/// HTML (se codifican al armarlo); los dos puntos los pone el layout.
+/// </summary>
+public sealed record EmailItem(string Title, string Text);
 
 public abstract record NotificationResult
 {

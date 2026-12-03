@@ -78,7 +78,7 @@ internal sealed class NotificationService(
 
             var html = EmailLayout.Render(new EmailContent(
                 email.Subject, email.Preheader, email.Title, email.Paragraphs, email.ActionText,
-                baseUrl + email.ActionPath, email.Footer), baseUrl);
+                baseUrl + email.ActionPath, email.Footer, email.Items), baseUrl);
             await emailSender.SendEmailAsync(recipient, email.Subject, html);
 
             notification.EmailSentAt = clock.GetUtcNow();
