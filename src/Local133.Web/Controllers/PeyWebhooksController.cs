@@ -1,4 +1,5 @@
 using System.Text;
+using Local133.Application.Admin.Alerts;
 using Local133.Application.Webhooks;
 using Local133.Infrastructure.Pey;
 using Local133.Infrastructure.Webhooks;
@@ -20,6 +21,7 @@ namespace Local133.Web.Controllers;
 public class PeyWebhooksController(
     IPeyWebhookProcessor processor,
     IOptionsMonitor<PeyOptions> options,
+    IOperationSignals signals,
     TimeProvider clock,
     ILogger<PeyWebhooksController> logger) : ControllerBase
 {
@@ -51,6 +53,7 @@ public class PeyWebhooksController(
         if (!signature.IsValid)
         {
             logger.LogWarning("Webhook rechazado ({Status}); webhook-id {WebhookId}", signature.Status, webhookId);
+            signals.WebhookSignatureRejected(); // A2 (9.3): el monitor avisa si se juntan muchas.
             return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Firma inválida.");
         }
 

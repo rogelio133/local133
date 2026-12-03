@@ -1,9 +1,12 @@
 using System.Net;
 using System.Net.Http.Headers;
 
+using Local133.Application.Admin.Alerts;
 using Local133.Application.Payments;
+using Local133.Infrastructure.Admin.Alerts;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using Polly;
@@ -24,6 +27,10 @@ public static class PeyServiceCollectionExtensions
     public static IServiceCollection AddPeyGateway(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<PeyOptions>(configuration.GetSection(PeyOptions.SectionName));
+        // Señales en memoria para las alertas del admin (9.3): 401/403 (A1) y «Pey no responde» (A3).
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<OperationSignals>();
+        services.TryAddSingleton<IOperationSignals>(sp => sp.GetRequiredService<OperationSignals>());
 
         services.AddHttpClient<IPaymentGateway, PeyClient>((sp, client) =>
             {

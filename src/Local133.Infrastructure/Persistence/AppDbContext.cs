@@ -1,4 +1,5 @@
 using Local133.Application.Tenancy;
+using Local133.Domain.Alerts;
 using Local133.Domain.Audit;
 using Local133.Domain.BankAccounts;
 using Local133.Domain.Merchants;
@@ -81,6 +82,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
 
     /// <summary>Bitácora de cambios del admin (6.2; sin filtro: no la lee ningún vendedor).</summary>
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    /// <summary>Alertas del admin (9.3; sin filtro: no son de un vendedor).</summary>
+    public DbSet<AdminAlert> AdminAlerts => Set<AdminAlert>();
 
     /// <summary>Bitácora de webhooks de Pey (sin filtro: no es de un vendedor).</summary>
     public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();

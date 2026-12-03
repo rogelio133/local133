@@ -122,6 +122,8 @@ public class Local133WebFactory : WebApplicationFactory<Program>, IAsyncLifetime
             ["WebPush:PublicKey"] = PushPublicKey,
             ["WebPush:PrivateKey"] = "prueba-sin-uso",
             ["WebPush:Subject"] = "mailto:pruebas@local133.com.mx",
+            // Alertas del admin (9.3): sin el monitor en segundo plano; las pruebas llaman a OperationSignalsCheck directo.
+            ["AdminAlerts:MonitorEnabled"] = "false",
         }));
 
         builder.ConfigureTestServices(services =>
@@ -213,6 +215,7 @@ public class Local133WebFactory : WebApplicationFactory<Program>, IAsyncLifetime
         PushTransport.Reset();
         Clock.Reset();
         Services.GetRequiredService<Local133.Web.Areas.Admin.Services.DashboardCache>().Clear();
+        Services.GetRequiredService<Local133.Infrastructure.Admin.Alerts.OperationSignals>().Clear();
         var defaults = new FakeExternalUser();
         ExternalUser.ProviderKey = defaults.ProviderKey;
         ExternalUser.Email = defaults.Email;

@@ -148,13 +148,15 @@ public class PaymentPushTests(Local133WebFactory factory) : SaleFlowTestBase(fac
     }
 
     [Fact]
-    public async Task Pago_sin_venta_no_avisa()
+    public async Task Pago_sin_venta_no_avisa_al_vendedor()
     {
         await ActiveMerchantAsync(Email);
 
         await PostWebhookAsync(QrPaymentBody(NewTransactionId(), "qr-desconocido", 150m, external: null));
 
-        Assert.Empty(Factory.Push.Sent);
+        // Solo la alerta A4 a los admins (9.3); ningún vendedor recibe nada.
+        var (audience, _) = Assert.Single(Factory.Push.Sent);
+        Assert.IsType<PushAudience.Admins>(audience);
     }
 
     // --- Preferencias ------------------------------------------------------------------------------------------------

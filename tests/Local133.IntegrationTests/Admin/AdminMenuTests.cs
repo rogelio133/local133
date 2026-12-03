@@ -18,7 +18,7 @@ public partial class AdminMenuTests(Local133WebFactory factory) : AdminTestBase(
         var html = await GetHtmlAsync(client, "/admin/clientes");
 
         var labels = NavLabelRegex().Matches(html).Select(m => m.Groups[1].Value).ToList();
-        Assert.Equal(["Clientes", "Lista de espera", "Tablero", "Transacciones", "Webhooks", "Parámetros", "Mi cuenta"], labels);
+        Assert.Equal(["Clientes", "Lista de espera", "Tablero", "Transacciones", "Webhooks", "Alertas", "Parámetros", "Notificaciones", "Mi cuenta"], labels);
         Assert.Equal(labels.Count, Regex.Matches(html, "admin-nav-icon").Count);
         Assert.Equal(labels.Count, Regex.Matches(html, "data-admin-nav-link").Count);
         // El ícono ya no va pegado al texto con me-2 (al partirse, la segunda línea quedaba debajo del ícono).

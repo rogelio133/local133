@@ -65,6 +65,7 @@ public static class DashboardQuery
             FounderSlots = settings.FounderSlots,
             FailedWebhooks = await db.WebhookEvents.CountAsync(e => e.Status == WebhookEventStatus.Failed, cancellationToken),
             StuckWebhooks = await StuckWebhooks(db, now).CountAsync(cancellationToken),
+            UnresolvedAlerts = await db.AdminAlerts.CountAsync(a => a.ResolvedAt == null, cancellationToken),
             FairUseLimit = settings.FairUseMonthlyPaid,
             FairUse = await FairUseAsync(db, monthStart, monthEnd, settings.FairUseMonthlyPaid, cancellationToken),
         };

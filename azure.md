@@ -456,3 +456,11 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 ### Fase 9.2 — Pago recibido
 - **Migración `NotificationPreferences`** (preferencias de notificaciones, una fila por usuario). Se aplica sola al arrancar el portal.
 - Sin configuración, secretos, jobs ni webhooks nuevos: el push de «pago recibido» sale del mismo webhook y de la conciliación, por la cola en memoria de la 9.1.
+
+### Fase 9.3 — Alertas críticas del admin
+- **Migración `AdminAlerts`** (historial de alertas del admin, `DedupKey` único). Se aplica sola al arrancar el portal.
+- **Job nuevo de Hangfire `vigilar-webhooks`** (`*/15 * * * *`, hora de México): lo programa el sitio al arrancar con `Jobs:Enabled`. También un **filtro global** de Hangfire que avisa cuando un job falla (A5): sin configuración.
+- **Monitor en segundo plano** (`OperationSignalsMonitor`, `BackgroundService` dentro del App Service) que revisa cada minuto los contadores en memoria de A1, A3 y firmas inválidas. Los contadores son **por instancia**: con varias instancias, cada una cuenta lo suyo y la alerta puede tardar más en dispararse (aceptable). Requiere «Always On» para que corra sin tráfico (ya necesario para Hangfire).
+- **Umbrales opcionales** en App Settings (si no, los de `appsettings.json`): `AdminAlerts__PeyUnavailableThreshold`, `AdminAlerts__PeyUnavailableWindowMinutes`, `AdminAlerts__InvalidSignatureThreshold`, `AdminAlerts__InvalidSignatureWindowMinutes`, `AdminAlerts__FailedWebhookThreshold`, `AdminAlerts__FailedWebhookWindowMinutes`, `AdminAlerts__MissingWebhooksHours`, `AdminAlerts__PeyAuthWindowMinutes`, `AdminAlerts__MonitorIntervalSeconds`, `AdminAlerts__MonitorEnabled`.
+- **Correo a los admins**: sale a todos los usuarios con rol `Admin` y correo confirmado, con la llave de Resend (`Resend__ApiKey`) y la liga armada con `App__PublicBaseUrl` (sin ella, fuera de Development, la alerta se guarda y sale el push, pero no el correo). Revisar que el admin de producción tenga el correo confirmado.
+- Sin secretos ni webhooks nuevos. Para recibir el push, cada admin lo activa en `/admin/notificaciones` desde su dispositivo.

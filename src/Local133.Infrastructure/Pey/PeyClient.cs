@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 
+using Local133.Application.Admin.Alerts;
 using Local133.Application.Payments;
 using Local133.Domain.Pey;
 using Microsoft.Extensions.Logging;
@@ -15,7 +16,8 @@ namespace Local133.Infrastructure.Pey;
 /// Cliente HTTP de la API de Pey (<c>https://api.pey.mx</c>). Los reintentos y timeouts los pone el pipeline
 /// de resiliencia registrado en <see cref="PeyServiceCollectionExtensions.AddPeyGateway"/>.
 /// </summary>
-internal sealed class PeyClient(HttpClient http, IOptions<PeyOptions> options, ILogger<PeyClient> logger) : IPaymentGateway
+internal sealed class PeyClient(
+    HttpClient http, IOptions<PeyOptions> options, IOperationSignals signals, ILogger<PeyClient> logger) : IPaymentGateway
 {
     public async Task<RegisteredBankAccount> RegisterBankAccountAsync(
         RegisterBankAccountRequest request, CancellationToken cancellationToken = default)
@@ -191,6 +193,7 @@ internal sealed class PeyClient(HttpClient http, IOptions<PeyOptions> options, I
             || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             logger.LogWarning(ex, "No se pudo comunicar con Pey en {Method} {Path}", method, logPath);
+            signals.PeyUnavailable();
             throw new PaymentGatewayUnavailableException(
                 $"No se pudo comunicar con Pey ({method} {logPath}): {ex.Message}", innerException: ex);
         }
@@ -207,7 +210,19 @@ internal sealed class PeyClient(HttpClient http, IOptions<PeyOptions> options, I
                 logger.LogWarning(
                     "Pey respondió {StatusCode} ({ErrorType}) a {Method} {Path}; requestId {RequestId}: {GatewayMessage}",
                     statusCode, error?.Error?.Type, method, logPath, requestId, gatewayMessage);
-                throw PeyErrorMapper.Map(statusCode, type, requestId, gatewayMessage);
+                var exception = PeyErrorMapper.Map(statusCode, type, requestId, gatewayMessage);
+                // Alertas del admin (9.3): solo se cuenta en memoria; nunca se toca la base desde aquí.
+                switch (exception)
+                {
+                    case PaymentGatewayAuthenticationException:
+                        signals.PeyAuthenticationFailed();
+                        break;
+                    case PaymentGatewayUnavailableException:
+                        signals.PeyUnavailable();
+                        break;
+                }
+
+                throw exception;
             }
 
             try

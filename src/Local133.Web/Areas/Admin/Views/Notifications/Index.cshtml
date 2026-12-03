@@ -1,0 +1,38 @@
+@model PushDeviceCardViewModel
+@{
+    ViewData["Title"] = "Notificaciones";
+}
+@* Notificaciones push del admin (9.3): la tarjeta del dispositivo es el parcial _PushDeviceCard (la misma del vendedor). *@
+<div class="row">
+    <div class="col-md-10 col-lg-8 col-xl-7">
+        <h1 class="h4 mb-1">Notificaciones</h1>
+        <p class="text-body-secondary mb-3">
+            Recibe las alertas de Local133 en este dispositivo, aunque tengas el portal cerrado.
+        </p>
+
+        <partial name="_PushDeviceCard" model="Model" />
+
+        <p class="small text-body-secondary mt-2 mb-4">
+            Las notificaciones son por dispositivo: si entras a tu cuenta en otro equipo o celular, actívalas ahí.
+        </p>
+
+        <h2 class="h5 mb-2">Qué te avisamos</h2>
+        <div class="card" data-admin-alert-catalog>
+            <div class="card-body">
+                <p class="fw-semibold mb-1"><i class="bi bi-exclamation-octagon text-danger me-1" aria-hidden="true"></i>Alertas críticas</p>
+                <p class="small text-body-secondary mb-2">Siempre llegan por push y por correo a todos los admins; no se pueden apagar.</p>
+                <ul class="small mb-3">
+                    <li>Pey rechazó la API key (nadie puede cobrar).</li>
+                    <li>Webhooks con errores, sin llegar o con firmas inválidas.</li>
+                    <li>Pey no responde.</li>
+                    <li>Un pago sin venta que le corresponda.</li>
+                    <li>Un job en segundo plano que falló.</li>
+                </ul>
+                <p class="small text-body-secondary mb-0">
+                    De cada tipo llega a lo más una por hora; los pagos sin venta, uno por pago.
+                    <a href="@Url.Content("~" + AlertUrls.Base)">Ver alertas</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>

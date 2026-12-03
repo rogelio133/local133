@@ -27,12 +27,17 @@ public static class JobsSetup
         }
 
         var connectionString = configuration.GetConnectionString(DependencyInjection.ConnectionStringName);
-        services.AddHangfire(config => config
+        services.AddHangfire((sp, config) => config
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
             // Los jobs son recurrentes: si uno falla, la siguiente corrida lo vuelve a intentar.
             .UseFilter(new AutomaticRetryAttribute { Attempts = 0 })
+            // A5 (9.3): un job fallido avisa a los admins por push y correo.
+            .UseFilter(new JobFailureAlertFilter(
+                sp.GetRequiredService<IServiceScopeFactory>(),
+                sp.GetRequiredService<TimeProvider>(),
+                sp.GetRequiredService<ILogger<JobFailureAlertFilter>>()))
             .UseSqlServerStorage(connectionString, new SqlServerStorageOptions
             {
                 SqlClientFactory = SqlClientFactory.Instance,
@@ -61,5 +66,6 @@ public static class JobsSetup
         jobs.AddOrUpdate<PaymentReconciliationJob>(PaymentReconciliationJob.RecurringJobId, j => j.RunAsync(CancellationToken.None), PaymentReconciliationJob.Cron, options);
         jobs.AddOrUpdate<PaymentLinkReconciliationJob>(PaymentLinkReconciliationJob.RecurringJobId, j => j.RunAsync(CancellationToken.None), PaymentLinkReconciliationJob.Cron, options);
         jobs.AddOrUpdate<SubscriptionDailyJob>(SubscriptionDailyJob.RecurringJobId, j => j.RunAsync(CancellationToken.None), SubscriptionDailyJob.Cron, options);
+        jobs.AddOrUpdate<WebhookWatchJob>(WebhookWatchJob.RecurringJobId, j => j.RunAsync(CancellationToken.None), WebhookWatchJob.Cron, options);
     }
 }

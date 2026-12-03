@@ -250,13 +250,19 @@ public class PaymentReconciliationJobTests(Local133WebFactory factory) : SaleFlo
         await AgeAsync(sale.Id, minutesAgo: 3);
         var external = External(sale);
         external[SaleMetadata.MerchantIdKey] = otherMerchantId.ToString(CultureInfo.InvariantCulture);
-        Factory.Gateway.CodiQrTransactions[sale.PeyQrId!] = [FakePaymentGateway.Transaction(NewTransactionId(), sale.Amount, external)];
+        var transactionId = NewTransactionId();
+        Factory.Gateway.CodiQrTransactions[sale.PeyQrId!] = [FakePaymentGateway.Transaction(transactionId, sale.Amount, external)];
 
         Assert.Equal(1, await RunJobAsync());
 
         Assert.Empty(await PaymentsAsync());
         Assert.Equal(SaleStatus.Pending, (await LoadSaleAsync(sale.Id)).Status);
         Assert.Empty(Factory.Notifier.Notifications);
+        // A4 (9.3): alerta del admin con la liga a la venta conciliada.
+        var alert = await WithDbAsync(db => db.AdminAlerts.AsNoTracking().SingleAsync());
+        Assert.Equal(Local133.Domain.Alerts.AdminAlertType.UnmatchedPayment, alert.Type);
+        Assert.Equal($"/admin/transacciones/ventas/{sale.Id}", alert.Url);
+        Assert.Equal(Local133.Domain.Alerts.AdminAlertKeys.UnmatchedPayment(transactionId), alert.DedupKey);
     }
 
     [Fact]

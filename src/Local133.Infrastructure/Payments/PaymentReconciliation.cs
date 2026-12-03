@@ -1,3 +1,4 @@
+using Local133.Application.Admin.Alerts;
 using Local133.Application.Payments;
 using Local133.Domain.Pey;
 using Local133.Domain.Sales;
@@ -16,6 +17,7 @@ internal sealed class PaymentReconciliation(
     AppDbContext db,
     IPaymentGateway gateway,
     IPaymentRecorder recorder,
+    IAdminAlerts alerts,
     TimeProvider clock,
     ILogger<PaymentReconciliation> logger) : IPaymentReconciliation
 {
@@ -87,6 +89,9 @@ internal sealed class PaymentReconciliation(
                     unmatched++;
                     logger.LogError("Conciliación: el pago {PeyTransactionId} de la venta {SaleId} no se pudo asociar: {Reason}",
                         transaction.Id, sale.Id, notMatched.Reason);
+                    // A4 (9.3): la misma llave que el webhook, así que el mismo pago da una sola alerta.
+                    await alerts.RaiseAsync(AdminAlertMessages.UnmatchedPayment(
+                        transaction.Id, transaction.Amount, notMatched.Reason, AdminAlertMessages.SaleUrl(sale.Id)), cancellationToken);
                     break;
             }
         }
