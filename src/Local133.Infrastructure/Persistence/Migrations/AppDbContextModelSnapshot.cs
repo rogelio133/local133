@@ -470,6 +470,9 @@ namespace Local133.Infrastructure.Persistence.Migrations
                     b.Property<bool>("PaymentsBySellers")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("SummariesAndRewards")
+                        .HasColumnType("bit");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
 

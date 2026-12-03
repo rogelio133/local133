@@ -25,6 +25,9 @@ public enum AdminAlertType
 
     /// <summary>A5: un job de Hangfire terminó en <c>Failed</c>.</summary>
     JobFailed,
+
+    /// <summary>A9 (operación, 9.4): la cuenta bancaria de un vendedor pasó a <c>ERROR</c> en CoDi.</summary>
+    BankAccountError,
 }
 
 /// <summary>

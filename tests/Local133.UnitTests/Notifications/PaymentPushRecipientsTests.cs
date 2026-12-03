@@ -12,7 +12,7 @@ public class PaymentPushRecipientsTests
     private static NotificationPreferences Prefs(string userId, bool payments = true, bool bySellers = true, bool hide = false)
     {
         var preferences = NotificationPreferences.Defaults(userId);
-        preferences.Update(payments, bySellers, hide, Now);
+        preferences.Update(payments, bySellers, hide, summariesAndRewards: true, Now);
         return preferences;
     }
 

@@ -464,3 +464,7 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 - **Umbrales opcionales** en App Settings (si no, los de `appsettings.json`): `AdminAlerts__PeyUnavailableThreshold`, `AdminAlerts__PeyUnavailableWindowMinutes`, `AdminAlerts__InvalidSignatureThreshold`, `AdminAlerts__InvalidSignatureWindowMinutes`, `AdminAlerts__FailedWebhookThreshold`, `AdminAlerts__FailedWebhookWindowMinutes`, `AdminAlerts__MissingWebhooksHours`, `AdminAlerts__PeyAuthWindowMinutes`, `AdminAlerts__MonitorIntervalSeconds`, `AdminAlerts__MonitorEnabled`.
 - **Correo a los admins**: sale a todos los usuarios con rol `Admin` y correo confirmado, con la llave de Resend (`Resend__ApiKey`) y la liga armada con `App__PublicBaseUrl` (sin ella, fuera de Development, la alerta se guarda y sale el push, pero no el correo). Revisar que el admin de producción tenga el correo confirmado.
 - Sin secretos ni webhooks nuevos. Para recibir el push, cada admin lo activa en `/admin/notificaciones` desde su dispositivo.
+
+### Fase 9.4 — Cuenta y plan del vendedor
+- **Migración `NotificationPreferencesSummaries`**: columna `NotificationPreferences.SummariesAndRewards` (encendida en las filas que ya existen). Se aplica sola al arrancar el portal.
+- Sin configuración, secretos, jobs ni webhooks nuevos: los push de la cuenta, del plan y de los resúmenes salen de los mismos jobs, webhooks y acciones del admin, por la cola en memoria de la 9.1. El correo nuevo de la cuenta con error usa Resend y `App__PublicBaseUrl`, como los demás avisos.

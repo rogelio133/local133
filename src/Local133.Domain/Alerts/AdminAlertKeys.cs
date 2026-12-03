@@ -37,6 +37,10 @@ public static class AdminAlertKeys
         return $"job:{(name.Length <= room ? name : name[..room])}:{block}";
     }
 
+    /// <summary>A9: una por cuenta y por día (en México) en que pasó a ERROR.</summary>
+    public static string BankAccountError(int bankAccountId, DateOnly day) =>
+        string.Create(CultureInfo.InvariantCulture, $"bank-error:{bankAccountId}:{day:yyyyMMdd}");
+
     private static string Cap(string key) =>
         key.Length <= AdminAlert.DedupKeyMaxLength ? key : key[..AdminAlert.DedupKeyMaxLength];
 }

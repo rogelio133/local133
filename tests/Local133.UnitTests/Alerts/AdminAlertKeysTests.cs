@@ -54,4 +54,20 @@ public class AdminAlertKeysTests
         Assert.True(key.Length <= AdminAlert.DedupKeyMaxLength);
         Assert.EndsWith(":2026120318", key);
     }
+
+    [Fact]
+    public void La_cuenta_con_error_es_una_por_cuenta_y_dia()
+    {
+        var day = new DateOnly(2026, 12, 3);
+
+        Assert.Equal("bank-error:7:20261203", AdminAlertKeys.BankAccountError(7, day));
+        Assert.NotEqual(AdminAlertKeys.BankAccountError(7, day), AdminAlertKeys.BankAccountError(8, day));
+        Assert.NotEqual(AdminAlertKeys.BankAccountError(7, day), AdminAlertKeys.BankAccountError(7, day.AddDays(1)));
+    }
+
+    [Fact]
+    public void La_cuenta_con_error_es_de_operacion()
+    {
+        Assert.Equal(AdminAlertSeverity.Operation, AdminAlertTypes.SeverityOf(AdminAlertType.BankAccountError));
+    }
 }

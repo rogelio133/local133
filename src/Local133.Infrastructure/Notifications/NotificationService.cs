@@ -1,4 +1,5 @@
 using Local133.Application.Notifications;
+using Local133.Application.Notifications.Push;
 using Local133.Domain.Notifications;
 using Local133.Infrastructure.Email;
 using Local133.Infrastructure.Persistence;
@@ -14,11 +15,13 @@ namespace Local133.Infrastructure.Notifications;
 /// <summary>
 /// Guarda el aviso (único por vendedor y <c>DedupKey</c>) y, si lleva correo, lo manda después de guardarlo. El correo
 /// sale a lo más una vez: si falla, queda en el log con <c>EmailSentAt</c> nulo y no se reintenta (el aviso ya existe).
-/// Nunca loguea el cuerpo ni el destinatario completo.
+/// Nunca loguea el cuerpo ni el destinatario completo. Si el tipo lleva push (9.4, <see cref="NotificationPushPolicy"/>),
+/// al final lo encola al dueño según sus preferencias; con <c>AlreadyExists</c> no se encola nada.
 /// </summary>
 internal sealed class NotificationService(
     AppDbContext db,
     IEmailSender emailSender,
+    IPushSender pushSender,
     IOptions<SiteUrlOptions> siteOptions,
     IHostEnvironment environment,
     TimeProvider clock,
@@ -50,7 +53,45 @@ internal sealed class NotificationService(
 
         logger.LogInformation("Aviso {NotificationId} ({Type}) para el vendedor {MerchantId}", notification.Id, notification.Type, notification.MerchantId);
         var emailSent = request.Email is { } email && await SendEmailAsync(notification, email);
+        await EnqueueOwnerPushAsync(notification);
         return new NotificationResult.Created(notification.Id, emailSent);
+    }
+
+    /// <summary>
+    /// Push al dueño (nunca al vendedor adicional) si el tipo lo lleva y sus preferencias lo permiten. Nunca lanza: el
+    /// aviso ya quedó guardado.
+    /// </summary>
+    private async Task EnqueueOwnerPushAsync(Notification notification)
+    {
+        if (NotificationPushPolicy.CategoryOf(notification.Type) == NoticePushCategory.None)
+        {
+            return;
+        }
+
+        try
+        {
+            var ownerUserId = await db.Merchants.IgnoreQueryFilters().AsNoTracking()
+                .Where(m => m.Id == notification.MerchantId)
+                .Select(m => m.UserId)
+                .SingleAsync(CancellationToken.None);
+            var preferences = await db.NotificationPreferences.AsNoTracking()
+                                  .SingleOrDefaultAsync(p => p.UserId == ownerUserId, CancellationToken.None)
+                              ?? NotificationPreferences.Defaults(ownerUserId);
+            if (!NotificationPushPolicy.ShouldPush(notification.Type, preferences))
+            {
+                return;
+            }
+
+            await pushSender.EnqueueAsync(
+                new PushAudience.User(ownerUserId),
+                NoticePush.Create(notification.Id, notification.Title, notification.Body, notification.Url),
+                CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "No se pudo encolar el push del aviso {NotificationId} ({Type}) del vendedor {MerchantId}",
+                notification.Id, notification.Type, notification.MerchantId);
+        }
     }
 
     private async Task<bool> SendEmailAsync(Notification notification, NotificationEmail email)

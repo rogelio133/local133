@@ -80,6 +80,7 @@ public static class DependencyInjection
         services.AddScoped<IBankAccountStatusSync, BankAccountStatusSync>();
         // Correo «Tu cuenta ya está activa» (alta, webhook, sondeo o botón): uno por vendedor.
         services.AddScoped<IBankAccountActivationNotifier, BankAccountActivationEmailNotifier>();
+        services.AddScoped<IBankAccountNotices, BankAccountNotices>();
         services.AddScoped<ISaleCharging, SaleCharging>();
         services.AddScoped<ISaleExpiration, SaleExpiration>();
         services.AddScoped<IPaymentRecorder, PaymentRecorder>();
@@ -104,7 +105,7 @@ public static class DependencyInjection
         services.AddScoped<ISubscriptionPaymentRecorder, SubscriptionPaymentRecorder>();
         services.AddScoped<ReferralRewardNotifier>();
         services.AddScoped<ISubscriptionPaymentReconciliation, SubscriptionPaymentReconciliation>();
-        services.AddScoped<ISubscriptionPaymentNotifier, SubscriptionPaymentEmailNotifier>();
+        services.AddScoped<ISubscriptionPaymentNotifier, SubscriptionPaymentNotifier>();
         // Avisos en el sitio con correo opcional, idempotentes por DedupKey (base de la 5.4, adelantada en la 5.7).
         services.AddScoped<INotificationService, NotificationService>();
         // Notificaciones push (9.1): cola en memoria y envío con VAPID (WebPush:*; sin llaves no se manda nada).

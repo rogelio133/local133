@@ -48,6 +48,19 @@
                         <span class="d-block small text-body-secondary">En la pantalla bloqueada verás «Recibiste un pago», sin el monto.</span>
                     </label>
                 </div>
+                @if (Model.IsOwner)
+                {
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" asp-for="Preferences.SummariesAndRewards" data-pref-summaries />
+                        <label class="form-check-label" asp-for="Preferences.SummariesAndRewards">
+                            <span class="d-block fw-semibold">Resúmenes y premios</span>
+                            <span class="d-block small text-body-secondary">Tu resumen del mes y los días que ganas por invitar.</span>
+                        </label>
+                    </div>
+                    <p class="small text-body-secondary mb-3" data-pref-always>
+                        Los avisos de tu cuenta bancaria y de tu plan siempre te llegan.
+                    </p>
+                }
                 <button type="submit" class="btn btn-primary">Guardar</button>
             </div>
         </form>

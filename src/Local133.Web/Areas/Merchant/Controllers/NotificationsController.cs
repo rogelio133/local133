@@ -19,7 +19,7 @@ namespace Local133.Web.Areas.Merchant.Controllers;
 /// «Notificaciones» (/app/notificaciones), para el dueño y el vendedor adicional: activar o desactivar las
 /// notificaciones push en este dispositivo y mandar un aviso de prueba (9.1; el estado del permiso lo pinta
 /// <c>wwwroot/js/push.js</c>), y qué avisos quiere recibir (9.2: «Cobros», «Cobros de tus vendedores adicionales» y
-/// «Ocultar montos»).
+/// «Ocultar montos»; 9.4: «Resúmenes y premios», solo para el dueño).
 /// </summary>
 [Area("Merchant")]
 [Authorize(Policy = AuthorizationPolicies.MerchantArea)]
@@ -52,10 +52,11 @@ public class NotificationsController(
             Payments = current.Payments,
             PaymentsBySellers = current.PaymentsBySellers,
             HideAmounts = current.HideAmounts,
+            SummariesAndRewards = current.SummariesAndRewards,
         };
 
         return View(new NotificationsViewModel(
-            options.CurrentValue.IsConfigured, deviceLabel, input, await ShowSellersToggleAsync(cancellationToken)));
+            options.CurrentValue.IsConfigured, deviceLabel, input, await ShowSellersToggleAsync(cancellationToken), IsOwner));
     }
 
     [HttpPost("preferencias")]
@@ -66,14 +67,16 @@ public class NotificationsController(
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-        // El interruptor de los vendedores adicionales solo lo ve el dueño que tiene alguno; si no, se conserva lo guardado.
-        var paymentsBySellers = input.PaymentsBySellers;
-        if (!await ShowSellersToggleAsync(cancellationToken))
-        {
-            paymentsBySellers = (await preferences.GetAsync(userId, cancellationToken)).PaymentsBySellers;
-        }
+        // Los interruptores que la persona no ve conservan lo guardado: el de los vendedores adicionales (solo el dueño
+        // que tiene alguno) y «Resúmenes y premios» (solo el dueño).
+        var saved = await preferences.GetAsync(userId, cancellationToken);
+        var paymentsBySellers = await ShowSellersToggleAsync(cancellationToken) ? input.PaymentsBySellers : saved.PaymentsBySellers;
+        var summariesAndRewards = IsOwner ? input.SummariesAndRewards : saved.SummariesAndRewards;
 
-        await preferences.SaveAsync(userId, input.Payments, paymentsBySellers, input.HideAmounts, cancellationToken);
+        await preferences.SaveAsync(
+            userId,
+            new NotificationPreferenceChoices(input.Payments, paymentsBySellers, input.HideAmounts, summariesAndRewards),
+            cancellationToken);
         TempData.NotifySuccess(SavedMessage);
         return RedirectToAction(nameof(Index));
     }

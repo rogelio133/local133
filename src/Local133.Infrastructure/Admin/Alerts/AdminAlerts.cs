@@ -69,8 +69,9 @@ internal sealed class AdminAlerts(
     {
         try
         {
-            var message = new PushMessage(
-                alert.Title, alert.Body, alert.Url, $"alert-{alert.Id}", PushUrgency.High);
+            // Las críticas con urgencia alta; las de operación (A9 y la 9.6), normal.
+            var urgency = alert.Severity == AdminAlertSeverity.Critical ? PushUrgency.High : PushUrgency.Normal;
+            var message = new PushMessage(alert.Title, alert.Body, alert.Url, $"alert-{alert.Id}", urgency);
             await push.EnqueueAsync(new PushAudience.Admins(), message, CancellationToken.None);
         }
         catch (Exception ex)
