@@ -24,6 +24,12 @@ public sealed class FakePaymentGateway : IPaymentGateway
     /// <summary>Si no es <c>null</c>, el alta lanza esta excepción.</summary>
     public Exception? RegisterException { get; set; }
 
+    /// <summary>
+    /// Si no es <c>null</c>, el alta espera a que esta tarea termine antes de responder (5.2: dos altas simultáneas
+    /// que ya pasaron la revisión de la CLABE).
+    /// </summary>
+    public Task? RegisterGate { get; set; }
+
     /// <summary>Ids de Pey consultados con <c>GET /bank-account/{id}</c>, en orden.</summary>
     public ConcurrentQueue<string> BankAccountLookups { get; } = new();
 
@@ -117,22 +123,28 @@ public sealed class FakePaymentGateway : IPaymentGateway
         BankAccountRequests.Clear();
         RegisterStatus = PeyCodiStatus.Pending;
         RegisterException = null;
+        RegisterGate = null;
         BankAccountLookups.Clear();
         LookupStatus = PeyCodiStatus.Pending;
         LookupErrorMessage = null;
         LookupException = null;
     }
 
-    public Task<RegisteredBankAccount> RegisterBankAccountAsync(RegisterBankAccountRequest request, CancellationToken cancellationToken = default)
+    public async Task<RegisteredBankAccount> RegisterBankAccountAsync(RegisterBankAccountRequest request, CancellationToken cancellationToken = default)
     {
         BankAccountRequests.Enqueue(request);
+        if (RegisterGate is { } gate)
+        {
+            await gate.WaitAsync(cancellationToken);
+        }
+
         if (RegisterException is { } exception)
         {
             throw exception;
         }
 
         var id = $"01FAKE{Interlocked.Increment(ref _sequence):D20}";
-        return Task.FromResult(new RegisteredBankAccount(id, RegisterStatus));
+        return new RegisteredBankAccount(id, RegisterStatus);
     }
 
     public Task<GatewayBankAccount> GetBankAccountAsync(string bankAccountId, CancellationToken cancellationToken = default)

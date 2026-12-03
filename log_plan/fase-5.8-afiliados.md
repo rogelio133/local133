@@ -65,7 +65,7 @@ Hecha el 2026-11-23 con el MCP de Playwright (Edge) a 375, 768 y 1280 px, con el
 - **No revisado en navegador:** el aviso pendiente y el premio al activarse (solo en pruebas de integración), y el registro con Google/Facebook real (sin credenciales; probado con el esquema falso).
 
 ## Pendientes
-- **CLABE única (5.2) sin hacer**: dos cuentas pueden registrar la misma CLABE. El premio exige un pago real, pero alguien podría crear cuentas con su misma CLABE para invitarse y ganar días pagando el primer mes con descuento.
+- ~~**CLABE única (5.2) sin hacer**~~: resuelto el 2026-12-03 con la [5.2](fase-5.2-clabe-unica.md). Dos cuentas ya no pueden registrar la misma CLABE.
 - **Prueba real contra Pey** (con confirmación): con el precio en $0.01, un referido paga ⇒ 10 días al que lo invitó. Con $0.01 el descuento redondea a $0.00, así que esa prueba no cubre el descuento.
 - **Admin** (Fase 6.2): referidos de cada vendedor y anulación de un premio.
 - **Carrera poco probable:** si la cuenta de quien invita se activa justo mientras se abona el pago de su referido, el premio puede quedar pendiente sin darse. Se corrige a mano desde el admin (6.2).

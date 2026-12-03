@@ -4,6 +4,7 @@ using Local133.Application.Notifications;
 using Local133.Application.Notifications.Push;
 using Local133.Application.Subscriptions;
 using Local133.Domain.Alerts;
+using Local133.Domain.BankAccounts;
 using Local133.Domain.Merchants;
 using Local133.Domain.Notifications;
 using Local133.Domain.Pey;
@@ -173,8 +174,8 @@ public class AccountAndPlanPushTests(Local133WebFactory factory) : SubscriptionP
         var email = Factory.Emails.Last(Email);
         Assert.Equal("Tu cuenta bancaria tiene un problema · Local133", email.Subject);
         Assert.Equal("http://localhost:5231/app/cuenta-bancaria", email.Link);
-        Assert.Contains("•••• 5713", System.Net.WebUtility.HtmlDecode(email.Html));
-        Assert.DoesNotContain(TestClabe, email.Html);
+        Assert.Contains(Clabe.Mask(account.Clabe), System.Net.WebUtility.HtmlDecode(email.Html));
+        Assert.DoesNotContain(account.Clabe, email.Html);
 
         var alert = Assert.Single(await WithDbAsync(db => db.AdminAlerts.AsNoTracking().ToListAsync()));
         Assert.Equal(AdminAlertType.BankAccountError, alert.Type);

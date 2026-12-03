@@ -43,7 +43,7 @@ public class ReceiptTests(Local133WebFactory factory) : SaleFlowTestBase(factory
         Assert.False(receipt.IsCart);
         // Nada interno: comisión, CLABE, ids de Pey, folio.
         Assert.DoesNotContain("Comisión", json);
-        Assert.DoesNotContain(TestClabe, json);
+        Assert.DoesNotContain(await ClabeOfAsync(Email), json);
         Assert.DoesNotContain(sale.PeyQrId!, json);
         Assert.DoesNotContain("folio", json, StringComparison.OrdinalIgnoreCase);
 

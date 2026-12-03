@@ -13,7 +13,6 @@ namespace Local133.IntegrationTests.Merchants;
 /// <summary>Paso 2.3: sondeo de cuentas bancarias en revisión (job de Hangfire a las 9:00, 13:00 y 18:00, aquí llamado directo).</summary>
 public class BankAccountPollingJobTests(Local133WebFactory factory) : WebTestBase(factory)
 {
-    private const string TestClabe = "012180015826225713";
 
     [Fact]
     public async Task Consulta_solo_las_cuentas_en_revision_las_menos_recientes_primero_y_aplica_el_resultado()
@@ -128,7 +127,7 @@ public class BankAccountPollingJobTests(Local133WebFactory factory) : WebTestBas
             _ => MerchantStatus.BankAccountInReview,
         };
         var peyId = $"01PEY{merchant.Id:D10}";
-        var account = BankAccount.Submit(merchant.Id, "Ramón Orraca Lascurain", TestClabe, "Puesto", PeyEntity.Person,
+        var account = BankAccount.Submit(merchant.Id, "Ramón Orraca Lascurain", TestClabes.For(merchant.Id), "Puesto", PeyEntity.Person,
             peyId, status, DateTimeOffset.UtcNow.AddDays(-1));
         account.StatusCheckedAt = checkedAt;
         db.BankAccounts.Add(account);

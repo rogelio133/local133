@@ -19,7 +19,6 @@ public partial class DirectSaleTests(Local133WebFactory factory) : WebTestBase(f
     private const string Url = "/app/cobrar";
     private const string Email = "vendedor@prueba.mx";
     private const string OtherEmail = "otro@prueba.mx";
-    private const string TestClabe = "012180015826225713";
 
     [Fact]
     public async Task Vendedor_activo_ve_el_formulario_con_el_monto_vacio()
@@ -413,7 +412,7 @@ public partial class DirectSaleTests(Local133WebFactory factory) : WebTestBase(f
             merchant.Status = MerchantStatus.Active;
             merchant.BusinessName = businessName;
             db.BankAccounts.Add(BankAccount.Submit(
-                merchant.Id, "Ramón Orraca Lascurain", TestClabe, "Puesto", PeyEntity.Person,
+                merchant.Id, "Ramón Orraca Lascurain", TestClabes.For(merchant.Id), "Puesto", PeyEntity.Person,
                 $"01PEY{merchant.Id:D10}", codiStatus, DateTimeOffset.UtcNow));
             await db.SaveChangesAsync();
         }

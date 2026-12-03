@@ -7,7 +7,9 @@ using Local133.Domain.BankAccounts;
 using Local133.Domain.Merchants;
 using Local133.Domain.Pey;
 using Local133.Infrastructure.Persistence;
+using Local133.Infrastructure.Persistence.Configurations;
 using Local133.IntegrationTests.Infrastructure;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,6 +20,7 @@ public class BankAccountTests(Local133WebFactory factory) : WebTestBase(factory)
 {
     private const string Url = "/app/cuenta-bancaria";
     private const string Email = "vendedor@prueba.mx";
+    private const string OtherEmail = "otro@prueba.mx";
     private const string TestClabe = "012180015826225713";
     private const string OtherValidClabe = "032180000118359719";
 
@@ -632,6 +635,196 @@ public class BankAccountTests(Local133WebFactory factory) : WebTestBase(factory)
             Assert.IsType<BankAccountStatusSyncResult.NotFound>(
                 await scope.ServiceProvider.GetRequiredService<IBankAccountStatusSync>().SyncAsync(-1));
         }
+    }
+
+    // ---- CLABE única (5.2) ----
+
+    [Fact]
+    public async Task Si_otro_vendedor_tiene_la_CLABE_se_muestra_en_el_campo_sin_llamar_a_Pey()
+    {
+        await SeedAccountAsync(OtherEmail, TestClabe, PeyCodiStatus.Active);
+        var client = await LoggedInMerchantAsync(Email);
+
+        var response = await SubmitAsync(client, clabe: "012 180 015826225713");
+
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(ClabeMessages.AlreadyRegistered, html);
+        Assert.Contains("data-valmsg-for=\"Input.Clabe\"", html);
+        Assert.Empty(Factory.Gateway.BankAccountRequests);
+        await AssertNothingSavedAsync(Email);
+    }
+
+    [Theory]
+    [InlineData(PeyCodiStatus.Pending)]
+    [InlineData(PeyCodiStatus.Processing)]
+    public async Task Una_cuenta_en_revision_tambien_aparta_la_CLABE(PeyCodiStatus status)
+    {
+        await SeedAccountAsync(OtherEmail, TestClabe, status);
+        var client = await LoggedInMerchantAsync(Email);
+
+        var response = await SubmitAsync(client);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(Factory.Gateway.BankAccountRequests);
+        await AssertNothingSavedAsync(Email);
+    }
+
+    [Theory]
+    [InlineData(MerchantStatus.Suspended)]
+    [InlineData(MerchantStatus.Disabled)]
+    public async Task La_CLABE_de_un_vendedor_suspendido_o_dado_de_baja_sigue_apartada(MerchantStatus status)
+    {
+        await SeedAccountAsync(OtherEmail, TestClabe, PeyCodiStatus.Active, status);
+        var client = await LoggedInMerchantAsync(Email);
+
+        var response = await SubmitAsync(client);
+
+        Assert.Contains(ClabeMessages.AlreadyRegistered, WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync()));
+        Assert.Empty(Factory.Gateway.BankAccountRequests);
+    }
+
+    [Fact]
+    public async Task Una_cuenta_rechazada_no_aparta_la_CLABE()
+    {
+        await SeedAccountAsync(OtherEmail, TestClabe, PeyCodiStatus.Error);
+        var client = await LoggedInMerchantAsync(Email);
+
+        var response = await SubmitAsync(client);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(TestClabe, Assert.Single(Factory.Gateway.BankAccountRequests).Clabe);
+        var (_, account) = await LoadAsync(Email);
+        Assert.Equal(TestClabe, account!.Clabe);
+    }
+
+    [Fact]
+    public async Task El_mismo_vendedor_puede_reintentar_su_CLABE_tras_un_rechazo()
+    {
+        var client = await LoggedInMerchantAsync(Email);
+        await SubmitAsync(client);
+        await UpdateBankAccountAsync(Email, PeyCodiStatus.Error, "Cuenta no encontrada");
+
+        var response = await SubmitAsync(client);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(2, Factory.Gateway.BankAccountRequests.Count);
+        var (_, account) = await LoadAsync(Email);
+        Assert.Equal(PeyCodiStatus.Pending, account!.CodiStatus);
+        Assert.Equal(TestClabe, account.Clabe);
+    }
+
+    [Fact]
+    public async Task Dos_altas_simultaneas_con_la_misma_CLABE_guardan_solo_una()
+    {
+        var uno = await LoggedInMerchantAsync("uno@prueba.mx");
+        var dos = await LoggedInMerchantAsync("dos@prueba.mx");
+        // Las dos pasan la revisión y esperan a "Pey"; el índice único decide cuál se guarda.
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Factory.Gateway.RegisterGate = gate.Task;
+
+        var first = SubmitAsync(uno, holderName: "Titular Uno");
+        var second = SubmitAsync(dos, holderName: "Titular Dos");
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (Factory.Gateway.BankAccountRequests.Count < 2 && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.Equal(2, Factory.Gateway.BankAccountRequests.Count);
+        gate.SetResult();
+        var responses = await Task.WhenAll(first, second);
+
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Redirect);
+        var rejected = Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
+        Assert.Contains(ClabeMessages.AlreadyRegistered, WebUtility.HtmlDecode(await rejected.Content.ReadAsStringAsync()));
+        var saved = await WithDbAsync(db => db.BankAccounts.IgnoreQueryFilters().CountAsync(b => b.Clabe == TestClabe));
+        Assert.Equal(1, saved);
+    }
+
+    [Fact]
+    public async Task Una_cuenta_rechazada_no_revive_si_otro_vendedor_ya_tiene_la_CLABE()
+    {
+        var rejectedId = await SeedAccountAsync(Email, TestClabe, PeyCodiStatus.Error, MerchantStatus.PendingBankAccount);
+        await SeedAccountAsync(OtherEmail, TestClabe, PeyCodiStatus.Active);
+        Factory.Gateway.LookupStatus = PeyCodiStatus.Active;
+
+        BankAccountStatusSyncResult result;
+        using (var scope = Factory.Services.CreateScope())
+        {
+            result = await scope.ServiceProvider.GetRequiredService<IBankAccountStatusSync>().SyncAsync(rejectedId);
+        }
+
+        Assert.Equal(
+            new BankAccountStatusSyncResult.Synced(PeyCodiStatus.Error, PeyCodiStatus.Error, MerchantStatus.PendingBankAccount, Changed: false),
+            result);
+        var (merchant, account) = await LoadAsync(Email);
+        Assert.Equal(PeyCodiStatus.Error, account!.CodiStatus);
+        Assert.Equal(MerchantStatus.PendingBankAccount, merchant.Status);
+    }
+
+    [Fact]
+    public async Task La_guarda_de_la_migracion_se_detiene_si_hay_CLABEs_repetidas()
+    {
+        await SeedAccountAsync(Email, TestClabe, PeyCodiStatus.Active);
+        var otherId = await SeedAccountAsync(OtherEmail, TestClabe, PeyCodiStatus.Error);
+
+        await WithDbAsync(async db =>
+        {
+            // Sin repetidas fuera de Error: pasa.
+            await db.Database.ExecuteSqlRawAsync(BankAccountConfiguration.DuplicateClabeGuardSql);
+
+            // Simula una base anterior a la 5.2 (sin el índice) con la CLABE repetida; se deshace al final.
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlRawAsync($"DROP INDEX [{BankAccountConfiguration.ClabeIndexName}] ON [BankAccounts]");
+            await db.Database.ExecuteSqlRawAsync("UPDATE [BankAccounts] SET [CodiStatus] = N'Active' WHERE [Id] = {0}", otherId);
+
+            var ex = await Assert.ThrowsAsync<SqlException>(() => db.Database.ExecuteSqlRawAsync(BankAccountConfiguration.DuplicateClabeGuardSql));
+            Assert.Equal(50000, ex.Number);
+            Assert.Contains("CLABEs repetidas", ex.Message);
+            await transaction.RollbackAsync();
+        });
+
+        var indexes = await WithDbAsync(db => db.Database
+            .SqlQueryRaw<string>("SELECT [filter_definition] AS [Value] FROM sys.indexes WHERE [name] = {0}", BankAccountConfiguration.ClabeIndexName)
+            .ToListAsync());
+        Assert.Equal("([CodiStatus]<>'Error')", Assert.Single(indexes));
+    }
+
+    /// <summary>Vendedor con cuenta sembrada directo en la base (sin pasar por la revisión del alta).</summary>
+    private async Task<int> SeedAccountAsync(
+        string email, string clabe, PeyCodiStatus codiStatus, MerchantStatus? status = null)
+    {
+        await CreateMerchantAsync(email);
+        return await WithDbAsync(async db =>
+        {
+            var userId = await db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync();
+            var merchant = await db.Merchants.SingleAsync(m => m.UserId == userId);
+            var account = BankAccount.Submit(merchant.Id, "Titular", clabe, "Puesto", PeyEntity.Person,
+                $"01SEED{merchant.Id:D10}", PeyCodiStatus.Pending, DateTimeOffset.UtcNow);
+            account.UpdateStatus(codiStatus, codiStatus == PeyCodiStatus.Error ? "Rechazada" : null, DateTimeOffset.UtcNow);
+            merchant.ApplyBankAccountStatus(codiStatus);
+            if (status is { } s)
+            {
+                merchant.Status = s;
+            }
+
+            db.BankAccounts.Add(account);
+            await db.SaveChangesAsync();
+            return account.Id;
+        });
+    }
+
+    private async Task<T> WithDbAsync<T>(Func<AppDbContext, Task<T>> action)
+    {
+        using var scope = Factory.Services.CreateScope();
+        return await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    private async Task WithDbAsync(Func<AppDbContext, Task> action)
+    {
+        using var scope = Factory.Services.CreateScope();
+        await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
 
     private static Task<HttpResponseMessage> CheckStatusAsync(HttpClient client, string tokenFrom = Url) =>

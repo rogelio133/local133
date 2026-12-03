@@ -198,6 +198,11 @@ namespace Local133.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Clabe")
+                        .IsUnique()
+                        .HasDatabaseName("IX_BankAccounts_Clabe")
+                        .HasFilter("[CodiStatus] <> 'Error'");
+
                     b.HasIndex("MerchantId")
                         .IsUnique();
 
