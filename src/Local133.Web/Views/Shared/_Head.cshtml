@@ -25,6 +25,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+@* «Más» (ajustes 2026-12-02) es la única pantalla del portal con las fuentes de la portada (Baloo 2 + Nunito Sans, los
+   pesos de Local133.LandingPage/Views/Shared/_Layout.cshtml). La vista pone ViewData["MoreFonts"] = true para que
+   ninguna otra pantalla las descargue de más. *@
+@if (ViewData["MoreFonts"] is true)
+{
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+}
 <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
 @* Bootstrap compilado desde Styles/site.scss (variables en Styles/_custom.scss). *@
 <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />

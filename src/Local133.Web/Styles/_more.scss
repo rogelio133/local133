@@ -1,0 +1,282 @@
+// «Más» (2026-12-02): tokens del diseño de Claude Design, los mismos de la portada (_landing-variables.scss de
+// Local133.LandingPage, copiados aquí: la portada es un sitio aparte y no comparte SCSS con el portal).
+// Solo para .more-page; el resto del portal usa _custom.scss. Las fuentes (Baloo 2 + Nunito Sans) las carga _Head solo
+// cuando la vista pone ViewData["MoreFonts"] = true. Medidas en px para que coincidan 1 a 1 con el lienzo.
+$more-font-body:      "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+$more-font-display:   "Baloo 2", "Nunito Sans", system-ui, sans-serif;
+
+$more-ink:            #1F1720;  // texto principal y tarjeta «Invita y gana»
+$more-text:           #4A3C48;  // subtítulos
+$more-muted:          #6B5C68;  // subtítulo de la página, renglón apagado
+$more-icon-muted:     #9A8A96;  // ícono apagado
+$more-tint:           #FFF5FA;  // fondo de cada grupo
+$more-hover:          #FCE6F1;  // hover del renglón, fondo de la etiqueta
+$more-border:         #F3E3EC;  // separador entre renglones
+$more-tag-border:     #F4B3D3;  // borde de etiquetas
+$more-pink-text:      #C2006A;  // etiqueta de grupo, íconos, flecha
+$more-pink-strong:    #A8005C;  // texto de etiquetas
+$more-card-dark:      #2C2230;  // mosaico del ícono sobre tinta
+$more-text-on-dark:   #E4D7E0;  // texto secundario sobre tinta
+$more-pink-light:     #FF7DBF;  // ícono y número sobre tinta
+
+// El ancho y el centrado en escritorio los da la columna de la vista (row justify-content-center > col-md-10
+// col-lg-8), como en las demás pantallas del vendedor.
+.more-page {
+  font-family: $more-font-body;
+  color: $more-ink;
+}
+
+// --- Encabezado ------------------------------------------------------
+.more-title {
+  margin: 0;
+  font-family: $more-font-display;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.05;
+  color: inherit;
+}
+
+.more-lead {
+  margin: 2px 0 22px;
+  font-size: 15px;
+  color: $more-muted;
+}
+
+// --- Grupos ----------------------------------------------------------
+.more-group + .more-group {
+  margin-top: 22px;
+}
+
+// Estilo propio: el <h2> de Bootstrap pondría la fuente de títulos del portal.
+.more-group-title {
+  margin: 0 4px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: $more-pink-text;
+}
+
+.more-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: $more-tint;
+  border-radius: 24px;
+}
+
+// --- Renglón ---------------------------------------------------------
+.more-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  padding: 14px 16px;
+  color: $more-ink;
+  text-decoration: none;
+  background-color: transparent;
+}
+
+// «Instalar app» y «Cerrar sesión» son botones: sin los estilos del navegador.
+button.more-row {
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  border: 0;
+  appearance: none;
+}
+
+// Raya entre renglones visibles: «Instalar app» oculta (hidden) no deja raya colgando.
+.more-list > li:not([hidden]) ~ li:not([hidden]) .more-row {
+  border-top: 1px solid $more-border;
+}
+
+a.more-row:hover,
+button.more-row:hover {
+  color: $more-ink;
+  background-color: $more-hover;
+}
+
+.more-row:focus-visible {
+  outline: 3px solid $more-ink;
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  a.more-row,
+  button.more-row {
+    transition: background-color .2s ease;
+  }
+}
+
+.more-row-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  background-color: #fff;
+  border-radius: 14px;
+
+  svg {
+    width: 24px;
+    height: 24px;
+    color: $more-pink-text;
+  }
+}
+
+.more-row-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.more-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.more-row-text {
+  font-size: 14px;
+  line-height: 1.35;
+  color: $more-text;
+}
+
+.more-row-chevron {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: $more-pink-text;
+}
+
+// Etiqueta del plan junto a «Mi plan». En la gracia y el vencido lleva text-bg-warning / text-bg-danger (el color de
+// aviso de Bootstrap); el borde rosa ahí sobra.
+.more-row-badge {
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.5;
+  color: $more-pink-strong;
+  background-color: $more-hover;
+  border: 1px solid $more-tag-border;
+  border-radius: 999px;
+
+  &.text-bg-warning,
+  &.text-bg-danger {
+    border-color: transparent;
+  }
+}
+
+// Función anunciada que todavía no existe («QR de tu puesto»): no es liga, colores apagados, sin hover.
+.more-row.is-disabled {
+  cursor: default;
+
+  .more-row-title,
+  .more-row-text {
+    color: $more-muted;
+  }
+
+  .more-row-icon svg {
+    color: $more-icon-muted;
+  }
+}
+
+// «Próximamente» (_ComingSoonBadge con ViewData["ComingSoonClass"] = "more-soon"): la píldora del diseño. En las demás
+// pantallas sigue la insignia de Bootstrap.
+.more-soon {
+  flex: none;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.5;
+  color: $more-pink-strong;
+  background-color: #fff;
+  border: 1px solid $more-tag-border;
+  border-radius: 999px;
+}
+
+.more-form {
+  margin: 0;
+}
+
+// --- «Invita y gana»: tarjeta oscura flotante --------------------------
+// Sticky: se ve siempre encima de la barra inferior y, al llegar al final, se queda en su lugar debajo de la lista.
+// Funciona porque el documento es el que hace scroll y ningún contenedor entre <main> y .more-invite tiene overflow
+// (no ponérselo: la tarjeta solo aparecería al final). Debe ser hija directa de .more-page. Sin JavaScript.
+.more-invite {
+  position: sticky;
+  bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + .75rem);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 22px;
+  padding: 18px;
+  color: #fff;
+  text-decoration: none;
+  background-color: $more-ink;
+  border-radius: 24px;
+  box-shadow: 0 -10px 24px rgba(255, 255, 255, .9), 0 12px 28px rgba(31, 23, 32, .35);
+
+  @include media-breakpoint-up(md) {
+    bottom: 1rem; // en ≥md no hay .tabbar
+  }
+
+  &:hover {
+    color: #fff;
+  }
+
+  &:focus-visible {
+    outline: 3px solid $more-pink-light;
+    outline-offset: 3px;
+  }
+}
+
+.more-invite-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  background-color: $more-card-dark;
+  border-radius: 16px;
+
+  svg {
+    width: 26px;
+    height: 26px;
+    color: $more-pink-light;
+  }
+}
+
+.more-invite-title {
+  font-family: $more-font-display;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.more-invite-text {
+  font-size: 14px;
+  line-height: 1.35;
+  color: $more-text-on-dark;
+}
+
+.more-invite-days {
+  flex: none;
+  font-family: $more-font-display;
+  font-size: 22px;
+  font-weight: 800;
+  color: $more-pink-light;
+}

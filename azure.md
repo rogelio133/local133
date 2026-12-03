@@ -436,3 +436,5 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 - **Migración `MerchantWelcome`**: agrega `Merchants.WelcomeShownAt` (nullable) y la llena con `CreatedAt` para los vendedores que ya existen (no ven la ventana de bienvenida). Se aplica sola al arrancar el portal (`Database:MigrateOnStartup`).
 - **Correo de bienvenida**: sale por Resend (`Resend__ApiKey`) al crear una cuenta confirmada o al confirmar el correo; la liga del botón se arma con `App:PublicBaseUrl` (`App__PublicBaseUrl`), como los demás avisos. Sin ella, el aviso se guarda y el correo no sale (queda en el log).
 - Sin recursos, secretos, jobs ni webhooks nuevos.
+### Ajustes 2026-12-02 (menú «Más»)
+- Sin cambios para Azure: solo vista, SCSS (compilado en el publish) y una segunda hoja de Google Fonts que pide el navegador en «Más». Sin migraciones, configuración, secretos, jobs ni webhooks nuevos.

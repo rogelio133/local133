@@ -3,6 +3,7 @@ using Local133.Application.Tenancy;
 using Local133.Domain.Common;
 using Local133.Domain.Merchants;
 using Local133.Domain.Pey;
+using Local133.Domain.Settings;
 using Local133.Domain.Subscriptions;
 using Local133.Infrastructure.Persistence;
 using Local133.Web.Areas.Merchant.Models;
@@ -94,6 +95,23 @@ public class HomeController(AppDbContext db, IPlanAccess plans, ITenantContext t
             summary);
     }
 
+    /// <summary>
+    /// «Más» (ajustes 2026-12-02): al dueño, la etiqueta de su plan y los días de premio de «Invita y gana». El vendedor
+    /// adicional no ve ninguna de las dos: no se consultan.
+    /// </summary>
     [HttpGet("mas")]
-    public IActionResult More() => View();
+    public async Task<IActionResult> More(CancellationToken cancellationToken)
+    {
+        if (tenant.MemberId is not null)
+        {
+            return View(MoreViewModel.Seller);
+        }
+
+        var plan = await plans.GetCurrentAsync(cancellationToken);
+        var rewardDays = await db.SystemSettings.AsNoTracking()
+            .Where(s => s.Id == SystemSettings.SingletonId)
+            .Select(s => s.ReferralRewardDays)
+            .SingleAsync(cancellationToken);
+        return View(MoreViewModel.For(plan, rewardDays));
+    }
 }

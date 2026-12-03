@@ -1,2 +1,4 @@
-@* Insignia «Próximamente» para funciones anunciadas que aún no existen (nadie paga por algo que todavía no hay). *@
-<span class="badge text-bg-light border text-body-secondary fw-normal" data-coming-soon>Próximamente</span>
+@* Insignia «Próximamente» para funciones anunciadas que aún no existen (nadie paga por algo que todavía no hay).
+   ViewData["ComingSoonClass"] cambia su aspecto donde la pantalla tiene su propio diseño («Más»: more-soon, en
+   Styles/_more.scss); sin ella, la insignia de Bootstrap de siempre. *@
+<span class="@(ViewData["ComingSoonClass"] as string ?? "badge text-bg-light border text-body-secondary fw-normal")" data-coming-soon>Próximamente</span>

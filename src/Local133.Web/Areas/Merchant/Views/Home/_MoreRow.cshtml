@@ -1,0 +1,17 @@
+@using Local133.Web.Areas.Merchant.Models
+@model MoreRowViewModel
+@* Renglón liga de «Más» (ajustes 2026-12-02). <!a>: sin el tag helper de URL, para poder pintar el data-more-* sin
+   valor que usan las pruebas; la ruta ya va resuelta con Url.Content. *@
+<li>
+    <!a class="more-row" href="@Url.Content(Model.Href)" @Html.Raw(Model.DataAttribute)>
+        <span class="more-row-icon"><partial name="_MoreIcon" model="@Model.Icon" /></span>
+        <span class="more-row-body">
+            <span class="more-row-title">@Model.Title@if (Model.Badge is { } badge)
+                {
+                    <span class="more-row-badge @Model.BadgeClass" data-more-badge>@badge</span>
+                }</span>
+            <span class="more-row-text">@Model.Text</span>
+        </span>
+        <partial name="_MoreIcon" model="@("chevron")" />
+    </!a>
+</li>
