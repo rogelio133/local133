@@ -92,10 +92,10 @@ public partial class LegalPagesTests
     [Fact]
     public async Task Registro_e_inicio_de_sesion_van_al_portal_y_las_ligas_legales_se_quedan_en_la_portada()
     {
-        var html = await HtmlAsync("/terminos");
+        var html = await HtmlAsync("/terminos", "Waitlist");
         var open = WebUtility.HtmlDecode(await HtmlAsync("/terminos", "Open"));
 
-        // Lista de espera (7.1, por defecto) y registro abierto.
+        // Lista de espera (7.1) y registro abierto, cada uno fijado aquí: no dependen del appsettings.json.
         Assert.Equal(2, Regex.Matches(html, $"href=\"{Regex.Escape(AppUrl)}/lista-de-espera\"[^>]*>Unirme a la lista( de espera)?</a>").Count);
         Assert.Equal(2, Regex.Matches(open, $"href=\"{Regex.Escape(AppUrl)}\"[^>]*>Prueba {SystemSettings.DefaultTrialDays} días gratis</a>").Count);
         Assert.Equal(2, Regex.Matches(html, $"href=\"{Regex.Escape(AppUrl)}/Identity/Account/Login\"").Count);

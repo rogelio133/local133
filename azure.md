@@ -368,8 +368,9 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 ### Fase 7.1 — Lista de espera y registro por invitación
 - **Migración** `WaitlistAndInvitations` (tablas `WaitlistEntries` e `Invitations`): se aplica sola al arrancar (`DatabaseMigrationSetup`).
 - **App Settings** (no son secretos):
-  - portal: `Registration__Mode` = `InviteOnly` (el valor por defecto) u `Open`;
-  - portada: `Landing__SignUpMode` = `Waitlist` (por defecto) u `Open`;
+  - portal: `Registration__Mode` = `InviteOnly` (el valor por defecto en el código) u `Open`;
+  - portada: `Landing__SignUpMode` = `Waitlist` (por defecto en el código) u `Open`;
+  - desde el 2026-12-04 los `appsettings.json` de los dos traen `Open`: sin App Setting, el portal y la portada publicados quedan con el registro abierto. Para cerrarlo hay que poner `Registration__Mode=InviteOnly` y `Landing__SignUpMode=Waitlist` en los App Services;
   - opcionales en el portal: `RateLimiting__WaitlistPermitLimit` (5) y `RateLimiting__WaitlistWindowSeconds` (600).
 - **Orden de publicación**: (1) publicar el portal con `Registration__Mode=Open` para revisar la lista y el admin en producción; (2) cambiar a `InviteOnly` (desde ahí nadie se registra sin invitación aunque la portada diga «Prueba 15 días gratis»: el portal redirige a la lista); (3) publicar la portada con `Landing__SignUpMode=Waitlist`. Para reabrir: `Registration__Mode=Open` en el portal y luego `Landing__SignUpMode=Open` en la portada; basta reiniciar los App Services.
 - **Textos legales**: el Aviso de privacidad pasa a `2026-11-29` (`LegalDocuments`, compartido): publicar la portada y el portal desde el mismo commit, la portada antes o junto con el portal.
