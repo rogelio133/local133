@@ -104,6 +104,8 @@ public class LandingPageTests
 
     private static readonly (string, string) OpenMode = ("Landing:SignUpMode", "Open");
 
+    private static readonly (string, string) WaitlistMode = ("Landing:SignUpMode", "Waitlist");
+
     [Theory]
     [InlineData("?codigo=ABC234", WaitlistUrl + "?codigo=ABC234")]
     [InlineData("?codigo=abc-234", WaitlistUrl + "?codigo=ABC234")]
@@ -113,7 +115,7 @@ public class LandingPageTests
     [InlineData("", WaitlistUrl)]
     public async Task Con_lista_de_espera_todos_los_botones_van_a_ella_con_el_codigo(string query, string expectedHref)
     {
-        var html = await GetHomeAsync(query);
+        var html = await GetHomeAsync(query, WaitlistMode);
 
         // Barra de escritorio con el texto corto; menú del celular, hero, cierre y las 3 tarjetas con el completo.
         var hrefs = HrefsOf(html, "Unirme a la lista").Concat(HrefsOf(html, "Unirme a la lista de espera")).ToList();
