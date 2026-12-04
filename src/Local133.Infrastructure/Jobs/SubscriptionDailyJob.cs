@@ -1,3 +1,4 @@
+using Local133.Application.Admin.Alerts;
 using Local133.Application.Notifications;
 using Local133.Application.Subscriptions;
 using Local133.Domain.Audit;
@@ -21,10 +22,12 @@ namespace Local133.Infrastructure.Jobs;
 /// y el link nace solo cuando el vendedor pulsa «Pagar» en el resumen (si no renueva, no se generó un link en vano). Es idempotente: el aviso es único por <c>DedupKey</c>. El vencimiento es un cálculo: el
 /// job solo avisa, no cambia ningún estatus. Antes, de respaldo (5.13), empieza la prueba de los vendedores activos que
 /// ya cobraron y no la tienen (el disparador de <c>PaymentRecorder</c> falló), con el <c>PaidAt</c> de su primer pago.
+/// Al terminar avisa a los admins qué vendedores vencieron sin renovar desde la corrida anterior (A12, 9.6).
 /// </summary>
 public sealed class SubscriptionDailyJob(
     AppDbContext db,
     IServiceScopeFactory scopes,
+    IAdminAlerts adminAlerts,
     TimeProvider clock,
     ILogger<SubscriptionDailyJob> logger)
 {
@@ -89,9 +92,64 @@ public sealed class SubscriptionDailyJob(
             }
         }
 
-        logger.LogInformation("Suscripciones: {Checked} vendedores revisados, {Notified} avisos, {TrialsStarted} pruebas de respaldo, {Announcements} anuncios",
-            merchantIds.Count, notified, trialsStarted, announcements);
-        return new SubscriptionDailyRunResult(merchantIds.Count, notified, summarySent, trialsStarted, announcements);
+        var expired = await AlertExpiredAsync(settings, now, cancellationToken);
+
+        logger.LogInformation("Suscripciones: {Checked} vendedores revisados, {Notified} avisos, {TrialsStarted} pruebas de respaldo, {Announcements} anuncios, {Expired} vencidos",
+            merchantIds.Count, notified, trialsStarted, announcements, expired);
+        return new SubscriptionDailyRunResult(merchantIds.Count, notified, summarySent, trialsStarted, announcements, expired);
+    }
+
+    /// <summary>Ventana de A12: lo que venció desde la corrida de ayer (el job corre una vez al día).</summary>
+    public static readonly TimeSpan ExpiredWindow = TimeSpan.FromHours(24);
+
+    /// <summary>
+    /// A12 (9.6): vendedores (no dados de baja) cuyo plan venció en las últimas <see cref="ExpiredWindow"/>: fin de la
+    /// gracia si lo último fue pagado, o fin de la prueba, del premio o del regalo. Una alerta por día de México con los
+    /// nombres; sin vencidos no hay alerta. Nunca rompe el job.
+    /// </summary>
+    /// <returns>Vendedores que vencieron (los que nombra la alerta).</returns>
+    private async Task<int> AlertExpiredAsync(SystemSettings settings, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var from = now - ExpiredWindow;
+            // Prefiltro en SQL por el fin del último periodo: la gracia termina a lo más GraceDays (+1 por el horario) después.
+            var earliest = from.AddDays(-(settings.GraceDays + 1));
+            var candidates = await db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
+                .Where(s => s.ProUntil > earliest && s.ProUntil <= now)
+                .Join(db.Merchants.IgnoreQueryFilters().Where(m => m.Status != MerchantStatus.Disabled),
+                    s => s.MerchantId, m => m.Id, (s, m) => new { s.MerchantId, m.BusinessName, m.OwnerName })
+                .OrderBy(x => x.MerchantId)
+                .Take(MaxMerchantsPerRun)
+                .ToListAsync(cancellationToken);
+            if (candidates.Count == 0)
+            {
+                return 0;
+            }
+
+            var ids = candidates.Select(c => c.MerchantId).ToList();
+            var periods = (await db.SubscriptionPeriods.IgnoreQueryFilters().AsNoTracking()
+                    .Where(p => ids.Contains(p.MerchantId))
+                    .ToListAsync(cancellationToken))
+                .ToLookup(p => p.MerchantId);
+
+            var names = candidates
+                .Where(c => PlanStatus.For(periods[c.MerchantId], now, settings.GraceDays).ExpiredBetween(from, now))
+                .Select(c => string.IsNullOrWhiteSpace(c.BusinessName) ? c.OwnerName ?? string.Empty : c.BusinessName)
+                .ToList();
+            if (names.Count == 0)
+            {
+                return 0;
+            }
+
+            await adminAlerts.RaiseAsync(AdminAlertMessages.PlansExpired(MexicoTime.Today(now), names), cancellationToken);
+            return names.Count;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Suscripciones: no se pudo revisar a los vendedores que vencieron hoy");
+            return 0;
+        }
     }
 
     /// <summary>
@@ -242,5 +300,6 @@ public sealed class SubscriptionDailyJob(
 /// <param name="MonthlySummarySent">Se llamó al resumen mensual (día 1).</param>
 /// <param name="TrialsStarted">Pruebas que empezó el respaldo (5.13): vendedores que cobraron y no la tenían.</param>
 /// <param name="AnnouncementsSent">Anuncios nuevos del cambio de planes (5.16).</param>
+/// <param name="PlansExpired">Vendedores que vencieron en las últimas 24 h y van en la alerta A12 (9.6).</param>
 public sealed record SubscriptionDailyRunResult(
-    int Checked, int Notified, bool MonthlySummarySent, int TrialsStarted = 0, int AnnouncementsSent = 0);
+    int Checked, int Notified, bool MonthlySummarySent, int TrialsStarted = 0, int AnnouncementsSent = 0, int PlansExpired = 0);

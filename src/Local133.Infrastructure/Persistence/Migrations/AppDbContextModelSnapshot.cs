@@ -466,6 +466,9 @@ namespace Local133.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AdminOperations")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("HideAmounts")
                         .HasColumnType("bit");
 

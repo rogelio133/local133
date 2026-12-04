@@ -43,7 +43,7 @@ public class PaymentReconciliationJobTests(Local133WebFactory factory) : SaleFlo
         Assert.NotNull(reloaded.PaymentCheckedAt);
         Assert.Equal((sale.MerchantId, sale.Id, (int?)null), Assert.Single(Factory.Notifier.Notifications));
         // 9.2: la conciliación también manda «pago recibido» por push.
-        Assert.Equal("Recibiste $150.00", Assert.Single(Factory.Push.Sent).Message.Title);
+        Assert.Equal("Recibiste $150.00", Assert.Single(Factory.Push.SentWithoutSignups).Message.Title);
     }
 
     [Theory]
@@ -259,7 +259,8 @@ public class PaymentReconciliationJobTests(Local133WebFactory factory) : SaleFlo
         Assert.Equal(SaleStatus.Pending, (await LoadSaleAsync(sale.Id)).Status);
         Assert.Empty(Factory.Notifier.Notifications);
         // A4 (9.3): alerta del admin con la liga a la venta conciliada.
-        var alert = await WithDbAsync(db => db.AdminAlerts.AsNoTracking().SingleAsync());
+        // Sin los avisos informativos de la 9.6 (cada vendedor creado deja su «Vendedor nuevo»).
+        var alert = Assert.Single(await WithDbAsync(db => db.AdminAlerts.AsNoTracking().ToListAsync()), a => !a.IsInformational);
         Assert.Equal(Local133.Domain.Alerts.AdminAlertType.UnmatchedPayment, alert.Type);
         Assert.Equal($"/admin/transacciones/ventas/{sale.Id}", alert.Url);
         Assert.Equal(Local133.Domain.Alerts.AdminAlertKeys.UnmatchedPayment(transactionId), alert.DedupKey);

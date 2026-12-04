@@ -42,7 +42,7 @@ public class AccountAndPlanPushTests(Local133WebFactory factory) : SubscriptionP
 
         var created = Assert.IsType<NotificationResult.Created>(first);
         Assert.IsType<NotificationResult.AlreadyExists>(second);
-        var (audience, message) = Assert.Single(Factory.Push.Sent);
+        var (audience, message) = Assert.Single(Factory.Push.SentWithoutSignups);
         Assert.Equal(new PushAudience.User(await UserIdAsync(Email)), audience); // nunca al vendedor adicional
         Assert.Equal("Tu plan Pro vence hoy", message.Title);
         Assert.Equal("Renuévalo hoy para no perder Pro.", message.Body);
@@ -58,7 +58,7 @@ public class AccountAndPlanPushTests(Local133WebFactory factory) : SubscriptionP
 
         await NotifyAsync(Request(await MerchantIdAsync(Email), NotificationType.Welcome, "bienvenida"));
 
-        Assert.Empty(Factory.Push.Sent);
+        Assert.Empty(Factory.Push.SentWithoutSignups);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public class AccountAndPlanPushTests(Local133WebFactory factory) : SubscriptionP
 
         Assert.IsType<NotificationResult.Created>(summary);
         // El del plan sí sale: no se puede apagar.
-        Assert.Equal("sub:vencido", Assert.Single(Factory.Push.Sent).Message.Title);
+        Assert.Equal("sub:vencido", Assert.Single(Factory.Push.SentWithoutSignups).Message.Title);
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public class AccountAndPlanPushTests(Local133WebFactory factory) : SubscriptionP
             await MerchantIdAsync(Email), NotificationType.ProDaysGranted, message.Title, message.Body, MerchantEmails.PlanPath,
             "grant:1", message.Email));
 
-        var push = Assert.Single(Factory.Push.Sent).Message;
+        var push = Assert.Single(Factory.Push.SentWithoutSignups).Message;
         Assert.Equal("Te regalamos 30 días de Pro", push.Title);
         Assert.Equal("Ahora tienes Pro hasta el 1 de enero de 2027.", push.Body);
     }
@@ -111,7 +111,7 @@ public class AccountAndPlanPushTests(Local133WebFactory factory) : SubscriptionP
         Assert.Null(notice.EmailSentAt); // el correo de activación es aparte y sigue siendo uno
         Assert.Single(ActivationEmails());
 
-        var (audience, message) = Assert.Single(Factory.Push.Sent);
+        var (audience, message) = Assert.Single(Factory.Push.SentWithoutSignups);
         Assert.Equal(new PushAudience.User(await UserIdAsync(Email)), audience);
         Assert.Equal("Tu cuenta bancaria ya está activa", message.Title);
         Assert.Equal("/app/cobrar", message.Url);
@@ -130,7 +130,7 @@ public class AccountAndPlanPushTests(Local133WebFactory factory) : SubscriptionP
         }
 
         Assert.Equal(NotificationType.BankAccountActive, Assert.Single(await NoticesAsync()).Type);
-        Assert.Single(Factory.Push.Sent);
+        Assert.Single(Factory.Push.SentWithoutSignups);
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public class AccountAndPlanPushTests(Local133WebFactory factory) : SubscriptionP
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal(NotificationType.BankAccountActive, Assert.Single(await NoticesAsync()).Type);
-        Assert.Equal("Tu cuenta bancaria ya está activa", Assert.Single(Factory.Push.Sent).Message.Title);
+        Assert.Equal("Tu cuenta bancaria ya está activa", Assert.Single(Factory.Push.SentWithoutSignups).Message.Title);
     }
 
     [Fact]
@@ -177,7 +177,8 @@ public class AccountAndPlanPushTests(Local133WebFactory factory) : SubscriptionP
         Assert.Contains(Clabe.Mask(account.Clabe), System.Net.WebUtility.HtmlDecode(email.Html));
         Assert.DoesNotContain(account.Clabe, email.Html);
 
-        var alert = Assert.Single(await WithDbAsync(db => db.AdminAlerts.AsNoTracking().ToListAsync()));
+        // Sin los avisos informativos de la 9.6 (cada vendedor creado deja su «Vendedor nuevo»).
+        var alert = Assert.Single(await WithDbAsync(db => db.AdminAlerts.AsNoTracking().ToListAsync()), a => !a.IsInformational);
         Assert.Equal(AdminAlertType.BankAccountError, alert.Type);
         Assert.Equal(AdminAlertSeverity.Operation, alert.Severity);
         Assert.Equal("La cuenta bancaria de Tacos Don Ramón pasó a ERROR", alert.Title);
@@ -186,7 +187,7 @@ public class AccountAndPlanPushTests(Local133WebFactory factory) : SubscriptionP
         Assert.DoesNotContain(Factory.Emails.Sent, e => e.To == "admin94@prueba.mx");
 
         var ownerUserId = await UserIdAsync(Email);
-        var sent = Factory.Push.Sent.ToList();
+        var sent = Factory.Push.SentWithoutSignups.ToList();
         Assert.Equal(2, sent.Count);
         Assert.Contains(sent, p => p.Audience == new PushAudience.User(ownerUserId)
             && p.Message.Title == "Tu cuenta bancaria tiene un problema" && p.Message.Url == "/app/cuenta-bancaria");
@@ -218,7 +219,7 @@ public class AccountAndPlanPushTests(Local133WebFactory factory) : SubscriptionP
 
         var keys = (await NoticesAsync()).Select(n => n.DedupKey).ToList();
         Assert.Equal([$"bank:active:{account.PeyBankAccountId}", "bank:active:01PEYNUEVA00000000000000"], keys);
-        Assert.Equal(2, Factory.Push.Sent.Count);
+        Assert.Equal(2, Factory.Push.SentWithoutSignups.Count);
     }
 
     // --- Pago de la suscripción (M6) ---------------------------------------------------------------------------------
@@ -240,8 +241,10 @@ public class AccountAndPlanPushTests(Local133WebFactory factory) : SubscriptionP
         Assert.Null(notice.EmailSentAt); // el correo «Recibimos tu pago» sale aparte, como antes
         Assert.Equal(MerchantEmails.SubscriptionPaidSubject, Factory.Emails.Last(Email).Subject);
 
-        var push = Assert.Single(Factory.Push.Sent).Message;
+        var push = Assert.Single(Factory.Push.SentWithoutSignups, s => s.Audience is PushAudience.User).Message;
         Assert.Equal("Recibimos tu pago", push.Title);
+        // A7 (9.6): y el aviso de operación a los admins.
+        Assert.Single(Factory.Push.SentWithoutSignups, s => s.Audience == new PushAudience.Admins(Operations: true));
         Assert.Equal($"Tu plan Pro sigue hasta el {lastDay.ToString("d 'de' MMMM 'de' yyyy", System.Globalization.CultureInfo.GetCultureInfo("es-MX"))}.", push.Body);
     }
 
@@ -341,7 +344,7 @@ public class AccountAndPlanPushTests(Local133WebFactory factory) : SubscriptionP
     {
         var userId = await db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync();
         var preferences = NotificationPreferences.Defaults(userId);
-        preferences.Update(payments: true, paymentsBySellers: true, hideAmounts: false, summariesAndRewards, DateTimeOffset.UtcNow);
+        preferences.Update(payments: true, paymentsBySellers: true, hideAmounts: false, summariesAndRewards, adminOperations: true, DateTimeOffset.UtcNow);
         db.NotificationPreferences.Add(preferences);
         await db.SaveChangesAsync();
     });

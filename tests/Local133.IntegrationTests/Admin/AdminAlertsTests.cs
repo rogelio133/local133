@@ -44,7 +44,7 @@ public class AdminAlertsTests(Local133WebFactory factory) : AdminTestBase(factor
         Assert.Equal(AdminAlertKeys.PeyUnavailable(now), alert.DedupKey);
         Assert.NotNull(alert.EmailSentAt);
 
-        var (audience, message) = Assert.Single(Factory.Push.Sent);
+        var (audience, message) = Assert.Single(CriticalPushes());
         Assert.IsType<PushAudience.Admins>(audience);
         Assert.Equal(alert.Title, message.Title);
         Assert.Equal("/admin/alertas", message.Url);
@@ -61,13 +61,15 @@ public class AdminAlertsTests(Local133WebFactory factory) : AdminTestBase(factor
     public async Task Con_la_misma_llave_no_se_repite_ni_el_push_ni_el_correo()
     {
         await CreateConfirmedUserAsync(AdminEmail, Roles.Admin);
-        var now = Freeze();
+        var frozen = Freeze();
+        // El inicio de la hora: «+20 min» no puede cruzar a la hora siguiente (fallaba de :40 a :59).
+        var now = new DateTimeOffset(frozen.Year, frozen.Month, frozen.Day, frozen.Hour, 0, 0, TimeSpan.Zero);
 
         Assert.IsType<AdminAlertResult.Created>(await RaiseAsync(AdminAlertMessages.PeyAuthentication(1, now)));
         Assert.IsType<AdminAlertResult.AlreadyExists>(await RaiseAsync(AdminAlertMessages.PeyAuthentication(3, now.AddMinutes(20))));
 
         Assert.Single(await AlertsAsync());
-        Assert.Single(Factory.Push.Sent);
+        Assert.Single(CriticalPushes());
         Assert.Single(AlertEmails());
     }
 
@@ -89,7 +91,7 @@ public class AdminAlertsTests(Local133WebFactory factory) : AdminTestBase(factor
 
         Assert.Equal(0, Assert.IsType<AdminAlertResult.Created>(result).EmailsSent);
         Assert.Null(Assert.Single(await AlertsAsync()).EmailSentAt);
-        Assert.Single(Factory.Push.Sent);
+        Assert.Single(CriticalPushes());
     }
 
     [Fact]
@@ -265,7 +267,7 @@ public class AdminAlertsTests(Local133WebFactory factory) : AdminTestBase(factor
         Assert.StartsWith($"Transacción {transactionId} · ", alert.Body);
         Assert.Equal($"/admin/webhooks/{webhook.Id}", alert.Url);
         Assert.Equal(AdminAlertKeys.UnmatchedPayment(transactionId), alert.DedupKey);
-        Assert.IsType<PushAudience.Admins>(Assert.Single(Factory.Push.Sent).Audience);
+        Assert.IsType<PushAudience.Admins>(Assert.Single(CriticalPushes()).Audience);
         Assert.Single(AlertEmails(), e => e.To == AdminEmail);
 
         // Reintento de Pey, otra entrega de la misma transacción y reproceso del admin: la misma alerta.
@@ -275,7 +277,7 @@ public class AdminAlertsTests(Local133WebFactory factory) : AdminTestBase(factor
         await PostFormAsync(admin, detail, new Dictionary<string, string> { ["Confirm.Note"] = "Revisar" }, $"{detail}/reprocesar");
 
         Assert.Single(await AlertsAsync());
-        Assert.Single(Factory.Push.Sent);
+        Assert.Single(CriticalPushes());
     }
 
     [Fact]
@@ -345,6 +347,18 @@ public class AdminAlertsTests(Local133WebFactory factory) : AdminTestBase(factor
     private List<SentEmail> AlertEmails() =>
         Factory.Emails.Sent.Where(e => e.Subject.StartsWith(AdminEmails.AlertSubjectPrefix, StringComparison.Ordinal)).ToList();
 
-    private Task<List<AdminAlert>> AlertsAsync() =>
-        WithDbAsync(db => db.AdminAlerts.AsNoTracking().OrderBy(a => a.Id).ToListAsync());
+    /// <summary>
+    /// Las alertas de esta prueba, sin las informativas de la 9.6: cada vendedor que se crea con
+    /// <c>CreateMerchantAsync</c> deja su aviso «Vendedor nuevo» (A8).
+    /// </summary>
+    private Task<List<AdminAlert>> AlertsAsync()
+    {
+        var informational = AdminAlertTypes.Informational.ToList();
+        return WithDbAsync(db => db.AdminAlerts.AsNoTracking()
+            .Where(a => !informational.Contains(a.Type)).OrderBy(a => a.Id).ToListAsync());
+    }
+
+    /// <summary>Pushes de las alertas críticas (sin los avisos de operación de la 9.6, que van a <c>Admins(Operations: true)</c>).</summary>
+    private List<(PushAudience Audience, PushMessage Message)> CriticalPushes() =>
+        Factory.Push.Sent.Where(s => s.Audience == new PushAudience.Admins()).ToList();
 }

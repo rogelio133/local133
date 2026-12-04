@@ -1,8 +1,9 @@
-@model PushDeviceCardViewModel
+@model AdminNotificationsViewModel
 @{
     ViewData["Title"] = "Notificaciones";
 }
-@* Notificaciones push del admin (9.3): la tarjeta del dispositivo es el parcial _PushDeviceCard (la misma del vendedor). *@
+@* Notificaciones push del admin (9.3): la tarjeta del dispositivo es el parcial _PushDeviceCard (la misma del vendedor).
+   «Avisos de operación» (9.6) apaga el push de A7–A12; las alertas siguen quedando en /admin/alertas. *@
 <div class="row">
     <div class="col-md-10 col-lg-8 col-xl-7">
         <h1 class="h4 mb-1">Notificaciones</h1>
@@ -10,7 +11,7 @@
             Recibe las alertas de Local133 en este dispositivo, aunque tengas el portal cerrado.
         </p>
 
-        <partial name="_PushDeviceCard" model="Model" />
+        <partial name="_PushDeviceCard" model="Model.Device" />
 
         <p class="small text-body-secondary mt-2 mb-4">
             Las notificaciones son por dispositivo: si entras a tu cuenta en otro equipo o celular, actívalas ahí.
@@ -32,13 +33,31 @@
                     De cada tipo llega a lo más una por hora; los pagos sin venta, uno por pago.
                     <a href="@Url.Content("~" + AlertUrls.Base)">Ver alertas</a>
                 </p>
-                <hr class="my-3" />
-                <p class="fw-semibold mb-1" data-admin-operation-alerts><i class="bi bi-info-circle text-primary me-1" aria-hidden="true"></i>Avisos de operación</p>
-                <p class="small text-body-secondary mb-2">Solo por push, sin correo. También quedan en las alertas.</p>
-                <ul class="small mb-0">
-                    <li>La cuenta bancaria de un vendedor pasó a ERROR.</li>
-                </ul>
             </div>
         </div>
+
+        <form method="post" action="@Url.Content("~/admin/notificaciones/preferencias")" class="card mt-3" data-admin-preferences data-disable-on-submit>
+            @Html.AntiForgeryToken()
+            <div class="card-body">
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" asp-for="Preferences.AdminOperations" data-pref-admin-operations />
+                    <label class="form-check-label" asp-for="Preferences.AdminOperations" data-admin-operation-alerts>
+                        <span class="d-block fw-semibold">Avisos de operación</span>
+                        <span class="d-block small text-body-secondary">Solo por push, sin correo.</span>
+                    </label>
+                </div>
+                <ul class="small mb-2">
+                    <li>La cuenta bancaria de un vendedor pasó a ERROR.</li>
+                    <li>Llegó el pago de una suscripción.</li>
+                    <li>Alguien se anotó en la lista de espera o se registró un vendedor nuevo.</li>
+                    <li>El resumen del día, a las 21:00.</li>
+                    <li>Los vendedores que vencieron sin renovar, cada mañana.</li>
+                </ul>
+                <p class="small text-body-secondary mb-3">
+                    Si los apagas, siguen quedando en las alertas; solo deja de llegarte la notificación.
+                </p>
+                <button type="submit" class="btn btn-primary">Guardar</button>
+            </div>
+        </form>
     </div>
 </div>

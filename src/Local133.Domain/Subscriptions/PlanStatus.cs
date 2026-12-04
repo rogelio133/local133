@@ -36,6 +36,19 @@ public sealed record PlanStatus(PlanTier Tier, DateTimeOffset? ProUntil, DateTim
     /// <summary>Último día (en México) vigente: el del instante anterior a <see cref="ProUntil"/>.</summary>
     public DateOnly? LastActiveDay => ProUntil is { } until ? LastDayBefore(until) : null;
 
+    /// <summary>
+    /// Cuándo pasa (o pasó) a <see cref="PlanTier.Expired"/>: el fin de la gracia si el último periodo es pagado; si no,
+    /// el fin del último periodo. <c>null</c> en el onboarding.
+    /// </summary>
+    public DateTimeOffset? ExpiresAt => GraceEndsAt ?? ProUntil;
+
+    /// <summary>
+    /// Está vencido y venció en <c>(<paramref name="from"/>, <paramref name="to"/>]</c> (A12, 9.6: los que vencieron
+    /// desde la corrida anterior del job diario).
+    /// </summary>
+    public bool ExpiredBetween(DateTimeOffset from, DateTimeOffset to) =>
+        Tier == PlanTier.Expired && ExpiresAt is { } at && at > from && at <= to;
+
     /// <summary>Último día (en México) de la gracia.</summary>
     public DateOnly? LastGraceDay => GraceEndsAt is { } until ? LastDayBefore(until) : null;
 

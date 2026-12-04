@@ -184,7 +184,7 @@ public class PushApiTests(Local133WebFactory factory) : PushTestBase(factory)
         var response = await SendAsync(client, HttpMethod.Post, TestUrl, new { endpoint = browser.Endpoint });
 
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
-        var (audience, message) = Assert.Single(Factory.Push.Sent);
+        var (audience, message) = Assert.Single(Factory.Push.SentWithoutSignups);
         Assert.Equal(new PushAudience.Device(await UserIdOfAsync(OwnerEmail), browser.Endpoint), audience);
         Assert.Equal(PushApiController.TestMessage, message);
         Assert.Equal("/app/notificaciones", message.Url);
@@ -202,7 +202,7 @@ public class PushApiTests(Local133WebFactory factory) : PushTestBase(factory)
             (await SendAsync(owner, HttpMethod.Post, TestUrl, new { endpoint = theirs.Endpoint })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,
             (await SendAsync(owner, HttpMethod.Post, TestUrl, new { endpoint = NewBrowser().Endpoint })).StatusCode);
-        Assert.Empty(Factory.Push.Sent);
+        Assert.Empty(Factory.Push.SentWithoutSignups);
     }
 
     [Fact]

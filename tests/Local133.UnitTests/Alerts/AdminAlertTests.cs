@@ -99,4 +99,34 @@ public class AdminAlertTests
 
         Assert.Equal(Now, alert.EmailSentAt);
     }
+
+    [Theory]
+    [InlineData(AdminAlertType.SubscriptionPaid)]
+    [InlineData(AdminAlertType.WaitlistJoined)]
+    [InlineData(AdminAlertType.MerchantSignedUp)]
+    [InlineData(AdminAlertType.DailySummary)]
+    [InlineData(AdminAlertType.PlansExpired)]
+    public void Las_informativas_de_la_9_6_son_de_operacion_y_nacen_cerradas(AdminAlertType type)
+    {
+        var alert = AdminAlert.Raise(type, "Aviso", "Cuerpo", "/admin/tablero", $"k:{type}", Now);
+
+        Assert.Equal(AdminAlertSeverity.Operation, alert.Severity);
+        Assert.True(alert.IsInformational);
+        Assert.True(alert.IsResolved);
+        Assert.Equal(Now, alert.ResolvedAt);
+        Assert.Null(alert.ResolvedByUserId);
+        // Ya cerrada: «resolver» no cambia nada.
+        Assert.False(alert.Resolve("admin-1", Now.AddHours(1)));
+    }
+
+    [Theory]
+    [InlineData(AdminAlertType.BankAccountError)]
+    [InlineData(AdminAlertType.UnmatchedPayment)]
+    public void Las_que_piden_algo_al_admin_nacen_abiertas(AdminAlertType type)
+    {
+        var alert = AdminAlert.Raise(type, "Aviso", "Cuerpo", "/admin/alertas", $"k:{type}", Now);
+
+        Assert.False(alert.IsInformational);
+        Assert.False(alert.IsResolved);
+    }
 }

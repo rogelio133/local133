@@ -28,11 +28,26 @@ public enum AdminAlertType
 
     /// <summary>A9 (operación, 9.4): la cuenta bancaria de un vendedor pasó a <c>ERROR</c> en CoDi.</summary>
     BankAccountError,
+
+    /// <summary>A7 (informativa, 9.6): llegó el pago de una suscripción (webhook o conciliación).</summary>
+    SubscriptionPaid,
+
+    /// <summary>A8 (informativa, 9.6): alguien se anotó en la lista de espera.</summary>
+    WaitlistJoined,
+
+    /// <summary>A8 (informativa, 9.6): se registró un vendedor (dueño) nuevo.</summary>
+    MerchantSignedUp,
+
+    /// <summary>A11 (informativa, 9.6): resumen del día (job <c>resumen-admin</c>, 21:00 en México).</summary>
+    DailySummary,
+
+    /// <summary>A12 (informativa, 9.6): vendedores cuyo plan venció en las últimas 24 h sin renovar.</summary>
+    PlansExpired,
 }
 
 /// <summary>
 /// <see cref="Critical"/> sale por push y correo y no se puede apagar (A1–A5); <see cref="Operation"/> solo por push
-/// y se apaga por categoría (A7–A12, 9.6).
+/// y se apaga con «Avisos de operación» (<c>NotificationPreferences.AdminOperations</c>, A7–A12, 9.6).
 /// </summary>
 public enum AdminAlertSeverity
 {
@@ -53,6 +68,21 @@ public static class AdminAlertTypes
             or AdminAlertType.JobFailed => AdminAlertSeverity.Critical,
         _ => AdminAlertSeverity.Operation,
     };
+
+    /// <summary>
+    /// Avisos de operación que no piden nada al admin (A7, A8, A11, A12; 9.6): se guardan ya cerrados, sin quién los
+    /// resolvió, así que no cuentan en «Sin resolver» ni en el tablero. Se ven en el historial como «Informativa».
+    /// </summary>
+    public static readonly IReadOnlyList<AdminAlertType> Informational =
+    [
+        AdminAlertType.SubscriptionPaid,
+        AdminAlertType.WaitlistJoined,
+        AdminAlertType.MerchantSignedUp,
+        AdminAlertType.DailySummary,
+        AdminAlertType.PlansExpired,
+    ];
+
+    public static bool IsInformational(AdminAlertType type) => Informational.Contains(type);
 }
 
 /// <summary>
@@ -91,6 +121,9 @@ public class AdminAlert : Entity
 
     public bool IsResolved => ResolvedAt is not null;
 
+    /// <summary>Informativa (9.6): nace cerrada y no pide nada al admin (<see cref="AdminAlertTypes.IsInformational"/>).</summary>
+    public bool IsInformational => AdminAlertTypes.IsInformational(Type);
+
     /// <exception cref="ArgumentException">Llave, título o URL vacíos, o la URL no es relativa.</exception>
     public static AdminAlert Raise(
         AdminAlertType type, string title, string body, string url, string dedupKey, DateTimeOffset now)
@@ -119,6 +152,8 @@ public class AdminAlert : Entity
             Body = Fit(string.IsNullOrWhiteSpace(body) ? title : body, BodyMaxLength),
             Url = cleanUrl,
             CreatedAt = now,
+            // Las informativas nacen cerradas, sin quién las resolvió (9.6).
+            ResolvedAt = AdminAlertTypes.IsInformational(type) ? now : null,
         };
     }
 

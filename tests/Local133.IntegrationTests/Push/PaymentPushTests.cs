@@ -28,7 +28,7 @@ public class PaymentPushTests(Local133WebFactory factory) : SaleFlowTestBase(fac
 
         Assert.Equal("Processed", await WebhookStatusAsync(await PostWebhookAsync(QrPaymentBodyFor(sale))));
 
-        var (audience, message) = Assert.Single(Factory.Push.Sent);
+        var (audience, message) = Assert.Single(Factory.Push.SentWithoutSignups);
         Assert.Equal(new PushAudience.User(await UserIdAsync(Email)), audience);
         Assert.Equal("Recibiste $150.00", message.Title);
         Assert.Equal($"Venta {sale.Folio}", message.Body);
@@ -46,7 +46,7 @@ public class PaymentPushTests(Local133WebFactory factory) : SaleFlowTestBase(fac
 
         Assert.Equal("Processed", await WebhookStatusAsync(await PostWebhookAsync(PushPaymentBodyFor(sale))));
 
-        Assert.Equal("Recibiste $89.50", Assert.Single(Factory.Push.Sent).Message.Title);
+        Assert.Equal("Recibiste $89.50", Assert.Single(Factory.Push.SentWithoutSignups).Message.Title);
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public class PaymentPushTests(Local133WebFactory factory) : SaleFlowTestBase(fac
 
         await PostWebhookAsync(QrPaymentBodyFor(sale, amount: 1234.5m));
 
-        Assert.Equal("Recibiste $1,234.50", Assert.Single(Factory.Push.Sent).Message.Title);
+        Assert.Equal("Recibiste $1,234.50", Assert.Single(Factory.Push.SentWithoutSignups).Message.Title);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public class PaymentPushTests(Local133WebFactory factory) : SaleFlowTestBase(fac
 
         var juanUser = new PushAudience.User(await UserIdAsync(JuanEmail));
         var ownerUser = new PushAudience.User(await UserIdAsync(Email));
-        var sent = Factory.Push.Sent.ToArray();
+        var sent = Factory.Push.SentWithoutSignups.ToArray();
         Assert.Equal(2, sent.Length);
         Assert.Equal($"Venta {sale.Folio}", Assert.Single(sent, s => s.Audience == juanUser).Message.Body);
         Assert.Equal($"Venta {sale.Folio} · Cobró Juan Pérez", Assert.Single(sent, s => s.Audience == ownerUser).Message.Body);
@@ -88,7 +88,7 @@ public class PaymentPushTests(Local133WebFactory factory) : SaleFlowTestBase(fac
 
         await PostWebhookAsync(QrPaymentBodyFor(sale));
 
-        Assert.Equal(new PushAudience.User(await UserIdAsync(JuanEmail)), Assert.Single(Factory.Push.Sent).Audience);
+        Assert.Equal(new PushAudience.User(await UserIdAsync(JuanEmail)), Assert.Single(Factory.Push.SentWithoutSignups).Audience);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public class PaymentPushTests(Local133WebFactory factory) : SaleFlowTestBase(fac
 
         await PostWebhookAsync(QrPaymentBodyFor(sale));
 
-        Assert.Equal(new PushAudience.User(await UserIdAsync(Email)), Assert.Single(Factory.Push.Sent).Audience);
+        Assert.Equal(new PushAudience.User(await UserIdAsync(Email)), Assert.Single(Factory.Push.SentWithoutSignups).Audience);
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public class PaymentPushTests(Local133WebFactory factory) : SaleFlowTestBase(fac
 
         Assert.Equal("Processed", await WebhookStatusAsync(await PostWebhookAsync(QrPaymentBodyFor(sale))));
 
-        Assert.Empty(Factory.Push.Sent);
+        Assert.Empty(Factory.Push.SentWithoutSignups);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public class PaymentPushTests(Local133WebFactory factory) : SaleFlowTestBase(fac
 
         await PostWebhookAsync(QrPaymentBodyFor(sale));
 
-        var message = Assert.Single(Factory.Push.Sent).Message;
+        var message = Assert.Single(Factory.Push.SentWithoutSignups).Message;
         Assert.Equal("Recibiste un pago", message.Title);
         Assert.DoesNotContain("150", message.Title + message.Body);
     }
@@ -143,7 +143,7 @@ public class PaymentPushTests(Local133WebFactory factory) : SaleFlowTestBase(fac
         await PostWebhookAsync(body);
         await PostWebhookAsync(QrPaymentBodyFor(sale, NewTransactionId()));
 
-        Assert.Single(Factory.Push.Sent);
+        Assert.Single(Factory.Push.SentWithoutSignups);
         Assert.Equal(2, await WithDbAsync(db => db.Payments.CountAsync(p => p.SaleId == sale.Id)));
     }
 
@@ -155,7 +155,7 @@ public class PaymentPushTests(Local133WebFactory factory) : SaleFlowTestBase(fac
         await PostWebhookAsync(QrPaymentBody(NewTransactionId(), "qr-desconocido", 150m, external: null));
 
         // Solo la alerta A4 a los admins (9.3); ningún vendedor recibe nada.
-        var (audience, _) = Assert.Single(Factory.Push.Sent);
+        var (audience, _) = Assert.Single(Factory.Push.SentWithoutSignups);
         Assert.IsType<PushAudience.Admins>(audience);
     }
 
@@ -274,7 +274,7 @@ public class PaymentPushTests(Local133WebFactory factory) : SaleFlowTestBase(fac
         {
             var userId = await db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync();
             var preferences = NotificationPreferences.Defaults(userId);
-            preferences.Update(payments, paymentsBySellers, hideAmounts, summariesAndRewards: true, DateTimeOffset.UtcNow);
+            preferences.Update(payments, paymentsBySellers, hideAmounts, summariesAndRewards: true, adminOperations: true, DateTimeOffset.UtcNow);
             db.NotificationPreferences.Add(preferences);
             await db.SaveChangesAsync();
         });

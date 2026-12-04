@@ -26,6 +26,12 @@ public class NotificationPreferences : Entity
     /// <summary>«Resúmenes y premios» (M13, M14, 9.4): resumen del mes, premios de referidos y días regalados. Solo el dueño.</summary>
     public bool SummariesAndRewards { get; private set; } = true;
 
+    /// <summary>
+    /// «Avisos de operación» (A7–A12, 9.6): push de las alertas de operación del admin. Solo el admin. Las críticas
+    /// (A1–A5) no se pueden apagar, y las alertas siguen quedando en <c>/admin/alertas</c>.
+    /// </summary>
+    public bool AdminOperations { get; private set; } = true;
+
     public DateTimeOffset UpdatedAt { get; private set; }
 
     /// <summary>Los valores de quien nunca ha guardado sus preferencias (no se guarda).</summary>
@@ -35,12 +41,14 @@ public class NotificationPreferences : Entity
         return new NotificationPreferences { UserId = userId };
     }
 
-    public void Update(bool payments, bool paymentsBySellers, bool hideAmounts, bool summariesAndRewards, DateTimeOffset now)
+    public void Update(
+        bool payments, bool paymentsBySellers, bool hideAmounts, bool summariesAndRewards, bool adminOperations, DateTimeOffset now)
     {
         Payments = payments;
         PaymentsBySellers = paymentsBySellers;
         HideAmounts = hideAmounts;
         SummariesAndRewards = summariesAndRewards;
+        AdminOperations = adminOperations;
         UpdatedAt = now;
     }
 }

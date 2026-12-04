@@ -1,4 +1,5 @@
 using System.Globalization;
+using Local133.Application.Admin.Alerts;
 using Local133.Application.Subscriptions;
 using Local133.Domain.Settings;
 using Local133.Domain.Subscriptions;
@@ -9,10 +10,12 @@ using Microsoft.Extensions.Logging;
 namespace Local133.Infrastructure.Subscriptions;
 
 /// <summary>Lo que dejó un abono, para avisar después del commit.</summary>
+/// <param name="Manual">Lo abonó el admin a mano (6.2): no se avisa a los admins (A7, 9.6).</param>
 internal sealed record SubscriptionCredit(
     SubscriptionPaymentResult.Credited Result,
     SubscriptionPaymentCredited Payment,
-    ReferralQualification? Referral);
+    ReferralQualification? Referral,
+    bool Manual = false);
 
 /// <summary>Lo que hizo <see cref="SubscriptionCrediting.ApplyAsync"/> con un cargo pagado.</summary>
 internal sealed record AppliedCharge(SubscriptionPeriod Period, BasicToProConversion? Conversion, int? FounderNumber);
@@ -26,12 +29,14 @@ internal sealed record AppliedCharge(SubscriptionPeriod Period, BasicToProConver
 /// pagado sin periodo ni fundador: <see cref="TrialStarter"/> lo aplica con <see cref="ApplyAsync"/> al empezar la
 /// prueba, encadenado después de ella.
 /// No guarda ni hace commit: quien llama abre la transacción y toma el candado (<see cref="LockAsync"/>) antes de leer
-/// el cargo. Después del commit, <see cref="NotifyAsync"/> manda el correo y el aviso del referido.
+/// el cargo. Después del commit, <see cref="NotifyAsync"/> manda el correo, el aviso del referido y, si el pago llegó
+/// por webhook o conciliación, el aviso de operación a los admins (A7, 9.6).
 /// </summary>
 internal sealed class SubscriptionCrediting(
     AppDbContext db,
     ISubscriptionPaymentNotifier notifier,
     ReferralRewardNotifier referralNotifier,
+    IAdminOperationAlerts adminAlerts,
     ILogger<SubscriptionCrediting> logger)
 {
     /// <summary>
@@ -70,7 +75,8 @@ internal sealed class SubscriptionCrediting(
                 new SubscriptionPaymentResult.Credited(charge.Id, null, null, null),
                 new SubscriptionPaymentCredited(charge.MerchantId, charge.Id, charge.Plan, charge.Package, charge.Amount,
                     null, null, null, StartsLater: true, null, null),
-                early);
+                early,
+                manual);
         }
 
         var applied = await ApplyAsync(subscription, charge, paidAt, settings, cancellationToken);
@@ -91,7 +97,8 @@ internal sealed class SubscriptionCrediting(
             new SubscriptionPaymentCredited(charge.MerchantId, charge.Id, charge.Plan, charge.Package, charge.Amount,
                 period.StartsAt, period.EndsAt, subscription.ProUntil, StartsLater: period.StartsAt > paidAt, applied.Conversion,
                 applied.FounderNumber),
-            referral);
+            referral,
+            manual);
     }
 
     /// <summary>
@@ -143,13 +150,21 @@ internal sealed class SubscriptionCrediting(
         return new AppliedCharge(period, conversion, founderNumber);
     }
 
-    /// <summary>Correo «Recibimos tu pago» y aviso a quien invitó. Nunca lanza (los notificadores no lanzan).</summary>
+    /// <summary>
+    /// Correo «Recibimos tu pago», aviso a quien invitó y, salvo en el abono manual, A7 a los admins. Nunca lanza (los
+    /// notificadores no lanzan).
+    /// </summary>
     public async Task NotifyAsync(SubscriptionCredit credit)
     {
         await notifier.PaymentCreditedAsync(credit.Payment, CancellationToken.None);
         if (credit.Referral is not null)
         {
             await referralNotifier.NotifyAsync(credit.Referral, CancellationToken.None);
+        }
+
+        if (!credit.Manual)
+        {
+            await adminAlerts.SubscriptionPaidAsync(credit.Payment, CancellationToken.None);
         }
     }
 

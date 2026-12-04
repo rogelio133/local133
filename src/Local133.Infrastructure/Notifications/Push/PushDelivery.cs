@@ -73,8 +73,10 @@ public sealed class PushDelivery(
         {
             PushAudience.User user => current.Where(p => p.UserId == user.UserId),
             PushAudience.Device device => current.Where(p => p.UserId == device.UserId && p.Endpoint == device.Endpoint),
-            PushAudience.Admins => current.Where(p =>
-                db.UserRoles.Any(r => r.UserId == p.UserId && r.RoleId == IdentityRoleConfiguration.AdminRoleId)),
+            PushAudience.Admins admins => current.Where(p =>
+                db.UserRoles.Any(r => r.UserId == p.UserId && r.RoleId == IdentityRoleConfiguration.AdminRoleId)
+                // Avisos de operación (9.6): sin fila de preferencias, encendidos.
+                && (!admins.Operations || !db.NotificationPreferences.Any(n => n.UserId == p.UserId && !n.AdminOperations))),
             _ => throw new ArgumentOutOfRangeException(nameof(audience), audience, "Audiencia de push desconocida."),
         };
     }

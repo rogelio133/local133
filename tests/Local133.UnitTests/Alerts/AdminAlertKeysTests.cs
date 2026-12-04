@@ -70,4 +70,17 @@ public class AdminAlertKeysTests
     {
         Assert.Equal(AdminAlertSeverity.Operation, AdminAlertTypes.SeverityOf(AdminAlertType.BankAccountError));
     }
+
+    [Fact]
+    public void Las_llaves_de_operacion_de_la_9_6()
+    {
+        var day = new DateOnly(2026, 12, 4);
+
+        Assert.Equal("sub-paid:12", AdminAlertKeys.SubscriptionPaid(12));
+        Assert.Equal("waitlist:3", AdminAlertKeys.WaitlistJoined(3));
+        Assert.Equal("signup:45", AdminAlertKeys.MerchantSignedUp(45));
+        Assert.Equal("admin-summary:2026-12-04", AdminAlertKeys.DailySummary(day));
+        Assert.Equal("expired-today:2026-12-04", AdminAlertKeys.PlansExpired(day));
+        Assert.NotEqual(AdminAlertKeys.DailySummary(day), AdminAlertKeys.DailySummary(day.AddDays(1)));
+    }
 }

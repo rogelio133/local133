@@ -8,26 +8,33 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Local133.Web.Areas.Admin.Services;
 
-/// <summary>Listado de <c>/admin/alertas</c> (9.3): por estado, la más reciente primero, páginas de 20.</summary>
+/// <summary>
+/// Listado de <c>/admin/alertas</c> (9.3): por estado, la más reciente primero, páginas de 20. Las informativas (9.6)
+/// nacen cerradas sin quién las resolvió: no cuentan en «Sin resolver» ni en «Resueltas», solo en «Informativas» y «Todas».
+/// </summary>
 public static class AlertListQuery
 {
     public static async Task<AlertListViewModel> ListAsync(
         AppDbContext db, AlertStateFilter state, int? page, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var pending = await db.AdminAlerts.CountAsync(a => a.ResolvedAt == null, cancellationToken);
-        var total = await db.AdminAlerts.CountAsync(cancellationToken);
+        var informationalTypes = AdminAlertTypes.Informational.ToList();
+        var pendingAlerts = db.AdminAlerts.Where(a => a.ResolvedAt == null);
+        var resolvedAlerts = db.AdminAlerts.Where(a => a.ResolvedAt != null && !informationalTypes.Contains(a.Type));
+        var informationalAlerts = db.AdminAlerts.Where(a => informationalTypes.Contains(a.Type));
         var counts = new Dictionary<AlertStateFilter, int>
         {
-            [AlertStateFilter.Pending] = pending,
-            [AlertStateFilter.Resolved] = total - pending,
-            [AlertStateFilter.All] = total,
+            [AlertStateFilter.Pending] = await pendingAlerts.CountAsync(cancellationToken),
+            [AlertStateFilter.Resolved] = await resolvedAlerts.CountAsync(cancellationToken),
+            [AlertStateFilter.Informational] = await informationalAlerts.CountAsync(cancellationToken),
+            [AlertStateFilter.All] = await db.AdminAlerts.CountAsync(cancellationToken),
         };
 
         IQueryable<AdminAlert> alerts = state switch
         {
-            AlertStateFilter.Resolved => db.AdminAlerts.Where(a => a.ResolvedAt != null),
+            AlertStateFilter.Resolved => resolvedAlerts,
+            AlertStateFilter.Informational => informationalAlerts,
             AlertStateFilter.All => db.AdminAlerts,
-            _ => db.AdminAlerts.Where(a => a.ResolvedAt == null),
+            _ => pendingAlerts,
         };
 
         var pageInfo = PageInfo.For(page, AlertListViewModel.PageSize, counts[state]);
@@ -54,9 +61,11 @@ public static class AlertListQuery
                 SaleFormats.DateTime(r.Alert.CreatedAt, today),
                 r.Alert.EmailSentAt is not null,
                 r.Alert.IsResolved,
-                r.Alert.ResolvedAt is { } resolvedAt
+                // Las informativas no se resuelven: la insignia ya lo dice.
+                r.Alert.ResolvedAt is { } resolvedAt && !r.Alert.IsInformational
                     ? $"Resuelta{(r.ResolvedBy is null ? null : $" por {r.ResolvedBy}")} · {SaleFormats.DateTime(resolvedAt, today)}"
-                    : null)).ToList(),
+                    : null,
+                r.Alert.IsInformational)).ToList(),
             pageInfo,
             counts);
     }
