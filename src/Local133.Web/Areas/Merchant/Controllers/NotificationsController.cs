@@ -75,7 +75,9 @@ public class NotificationsController(
 
         await preferences.SaveAsync(
             userId,
-            new NotificationPreferenceChoices(input.Payments, paymentsBySellers, input.HideAmounts, summariesAndRewards),
+            // «Avisos de operación» es del admin (9.6): se conserva.
+            new NotificationPreferenceChoices(
+                input.Payments, paymentsBySellers, input.HideAmounts, summariesAndRewards, saved.AdminOperations),
             cancellationToken);
         TempData.NotifySuccess(SavedMessage);
         return RedirectToAction(nameof(Index));

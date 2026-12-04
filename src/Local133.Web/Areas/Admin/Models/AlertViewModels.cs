@@ -3,11 +3,15 @@ using Local133.Web.Models;
 
 namespace Local133.Web.Areas.Admin.Models;
 
-/// <summary>Filtro de estado de <c>/admin/alertas</c> (9.3). Sin valor (o desconocido) ⇒ pendientes.</summary>
+/// <summary>
+/// Filtro de estado de <c>/admin/alertas</c> (9.3). Sin valor (o desconocido) ⇒ pendientes. <see cref="Resolved"/> son las
+/// que un admin cerró; <see cref="Informational"/>, los avisos que nacen cerrados (9.6: A7, A8, A11, A12).
+/// </summary>
 public enum AlertStateFilter
 {
     Pending,
     Resolved,
+    Informational,
     All,
 }
 
@@ -25,11 +29,13 @@ public static class AlertUrls
 
 public static class AlertStates
 {
-    public static readonly AlertStateFilter[] All = [AlertStateFilter.Pending, AlertStateFilter.Resolved, AlertStateFilter.All];
+    public static readonly AlertStateFilter[] All =
+        [AlertStateFilter.Pending, AlertStateFilter.Resolved, AlertStateFilter.Informational, AlertStateFilter.All];
 
     public static AlertStateFilter Parse(string? slug) => slug?.Trim().ToLowerInvariant() switch
     {
         "resueltas" => AlertStateFilter.Resolved,
+        "informativas" => AlertStateFilter.Informational,
         "todas" => AlertStateFilter.All,
         _ => AlertStateFilter.Pending,
     };
@@ -37,6 +43,7 @@ public static class AlertStates
     public static string Slug(AlertStateFilter state) => state switch
     {
         AlertStateFilter.Resolved => "resueltas",
+        AlertStateFilter.Informational => "informativas",
         AlertStateFilter.All => "todas",
         _ => "pendientes",
     };
@@ -44,6 +51,7 @@ public static class AlertStates
     public static string Label(AlertStateFilter state) => state switch
     {
         AlertStateFilter.Resolved => "Resueltas",
+        AlertStateFilter.Informational => "Informativas",
         AlertStateFilter.All => "Todas",
         _ => "Sin resolver",
     };
@@ -62,6 +70,11 @@ public static class AlertLabels
         AdminAlertType.UnmatchedPayment => "Pago sin venta",
         AdminAlertType.JobFailed => "Job fallido",
         AdminAlertType.BankAccountError => "Cuenta bancaria con error",
+        AdminAlertType.SubscriptionPaid => "Pago de suscripción",
+        AdminAlertType.WaitlistJoined => "Lista de espera",
+        AdminAlertType.MerchantSignedUp => "Vendedor nuevo",
+        AdminAlertType.DailySummary => "Resumen del día",
+        AdminAlertType.PlansExpired => "Vencidos",
         _ => type.ToString(),
     };
 
@@ -73,6 +86,11 @@ public static class AlertLabels
         AdminAlertType.UnmatchedPayment => "bi-cash-coin",
         AdminAlertType.JobFailed => "bi-gear",
         AdminAlertType.BankAccountError => "bi-bank",
+        AdminAlertType.SubscriptionPaid => "bi-credit-card",
+        AdminAlertType.WaitlistJoined => "bi-hourglass-split",
+        AdminAlertType.MerchantSignedUp => "bi-person-plus",
+        AdminAlertType.DailySummary => "bi-bar-chart",
+        AdminAlertType.PlansExpired => "bi-calendar-x",
         _ => "bi-exclamation-octagon",
     };
 
@@ -81,6 +99,15 @@ public static class AlertLabels
 
     public static string SeverityBadge(AdminAlertSeverity severity) =>
         severity == AdminAlertSeverity.Critical ? "text-bg-danger" : "text-bg-secondary";
+
+    /// <summary>Insignia de la fila: «Informativa» (9.6) o la severidad.</summary>
+    public static string Badge(AlertRow row) => row.IsInformational ? "Informativa" : Severity(row.Severity);
+
+    public static string BadgeClass(AlertRow row) => row.IsInformational ? "text-bg-info" : SeverityBadge(row.Severity);
+
+    /// <summary>Color del ícono: informativa azul, resuelta gris, sin resolver rojo.</summary>
+    public static string IconClass(AlertRow row) =>
+        row.IsInformational ? "text-primary" : row.IsResolved ? "text-body-secondary" : "text-danger";
 }
 
 public sealed record AlertRow(
@@ -93,7 +120,8 @@ public sealed record AlertRow(
     string CreatedAtText,
     bool EmailSent,
     bool IsResolved,
-    string? ResolvedText)
+    string? ResolvedText,
+    bool IsInformational = false)
 {
     /// <summary>La liga «Ver» solo si lleva a otra pantalla (A1, A3 y A5 apuntan aquí mismo).</summary>
     public bool HasLink => !Url.StartsWith(AlertUrls.Base, StringComparison.Ordinal);

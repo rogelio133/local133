@@ -477,3 +477,13 @@ En App Settings los niveles de configuración se separan con `__` (p. ej. `Pey__
 ### Fase 9.4 — Cuenta y plan del vendedor
 - **Migración `NotificationPreferencesSummaries`**: columna `NotificationPreferences.SummariesAndRewards` (encendida en las filas que ya existen). Se aplica sola al arrancar el portal.
 - Sin configuración, secretos, jobs ni webhooks nuevos: los push de la cuenta, del plan y de los resúmenes salen de los mismos jobs, webhooks y acciones del admin, por la cola en memoria de la 9.1. El correo nuevo de la cuenta con error usa Resend y `App__PublicBaseUrl`, como los demás avisos.
+
+### Fase 9.6 — Operación del admin
+- **Migración `NotificationPreferencesAdminOperations`**: columna `NotificationPreferences.AdminOperations` (encendida en las filas que ya existen). Se aplica sola al arrancar el portal.
+- **Job nuevo de Hangfire `resumen-admin`** (`0 21 * * *`, hora de México, A11): lo programa el sitio al arrancar con `Jobs:Enabled`. Requiere «Always On» (ya necesario para Hangfire).
+- A7 (pago de suscripción), A8 (lista de espera y registro) y A12 (vencidos, al terminar `suscripciones-diario`) salen del webhook, del registro, del formulario público y del job que ya existían, por la cola en memoria de la 9.1. Solo push: sin correo, configuración, secretos ni webhooks nuevos.
+
+### Mantenimiento 2026-12-04 — Sondeo de la cola de Hangfire
+- `QueuePollInterval` de Hangfire pasa de `TimeSpan.Zero` a **15 s** (`Web/Jobs/JobsSetup`). Con `Zero`, Hangfire.SqlServer 1.8 consulta `HangFire.JobQueue` cada ~200 ms, aunque no haya tráfico y por cada instancia.
+- **Medición local** (Extended Events, 60 s, sitio sin tráfico, jobs activos): antes, 293 consultas a la cola y 389 comandos SQL por minuto, más 312 `sp_reset_connection`; después, 16 consultas a la cola y 182 comandos, más 46 `sp_reset_connection`. Lo que queda son los programadores de Hangfire y los jobs de cada minuto (`expirar-ventas`, `conciliar-pagos`).
+- Sin cambios de recursos, App Settings, secretos, webhooks ni migraciones. Para confirmarlo en Azure: en Application Insights, las dependencias SQL por minuto con el sitio sin uso deben bajar a unas pocas decenas.

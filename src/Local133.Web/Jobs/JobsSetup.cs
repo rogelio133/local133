@@ -43,7 +43,9 @@ public static class JobsSetup
                 SqlClientFactory = SqlClientFactory.Instance,
                 CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
                 SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5),
-                QueuePollInterval = TimeSpan.Zero,
+                // Con TimeSpan.Zero Hangfire sondea la cola cada ~200 ms (~5 consultas/s sin tráfico). Los jobs son
+                // recurrentes (cada minuto o más), así que 15 s basta (2026-12-04).
+                QueuePollInterval = TimeSpan.FromSeconds(15),
                 UseRecommendedIsolationLevel = true,
                 DisableGlobalLocks = true,
             }));
@@ -67,5 +69,6 @@ public static class JobsSetup
         jobs.AddOrUpdate<PaymentLinkReconciliationJob>(PaymentLinkReconciliationJob.RecurringJobId, j => j.RunAsync(CancellationToken.None), PaymentLinkReconciliationJob.Cron, options);
         jobs.AddOrUpdate<SubscriptionDailyJob>(SubscriptionDailyJob.RecurringJobId, j => j.RunAsync(CancellationToken.None), SubscriptionDailyJob.Cron, options);
         jobs.AddOrUpdate<WebhookWatchJob>(WebhookWatchJob.RecurringJobId, j => j.RunAsync(CancellationToken.None), WebhookWatchJob.Cron, options);
+        jobs.AddOrUpdate<AdminDailySummaryJob>(AdminDailySummaryJob.RecurringJobId, j => j.RunAsync(CancellationToken.None), AdminDailySummaryJob.Cron, options);
     }
 }

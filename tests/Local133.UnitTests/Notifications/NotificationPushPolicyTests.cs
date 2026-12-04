@@ -58,7 +58,7 @@ public class NotificationPushPolicyTests
     private static NotificationPreferences Prefs(bool summariesAndRewards)
     {
         var preferences = NotificationPreferences.Defaults("owner");
-        preferences.Update(payments: true, paymentsBySellers: true, hideAmounts: false, summariesAndRewards, DateTimeOffset.UnixEpoch);
+        preferences.Update(payments: true, paymentsBySellers: true, hideAmounts: false, summariesAndRewards, adminOperations: true, DateTimeOffset.UnixEpoch);
         return preferences;
     }
 }

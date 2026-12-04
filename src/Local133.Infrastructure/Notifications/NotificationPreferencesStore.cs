@@ -49,5 +49,6 @@ internal sealed class NotificationPreferencesStore(AppDbContext db, TimeProvider
     }
 
     private static void Apply(NotificationPreferences preferences, NotificationPreferenceChoices choices, DateTimeOffset now) =>
-        preferences.Update(choices.Payments, choices.PaymentsBySellers, choices.HideAmounts, choices.SummariesAndRewards, now);
+        preferences.Update(
+            choices.Payments, choices.PaymentsBySellers, choices.HideAmounts, choices.SummariesAndRewards, choices.AdminOperations, now);
 }

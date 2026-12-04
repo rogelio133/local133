@@ -17,8 +17,12 @@ public abstract record PushAudience
     /// <summary>Un dispositivo del usuario («Enviar aviso de prueba»); otro usuario nunca lo alcanza.</summary>
     public sealed record Device(string UserId, string Endpoint) : PushAudience;
 
-    /// <summary>Todos los usuarios con rol <c>Admin</c> (alertas del admin, 9.3).</summary>
-    public sealed record Admins : PushAudience;
+    /// <summary>
+    /// Todos los usuarios con rol <c>Admin</c> (alertas del admin, 9.3). Con <paramref name="Operations"/> (avisos de
+    /// operación, 9.6) se saltan los admins que apagaron «Avisos de operación» (<c>AdminOperations</c>); las críticas
+    /// llegan siempre.
+    /// </summary>
+    public sealed record Admins(bool Operations = false) : PushAudience;
 }
 
 /// <summary>

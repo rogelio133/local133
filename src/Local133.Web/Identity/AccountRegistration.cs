@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Local133.Application.Admin.Alerts;
 using Local133.Application.Auth;
 using Local133.Domain.Audit;
 using Local133.Domain.Legal;
@@ -29,7 +30,8 @@ public class AccountRegistration(
     TimeProvider clock,
     Invitations invitations,
     SellerInvitations sellerInvitations,
-    IOptions<RegistrationOptions> registrationOptions)
+    IOptions<RegistrationOptions> registrationOptions,
+    IAdminOperationAlerts adminAlerts)
 {
     /// <summary>Intentos de generar un código de invitación que no exista (32⁶ ≈ mil millones de códigos).</summary>
     private const int CodeAttempts = 5;
@@ -138,6 +140,9 @@ public class AccountRegistration(
         }
 
         await transaction.CommitAsync();
+
+        // A8 (9.6): aviso a los admins, después del commit. Nunca lanza.
+        await adminAlerts.MerchantSignedUpAsync(merchant.Id, CancellationToken.None);
         return result;
     }
 

@@ -12,13 +12,17 @@ public interface INotificationPreferencesStore
     Task SaveAsync(string userId, NotificationPreferenceChoices choices, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Los interruptores de «Qué te avisamos» (9.2 y 9.4).</summary>
+/// <summary>
+/// Los interruptores de «Qué te avisamos» (9.2 y 9.4) y «Avisos de operación» del admin (9.6). Cada pantalla cambia los
+/// suyos y conserva los demás (<see cref="From"/>).
+/// </summary>
 public sealed record NotificationPreferenceChoices(
-    bool Payments, bool PaymentsBySellers, bool HideAmounts, bool SummariesAndRewards)
+    bool Payments, bool PaymentsBySellers, bool HideAmounts, bool SummariesAndRewards, bool AdminOperations = true)
 {
     public static NotificationPreferenceChoices From(NotificationPreferences preferences)
     {
         ArgumentNullException.ThrowIfNull(preferences);
-        return new(preferences.Payments, preferences.PaymentsBySellers, preferences.HideAmounts, preferences.SummariesAndRewards);
+        return new(preferences.Payments, preferences.PaymentsBySellers, preferences.HideAmounts, preferences.SummariesAndRewards,
+            preferences.AdminOperations);
     }
 }

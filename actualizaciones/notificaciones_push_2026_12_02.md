@@ -1,7 +1,7 @@
 # Notificaciones push (2026-12-02)
 
 Diseño de las **notificaciones push** del vendedor (dueño y vendedores adicionales) y del admin, ordenadas por
-impacto. Las subfases están en la Fase 9 de `PLAN_DESARROLLO.md` (de la 9.1 a la 9.4 hechas el 2026-12-03), y la bitácora de cada
+impacto. Las subfases están en la Fase 9 de `PLAN_DESARROLLO.md` (de la 9.1 a la 9.4 hechas el 2026-12-03; la 9.6, el 2026-12-04), y la bitácora de cada
 una va en `log_plan/`. Las notas de implementación están en `docs/claude/notificaciones.md`.
 
 ## 1. Idea general
@@ -214,6 +214,11 @@ tiempo de P6), `Title`, `Body`, `Url`, `CreatedAt`, `EmailSentAt`, `ResolvedAt`,
   dentro del `HttpClient`**; un `BackgroundService` revisa los contadores y llama a `IAdminAlerts` (A1, A3).
 - Hangfire: `JobFailureAlertFilter : IApplyStateFilter` registrado global en `JobsSetup` (A5).
 - *(9.4, ajustes)*: las llaves de M3 y M4 van por el **id de Pey** de la cuenta (`bank:active:{PeyBankAccountId}`, `bank:error:{PeyBankAccountId}:{fecha}`), que cambia al reenviar la CLABE: la nueva activación vuelve a avisar. M3 también sale cuando Pey activa la cuenta en el alta (como el correo); M4 no, porque el vendedor ya ve el error. A9 (`Operation`) va solo por push con urgencia normal y sin interruptor hasta `AdminOperations` (9.6). El texto del push es el del aviso, recortado por oraciones (`NoticePush`), con tag `notice-{id}`.
+- *(9.6, ajustes confirmados 2026-12-04)*: A7, A8, A11 y A12 son **informativas**: se guardan ya cerradas (sin quién las
+  resolvió), con su chip «Informativas» en `/admin/alertas`, y no cuentan en «Sin resolver» ni en el tablero. A7 **no** sale
+  con el abono manual del admin (6.2), y liga a la pestaña «Plan» del cliente. A12 cuenta lo que venció en las **últimas 24 h**
+  (el plan puede vencer a cualquier hora y el job corre a las 9:00). A11 sale aunque no haya movimientos. Un solo interruptor
+  `AdminOperations` para A7–A12 (y A9), en `PushAudience.Admins(Operations: true)`.
 - *(9.3, ajustes)*: A4 sale de los **llamadores** de `PaymentRecorder` (el procesador del webhook, después de guardar el evento, y la
   conciliación), para que la URL lleve al webhook (`/admin/webhooks/{id}`) o a la venta (`/admin/transacciones/ventas/{id}`).
   Las firmas inválidas de A2 se cuentan en memoria (`IOperationSignals`, junto con A1 y A3) y las revisa el monitor, no

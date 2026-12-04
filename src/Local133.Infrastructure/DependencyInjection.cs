@@ -125,6 +125,8 @@ public static class DependencyInjection
         // firmas) se registran en AddPeyGateway y las revisa un monitor en segundo plano (AdminAlerts:MonitorEnabled).
         services.Configure<AdminAlertOptions>(configuration.GetSection(AdminAlertOptions.SectionName));
         services.AddScoped<IAdminAlerts, AdminAlerts>();
+        // Avisos de operación del admin (9.6): pago de suscripción (A7), lista de espera y registro (A8).
+        services.AddScoped<IAdminOperationAlerts, AdminOperationAlerts>();
         services.AddScoped<OperationSignalsCheck>();
         services.AddHostedService<OperationSignalsMonitor>();
         // Lista de espera e invitaciones (7.1): alta pública y acciones del admin (con auditoría y correo).
@@ -143,6 +145,7 @@ public static class DependencyInjection
         services.AddScoped<PaymentLinkReconciliationJob>();
         services.AddScoped<SubscriptionDailyJob>();
         services.AddScoped<WebhookWatchJob>();
+        services.AddScoped<AdminDailySummaryJob>();
 
         return services;
     }

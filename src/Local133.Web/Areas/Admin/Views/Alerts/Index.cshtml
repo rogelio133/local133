@@ -5,7 +5,8 @@
     var pager = new PagerViewModel(Model.Page, p => Url.Content("~" + Model.UrlFor(p)), "Páginas de alertas");
     var back = Model.UrlFor(Model.Page.Page);
 }
-@* Alertas críticas del admin (9.3): también salieron por push y correo. Los avisos de «resolver» salen como toast. *@
+@* Alertas del admin (9.3): las críticas también salieron por push y correo; las de operación, solo por push. Las
+   informativas (9.6) nacen cerradas. Los avisos de «resolver» salen como toast. *@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
     <h1 class="h4 mb-0">Alertas</h1>
     <a class="btn btn-outline-secondary btn-sm" href="@Url.Content("~/admin/notificaciones")">
@@ -13,7 +14,8 @@
     </a>
 </div>
 <p class="text-body-secondary mb-3">
-    Problemas de operación: Pey, webhooks, pagos sin venta y jobs. Las críticas te llegan por push y correo.
+    Problemas de operación (Pey, webhooks, pagos sin venta, jobs y cuentas bancarias) y avisos informativos del negocio:
+    pagos de suscripción, registros, el resumen del día y los vencidos. Las críticas te llegan por push y correo.
 </p>
 
 <nav class="filter-chips mb-3" aria-label="Estado" data-filter-chips>
@@ -42,12 +44,13 @@ else
     <div class="list-group mb-3">
         @foreach (var row in Model.Rows)
         {
-            <div class="list-group-item" data-admin-alert="@row.Id" data-alert-type="@row.Type" data-alert-resolved="@(row.IsResolved ? "true" : "false")">
+            <div class="list-group-item" data-admin-alert="@row.Id" data-alert-type="@row.Type" data-alert-resolved="@(row.IsResolved ? "true" : "false")"
+                 data-alert-informational="@(row.IsInformational ? "true" : "false")">
                 <div class="d-flex align-items-start gap-2">
-                    <i class="bi @AlertLabels.Icon(row.Type) fs-5 @(row.IsResolved ? "text-body-secondary" : "text-danger")" aria-hidden="true"></i>
+                    <i class="bi @AlertLabels.Icon(row.Type) fs-5 @AlertLabels.IconClass(row)" aria-hidden="true"></i>
                     <div class="flex-grow-1 text-break">
                         <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
-                            <span class="badge @AlertLabels.SeverityBadge(row.Severity)">@AlertLabels.Severity(row.Severity)</span>
+                            <span class="badge @AlertLabels.BadgeClass(row)" data-alert-badge>@AlertLabels.Badge(row)</span>
                             <span class="badge text-bg-light border">@AlertLabels.Type(row.Type)</span>
                         </div>
                         <div class="fw-semibold">@row.Title</div>
